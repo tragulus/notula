@@ -129,6 +129,8 @@ class SpeakerService : Service() {
             val outcome = CompletableDeferred<Result<LabelResult?>>()
             var lastNotify = 0L
             thread(name = "notula-speakers-$id", isDaemon = true) {
+                // Notula 0.2.8: prioritas tinggi supaya tetap cepat saat aplikasi di latar (utas native mewarisinya).
+                com.nousfercorp.triferNoter.util.WorkPower.boostCurrentThread()
                 var labeler: SpeakerLabeler? = null
                 val r = runCatching {
                     labeler = SpeakerLabeler(
@@ -247,9 +249,8 @@ class SpeakerService : Service() {
 
     private fun acquireWakeLock() {
         if (wakeLock?.isHeld == true) return
-        wakeLock = getSystemService(PowerManager::class.java)
-            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "notula:speakers")
-            .apply { acquire(3L * 60 * 60 * 1000) }
+        wakeLock = com.nousfercorp.triferNoter.util.WorkPower.newWakeLock(this, "speakers")
+            .apply { acquire(6L * 60 * 60 * 1000) }
     }
 
     private fun releaseWakeLock() {

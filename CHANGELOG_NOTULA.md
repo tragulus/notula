@@ -5,6 +5,25 @@ Nousfercorp (rilis 1.3, lisensi Apache-2.0). Lisensi dan atribusi asli dipertaha
 lihat `LICENSE`, `NOTICE`, dan layar Tentang/kredit di dalam aplikasi. Berkas ini mencatat
 perubahan yang dibuat di fork ini, sesuai ketentuan Apache License 2.0.
 
+## 0.2.8 — Pilihan model lebih jelas, Rapikan lebih cepat, proses jalan di latar (12 Desember 2026)
+
+Versi 0.2.8 (versionCode 12).
+
+- **Pilihan model Rapikan** di kartu Rapikan kini tombol bersegmen selebar sama: yang dipilih terisi (gelap di mode
+  terang, terang di mode gelap), yang lain polos. Tanda centang "sudah terunduh" dihapus karena membingungkan.
+- **Nama model**: "Medium (disarankan)" menjadi **Cepat**, "Turbo (lambat)" menjadi **Paling teliti**, dengan
+  keterangan singkat di bawahnya (large-v3-turbo sekitar 8 kali lebih lama di HP).
+- **Rapikan lebih cepat**: jendela encoder Whisper kini sebanding dengan panjang potongan (`audio_ctx` = 50 per detik
+  + 100, maks. 1500), sama dengan `-ac auto` yang diukur di docs/benchmark.md (medium q8_0 WER 4,9%, RTF ±0,5).
+  Sebelumnya selalu penuh 30 detik, sehingga pengisian celah 1–3 detik sama mahalnya dengan potongan 30 detik.
+  Potongan yang hampir senyap (suara < 0,4 detik) dilewati. Perkiraan waktu disesuaikan (Cepat 0,55×, Paling teliti
+  4,5× durasi audio).
+- **Proses di latar** (`util/WorkPower.kt`): Whisper berjalan di utas khusus berprioritas latar depan, Kenali
+  pembicara juga; wake lock Rekam, Impor, Rapikan, dan Kenali pembicara memakai nama yang dikecualikan penghemat daya
+  Huawei/Honor (cara dari dontkillmyapp.com) di HP tersebut.
+- Selama proses berjalan dan Notula tampil, layar dibiarkan menyala (cadangan bila HP tetap menahan proses di latar).
+- Petunjuk Pengaturan baterai HP ditambah langkah Honor/Huawei (Peluncuran aplikasi › matikan Kelola otomatis).
+
 ## 0.2.7 — Rekaman dan transkrip tetap jalan saat layar terkunci (11 Desember 2026)
 
 Versi 0.2.7 (versionCode 11).
