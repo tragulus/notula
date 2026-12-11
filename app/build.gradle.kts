@@ -20,7 +20,9 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.nousfercorp.triferNoter"
+        // Notula memakai ID aplikasi sendiri agar terpasang terpisah dari Trifer Noter.
+        // Nama paket kode (namespace) tetap, supaya JNI mesin transkripsi tidak berubah.
+        applicationId = "id.tragulus.notula"
         minSdk = 29
         targetSdk = 36
         versionCode = 1

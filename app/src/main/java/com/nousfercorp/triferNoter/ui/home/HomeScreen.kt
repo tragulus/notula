@@ -299,7 +299,8 @@ private fun HomeBottomBar(isRecording: Boolean, onRecordClick: () -> Unit, onOpe
         initialValue = 1f, targetValue = 0.35f,
         animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "pulseAlpha",
     )
-    Surface(color = MaterialTheme.colorScheme.background) {
+    // Bukan Surface: Surface memotong isinya, sehingga tombol rekam yang dinaikkan terpotong di atas.
+    Box(Modifier.background(MaterialTheme.colorScheme.background)) {
         Column {
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Row(
@@ -317,9 +318,16 @@ private fun HomeBottomBar(isRecording: Boolean, onRecordClick: () -> Unit, onOpe
                     modifier = Modifier.weight(1f),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
+                    // Cincin warna latar di sekeliling tombol menutup garis pemisah agar lingkaran tampil utuh.
                     Box(
                         modifier = Modifier
                             .offset(y = (-14).dp)
+                            .size(72.dp)
+                            .background(MaterialTheme.colorScheme.background, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                    Box(
+                        modifier = Modifier
                             .size(60.dp)
                             .clip(CircleShape)
                             .background(extra.recording)
@@ -334,6 +342,7 @@ private fun HomeBottomBar(isRecording: Boolean, onRecordClick: () -> Unit, onOpe
                             tint = extra.onRecording,
                             modifier = Modifier.size(28.dp).alpha(if (isRecording) pulse else 1f),
                         )
+                    }
                     }
                     Text(
                         text = stringResource(if (isRecording) R.string.home_recording_now else R.string.home_record),
