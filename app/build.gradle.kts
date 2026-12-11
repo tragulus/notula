@@ -25,8 +25,8 @@ android {
         applicationId = "id.tragulus.notula"
         minSdk = 29
         targetSdk = 36
-        versionCode = 6
-        versionName = "0.2.2"
+        versionCode = 7
+        versionName = "0.2.3"
 
         // Pustaka native sherpa-onnx hanya disediakan untuk arm64 (PRD: ABI arm64-v8a).
         ndk {
@@ -55,6 +55,10 @@ android {
                 storePassword = keystoreProps.getProperty("storePassword")
                 keyAlias = keystoreProps.getProperty("keyAlias")
                 keyPassword = keystoreProps.getProperty("keyPassword")
+                // Notula 0.2.3: tanda tangan v1 (JAR) ikut dipasang, agar installer bawaan sebagian merek HP
+                // (mis. ColorOS) tetap menemukan sertifikat. v2/v3 tetap aktif.
+                enableV1Signing = true
+                enableV2Signing = true
             }
         }
     }

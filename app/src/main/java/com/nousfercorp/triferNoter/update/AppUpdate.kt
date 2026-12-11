@@ -2,6 +2,7 @@ package com.nousfercorp.triferNoter.update
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
@@ -109,18 +110,57 @@ object AppUpdate {
         val safeName = release.apkName.substringAfterLast('/').ifBlank { "notula-${release.version}.apk" }
         val target = File(dir, safeName)
         val part = File(dir, "$safeName.part")
-        if (target.exists() && release.apkSize > 0 && target.length() == release.apkSize) {
+        // Notula 0.2.3: selalu unduh dari awal (sisa .part lama bisa membuat APK rusak), lalu periksa
+        // ukuran dan tanda tangan sebelum installer dibuka. APK rusak memicu galat
+        // "The parser did not find any certificates" di installer.
+        if (target.exists() && !isValidApk(context, target)) target.delete()
+        if (target.exists()) {
             onProgress(1f)
             return@withContext target
         }
-        var received = if (part.exists()) part.length() else 0L
+        part.delete()
+        var received = 0L
         Downloader.download(release.apkUrl, part, "pembaruan Notula ${release.version}") { delta ->
             received += delta
             onProgress(if (release.apkSize > 0) (received.toFloat() / release.apkSize).coerceIn(0f, 1f) else null)
         }
+        if (release.apkSize > 0 && part.length() != release.apkSize) {
+            part.delete()
+            error("Unduhan tidak lengkap (${part.length()} dari ${release.apkSize} byte). Coba lagi.")
+        }
         if (target.exists()) target.delete()
         check(part.renameTo(target)) { "Berkas unduhan tidak bisa disiapkan untuk dipasang" }
+        if (!isValidApk(context, target)) {
+            target.delete()
+            error("Berkas APK tidak valid. Unduh langsung dari halaman rilis.")
+        }
         target
+    }
+
+    /** APK utuh, bertanda tangan, dan untuk aplikasi ini. */
+    fun isValidApk(context: Context, apk: File): Boolean = runCatching {
+        val pm = context.packageManager
+        val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) PackageManager.GET_SIGNING_CERTIFICATES else 0
+        val info = pm.getPackageArchiveInfo(apk.path, flags) ?: return@runCatching false
+        if (info.packageName != context.packageName) return@runCatching false
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            val signers = info.signingInfo?.let { si ->
+                if (si.hasMultipleSigners()) si.apkContentsSigners else si.signingCertificateHistory
+            }
+            !signers.isNullOrEmpty()
+        } else {
+            true
+        }
+    }.getOrDefault(false)
+
+    /** Buka halaman rilis terbaru di peramban, sebagai jalan cadangan bila pemasangan dari aplikasi gagal. */
+    fun openReleasePage(context: Context) {
+        runCatching {
+            context.startActivity(
+                Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/tragulus/notula/releases/latest"))
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            )
+        }
     }
 
     /** True bila aplikasi sudah boleh memasang APK (izin "pasang aplikasi tidak dikenal"). */
