@@ -109,8 +109,17 @@ fun RecordScreen(
         currentTimeMs = { RecordingController.state.value.elapsedMs },
         onAdd = { note -> app.container.appScope.launch { app.container.notula.addFieldNote(note) } },
     )
+    // Notula 0.2.7: transkrip dibaca dari basis data (sumber utama), jadi saat aplikasi dibuka lagi setelah layar
+    // terkunci, semua kalimat yang ditulis selama layar mati langsung tampil, tidak hanya 300 baris terakhir.
+    val recId = state.recordingId
+    val saved by androidx.compose.runtime.remember(recId) {
+        if (recId > 0) app.container.database.segmentDao().observeByRecording(recId)
+        else kotlinx.coroutines.flow.flowOf(emptyList())
+    }.collectAsState(initial = emptyList())
+    val lines = if (saved.size >= state.liveLines.size) saved.map { it.text } else state.liveLines
     RecordContent(
         state = state,
+        lines = lines,
         levels = history,
         onPhoto = field.takePhoto,
         onLocation = field.addLocation,
@@ -129,6 +138,7 @@ fun RecordScreen(
 fun RecordContent(
     state: RecState,
     levels: List<Float>,
+    lines: List<String> = state.liveLines,
     onBookmark: () -> Unit,
     onPauseResume: () -> Unit,
     onStop: () -> Unit,
@@ -222,7 +232,16 @@ fun RecordContent(
                 Spacer(Modifier.height(12.dp))
             }
 
-            LiveTranscriptCard(state = state, modifier = Modifier.fillMaxWidth().weight(1f))
+            if (state.micSilenced && (recording || paused)) {
+                NoticeCard(
+                    text = stringResource(R.string.record_mic_silenced),
+                    container = MaterialTheme.colorScheme.errorContainer,
+                    content = MaterialTheme.colorScheme.onErrorContainer,
+                )
+                Spacer(Modifier.height(12.dp))
+            }
+
+            LiveTranscriptCard(state = state, lines = lines, modifier = Modifier.fillMaxWidth().weight(1f))
 
             Spacer(Modifier.height(16.dp))
 
@@ -319,10 +338,10 @@ fun Waveform(levels: List<Float>, active: Boolean, color: Color, modifier: Modif
 }
 
 @Composable
-private fun LiveTranscriptCard(state: RecState, modifier: Modifier = Modifier) {
+private fun LiveTranscriptCard(state: RecState, lines: List<String>, modifier: Modifier = Modifier) {
     val listState = rememberLazyListState()
     val hasPartial = state.livePartial.isNotEmpty()
-    val total = state.liveLines.size + if (hasPartial) 1 else 0
+    val total = lines.size + if (hasPartial) 1 else 0
 
     // Selalu gulir ke teks terbaru.
     LaunchedEffect(total, state.livePartial) {
@@ -359,8 +378,8 @@ private fun LiveTranscriptCard(state: RecState, modifier: Modifier = Modifier) {
                 }
             } else {
                 LazyColumn(state = listState, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(state.liveLines.size) { i ->
-                        Text(state.liveLines[i], style = MaterialTheme.typography.bodyLarge)
+                    items(lines.size) { i ->
+                        Text(lines[i], style = MaterialTheme.typography.bodyLarge)
                     }
                     if (hasPartial) {
                         item {

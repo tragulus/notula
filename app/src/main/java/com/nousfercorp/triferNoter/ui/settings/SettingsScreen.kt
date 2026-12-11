@@ -53,6 +53,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.nousfercorp.triferNoter.R
 import com.nousfercorp.triferNoter.asr.ModelState
+import com.nousfercorp.triferNoter.recording.BackgroundRun
 import com.nousfercorp.triferNoter.settings.ThemeMode
 import com.nousfercorp.triferNoter.ui.components.SectionTitle
 import com.nousfercorp.triferNoter.ui.theme.TriferTheme
@@ -241,6 +242,18 @@ fun SettingsScreen(
                 LinkRow(
                     title = stringResource(R.string.settings_app_permissions),
                     subtitle = stringResource(R.string.settings_app_permissions_sub),
+                    onClick = onOpenAppPermissions,
+                )
+            }
+
+            // Notula 0.2.7: transkrip tetap jalan saat layar terkunci.
+            item { Divider() }
+            item { SectionTitle(stringResource(R.string.settings_section_background).uppercase()) }
+            item { BackgroundRunRow() }
+            item {
+                LinkRow(
+                    title = stringResource(R.string.settings_battery_oem),
+                    subtitle = stringResource(R.string.settings_battery_oem_sub),
                     onClick = onOpenAppPermissions,
                 )
             }
@@ -443,6 +456,38 @@ private fun ModelRow(m: ModelEntry, canDelete: Boolean, onAskDelete: () -> Unit)
                 Text(stringResource(R.string.settings_download))
             }
             is ModelState.Downloading -> Unit
+        }
+    }
+}
+
+/** Status pengecualian penghemat baterai; diperiksa ulang tiap detik supaya berubah setelah kembali dari Setelan. */
+@Composable
+private fun BackgroundRunRow() {
+    val context = LocalContext.current
+    var exempt by remember { mutableStateOf(BackgroundRun.isExempt(context)) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            exempt = BackgroundRun.isExempt(context)
+            kotlinx.coroutines.delay(1_000)
+        }
+    }
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(stringResource(R.string.settings_battery), style = MaterialTheme.typography.bodyLarge)
+            Text(
+                stringResource(if (exempt) R.string.settings_battery_on else R.string.settings_battery_off),
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (exempt) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
+            )
+        }
+        if (!exempt) {
+            Spacer(Modifier.width(12.dp))
+            OutlinedButton(onClick = { BackgroundRun.requestExemption(context) }) {
+                Text(stringResource(R.string.settings_battery_button))
+            }
         }
     }
 }

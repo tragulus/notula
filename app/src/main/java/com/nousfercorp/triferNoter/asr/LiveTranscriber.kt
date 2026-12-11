@@ -38,12 +38,24 @@ class LiveTranscriber(
         queue.trySend(buffer.copyOf(n))
     }
 
-    /** Tutup antrean, tunggu sisa diproses (maks. [timeoutMs]). Audio yang tersisa tetap aman di berkas WAV. */
-    suspend fun finish(timeoutMs: Long = 120_000) {
+    /** Audio (ms) yang masih menunggu di antrean. */
+    fun pendingMs(): Long = queuedSamples.get() * 1000L / StreamingAsr.SAMPLE_RATE
+
+    /**
+     * Tutup antrean, tunggu sisa diproses. Audio yang tersisa tetap aman di berkas WAV.
+     *
+     * Notula 0.2.7: saat layar terkunci HP sering memperlambat prosesor, jadi antrean bisa tertinggal jauh.
+     * Batas tunggu kini mengikuti panjang antrean (bukan 2 menit tetap) supaya bagian yang direkam saat layar
+     * terkunci tidak terbuang ketika rekaman dihentikan.
+     */
+    suspend fun finish(timeoutMs: Long = finishTimeoutMs()) {
         queue.close()
         val done = withTimeoutOrNull(timeoutMs) { job?.join() }
         if (done == null) job?.cancel()
     }
+
+    private fun finishTimeoutMs(): Long =
+        (MIN_FINISH_MS + pendingMs() * 2).coerceAtMost(MAX_FINISH_MS)
 
     private suspend fun run() {
         RecordingController.update { it.copy(liveStatus = LiveStatus.LOADING) }
@@ -83,6 +95,11 @@ class LiveTranscriber(
     }
 
     private var glossary: Glossary? = null
+
+    private companion object {
+        const val MIN_FINISH_MS = 120_000L
+        const val MAX_FINISH_MS = 45 * 60_000L
+    }
 
     private suspend fun handle(events: List<AsrEvent>) {
         for (e in events) {

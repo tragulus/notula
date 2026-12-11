@@ -46,6 +46,7 @@ import com.nousfercorp.triferNoter.refine.RefineService
 import com.nousfercorp.triferNoter.recording.Phase
 import com.nousfercorp.triferNoter.recording.RecordingController
 import com.nousfercorp.triferNoter.recording.RecordingService
+import com.nousfercorp.triferNoter.recording.BackgroundRun
 import com.nousfercorp.triferNoter.ui.about.AboutScreen
 import com.nousfercorp.triferNoter.ui.home.HomeScreen
 import com.nousfercorp.triferNoter.ui.home.HomeViewModel
@@ -77,6 +78,7 @@ class MainActivity : ComponentActivity() {
                 val aiPrefs = remember { AiPrefs(applicationContext) }
                 var micDenied by remember { mutableStateOf(false) }
                 var askConsent by remember { mutableStateOf(false) }
+                var askBattery by remember { mutableStateOf(false) }
                 val consentReminder by container.settings.consentReminder.collectAsState()
                 val modelState by container.modelStore.state.collectAsState()
                 val refineModel by container.settings.refineModel.collectAsState()
@@ -95,6 +97,11 @@ class MainActivity : ComponentActivity() {
                     }
                     if (RecordingController.state.value.phase == Phase.IDLE) {
                         RecordingService.send(this@MainActivity, RecordingService.ACTION_START)
+                        // Notula 0.2.7: tawarkan pengecualian penghemat baterai agar transkrip jalan saat layar terkunci.
+                        if (!BackgroundRun.askedThisRun && !BackgroundRun.isExempt(this@MainActivity)) {
+                            BackgroundRun.askedThisRun = true
+                            askBattery = true
+                        }
                     }
                     navController.navigate(ROUTE_RECORD) { launchSingleTop = true }
                 }
@@ -296,6 +303,23 @@ class MainActivity : ComponentActivity() {
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
+                }
+
+                if (askBattery) {
+                    AlertDialog(
+                        onDismissRequest = { askBattery = false },
+                        title = { Text(stringResource(R.string.battery_title)) },
+                        text = { Text(stringResource(R.string.battery_body)) },
+                        confirmButton = {
+                            TextButton(onClick = {
+                                askBattery = false
+                                BackgroundRun.requestExemption(this@MainActivity)
+                            }) { Text(stringResource(R.string.battery_allow)) }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { askBattery = false }) { Text(stringResource(R.string.battery_later)) }
+                        },
+                    )
                 }
 
                 if (askConsent) {
