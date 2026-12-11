@@ -5,6 +5,22 @@ Nousfercorp (rilis 1.3, lisensi Apache-2.0). Lisensi dan atribusi asli dipertaha
 lihat `LICENSE`, `NOTICE`, dan layar Tentang/kredit di dalam aplikasi. Berkas ini mencatat
 perubahan yang dibuat di fork ini, sesuai ketentuan Apache License 2.0.
 
+## 0.1.2 — Cek Pembaruan dari dalam aplikasi (11 Desember 2026)
+
+- Menu **Cek Pembaruan** baru di layar Pengaturan: memeriksa rilis terbaru repo
+  publik tragulus/notula di GitHub lewat API publik (tanpa token/key),
+  membandingkan tag rilis dengan versi terpasang, lalu mengunduh aset .apk
+  rilis itu dan memicu installer Android (termasuk arahan izin "pasang
+  aplikasi tidak dikenal" bila belum diizinkan).
+- **Syarat rilis:** setiap rilis GitHub Notula harus memakai tag versi seperti
+  `v0.1.2` dan menyertakan berkas `.apk` sebagai aset rilis, agar menu ini
+  bisa menawarkan dan memasang pembaruan. Rilis tanpa aset .apk dilaporkan
+  apa adanya di aplikasi.
+- Berkas baru: `update/AppUpdate.kt`, `res/xml/file_paths.xml`. Berkas yang
+  diubah: `ui/settings/SettingsScreen.kt`, `AndroidManifest.xml` (izin
+  REQUEST_INSTALL_PACKAGES + FileProvider), `res/values/strings.xml`,
+  `app/build.gradle.kts` (versi 0.1.2).
+
 ## 0.1.1 — Revisi setelah uji di HP (11 Desember 2026)
 
 - ID aplikasi menjadi `id.tragulus.notula` (namespace kode tetap, karena dipakai JNI).
