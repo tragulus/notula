@@ -78,7 +78,11 @@ class MainActivity : ComponentActivity() {
                 var askConsent by remember { mutableStateOf(false) }
                 val consentReminder by container.settings.consentReminder.collectAsState()
                 val modelState by container.modelStore.state.collectAsState()
-                val whisperState by container.whisperModel.state.collectAsState()
+                val refineModel by container.settings.refineModel.collectAsState()
+                val activeWhisper = container.whisperFor(refineModel)
+                val whisperState by activeWhisper.state.collectAsState()
+                val mediumState by container.whisperMedium.state.collectAsState()
+                val turboState by container.whisperTurbo.state.collectAsState()
                 val speakerState by container.speakerModels.state.collectAsState()
 
                 fun startAndOpen(skipConsent: Boolean = false) {
@@ -168,7 +172,7 @@ class MainActivity : ComponentActivity() {
                             viewModel = vm,
                             onBack = { navController.popBackStack() },
                             whisperState = whisperState,
-                            onDownloadWhisper = { container.appScope.launch { container.whisperModel.download() } },
+                            onDownloadWhisper = { container.appScope.launch { activeWhisper.download() } },
                             onRefine = { RefineService.enqueue(this@MainActivity, id) },
                             onSendToAi = { navController.navigate("$ROUTE_SEND/$id") },
                             modifier = Modifier.fillMaxSize(),
@@ -176,6 +180,12 @@ class MainActivity : ComponentActivity() {
                             speakerModelState = speakerState,
                             onDownloadSpeakerModel = { container.appScope.launch { container.speakerModels.download() } },
                             onLabelSpeakers = { SpeakerService.enqueue(this@MainActivity, id) },
+                            refineModel = refineModel,
+                            installedRefineModels = buildSet {
+                                if (mediumState is ModelState.Ready) add("medium")
+                                if (turboState is ModelState.Ready) add("turbo")
+                            },
+                            onRefineModelChange = container.settings::setRefineModel,
                         )
                     }
                     composable(
@@ -217,12 +227,24 @@ class MainActivity : ComponentActivity() {
                                 ModelEntry(
                                     title = stringResource(R.string.settings_model_whisper),
                                     approxSize = "±820 MB",
-                                    state = whisperState,
-                                    onDownload = { container.appScope.launch { container.whisperModel.download() } },
+                                    state = mediumState,
+                                    onDownload = { container.appScope.launch { container.whisperMedium.download() } },
                                     onDelete = {
                                         container.appScope.launch {
-                                            container.whisperModel.modelFile.parentFile?.deleteRecursively()
-                                            container.whisperModel.refresh()
+                                            container.whisperMedium.modelFile.parentFile?.deleteRecursively()
+                                            container.whisperMedium.refresh()
+                                        }
+                                    },
+                                ),
+                                ModelEntry(
+                                    title = stringResource(R.string.settings_model_whisper_turbo),
+                                    approxSize = "±550 MB",
+                                    state = turboState,
+                                    onDownload = { container.appScope.launch { container.whisperTurbo.download() } },
+                                    onDelete = {
+                                        container.appScope.launch {
+                                            container.whisperTurbo.modelFile.parentFile?.deleteRecursively()
+                                            container.whisperTurbo.refresh()
                                         }
                                     },
                                 ),
@@ -246,6 +268,8 @@ class MainActivity : ComponentActivity() {
                             onOpenAppPermissions = { openAppPermissions() },
                             onBack = { navController.popBackStack() },
                             modifier = Modifier.fillMaxSize(),
+                            refineModel = refineModel,
+                            onRefineModelChange = container.settings::setRefineModel,
                             onOpenGlossary = { navController.navigate(ROUTE_GLOSSARY) { launchSingleTop = true } },
                             onOpenVoiceProfiles = { navController.navigate(ROUTE_PROFILES) { launchSingleTop = true } },
                         )

@@ -28,6 +28,15 @@ class AppSettings(context: Context) {
     private val _consentReminder = MutableStateFlow(prefs.getBoolean(KEY_CONSENT, true))
     val consentReminder: StateFlow<Boolean> = _consentReminder.asStateFlow()
 
+    /** Notula 0.2.1: model Rapikan yang dipakai ("medium" atau "turbo"). */
+    private val _refineModel = MutableStateFlow(prefs.getString(KEY_REFINE_MODEL, null) ?: "medium")
+    val refineModel: StateFlow<String> = _refineModel.asStateFlow()
+
+    fun setRefineModel(id: String) {
+        prefs.edit { putString(KEY_REFINE_MODEL, id) }
+        _refineModel.value = id
+    }
+
     fun setTheme(mode: ThemeMode) {
         prefs.edit { putString(KEY_THEME, mode.id) }
         _theme.value = mode
@@ -41,5 +50,6 @@ class AppSettings(context: Context) {
     private companion object {
         const val KEY_THEME = "theme"
         const val KEY_CONSENT = "consent_reminder"
+        const val KEY_REFINE_MODEL = "refine_model"
     }
 }

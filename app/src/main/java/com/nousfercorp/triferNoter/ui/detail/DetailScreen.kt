@@ -24,6 +24,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -109,6 +110,9 @@ fun DetailScreen(
     speakerModelState: ModelState = ModelState.Missing,
     onDownloadSpeakerModel: () -> Unit = {},
     onLabelSpeakers: () -> Unit = {},
+    refineModel: String = "medium",
+    installedRefineModels: Set<String> = emptySet(),
+    onRefineModelChange: (String) -> Unit = {},
 ) {
     val rec by viewModel.recording.collectAsState()
     val segments by viewModel.segments.collectAsState()
@@ -375,6 +379,9 @@ fun DetailScreen(
                             durationMs = current.durationMs,
                             onDownload = onDownloadWhisper,
                             onRefine = onRefine,
+                            model = refineModel,
+                            installed = installedRefineModels,
+                            onModelChange = onRefineModelChange,
                         )
                     }
                 } else {
@@ -629,6 +636,7 @@ private fun SegmentRow(
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun RefineCard(
     supported: Boolean,
@@ -636,6 +644,9 @@ private fun RefineCard(
     durationMs: Long,
     onDownload: () -> Unit,
     onRefine: () -> Unit,
+    model: String = "medium",
+    installed: Set<String> = emptySet(),
+    onModelChange: (String) -> Unit = {},
 ) {
     if (!supported) return
     AppCard(container = MaterialTheme.colorScheme.surfaceVariant) {
@@ -646,6 +657,19 @@ private fun RefineCard(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            // Notula 0.2.1: pilih model untuk Rapikan ini (juga menjadi bawaan di Pengaturan). ✓ = sudah terunduh.
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(
+                    "medium" to R.string.settings_refine_medium,
+                    "turbo" to R.string.settings_refine_turbo,
+                ).forEach { (id, label) ->
+                    FilterChip(
+                        selected = model == id,
+                        onClick = { onModelChange(id) },
+                        label = { Text(stringResource(label) + if (id in installed) " ✓" else "") },
+                    )
+                }
+            }
             when (state) {
                 is ModelState.Ready -> {
                     val minutes = ((durationMs / 60_000f) * 0.65f).toInt().coerceAtLeast(1)

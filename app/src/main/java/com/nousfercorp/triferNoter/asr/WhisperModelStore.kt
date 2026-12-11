@@ -10,18 +10,41 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
+ * Notula 0.2.1: pilihan model Rapikan. MEDIUM = bawaan Trifer Noter; TURBO = large-v3-turbo q5_0,
+ * lebih akurat dan lebih kecil. Berkas tiap model di foldernya sendiri, jadi keduanya bisa terpasang bersamaan.
+ */
+enum class WhisperVariant(
+    val id: String,
+    val dirName: String,
+    val fileName: String,
+    val approxBytes: Long,
+    val minValidBytes: Long,
+) {
+    MEDIUM("medium", "whisper-medium", "ggml-medium-q8_0.bin", 823_400_000L, 800_000_000L),
+    TURBO("turbo", "whisper-turbo", "ggml-large-v3-turbo-q5_0.bin", 574_041_195L, 550_000_000L);
+
+    val url: String get() = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/$fileName"
+
+    companion object {
+        fun fromId(id: String?) = entries.firstOrNull { it.id == id } ?: MEDIUM
+    }
+}
+
+/**
  * Model Whisper medium terkuantisasi q8_0 (MIT, whisper.cpp) untuk fitur Rapikan. q8_0 dipilih karena
  * 3x lebih cepat daripada q5 di CPU ini (docs/benchmark.md §3). Diunduh sekali, dapat dilanjutkan.
  */
-class WhisperModelStore(context: Context) {
-    private val dir = File(context.filesDir, "models/whisper-medium")
-    val modelFile = File(dir, FILE_NAME)
+class WhisperModelStore(context: Context, val variant: WhisperVariant = WhisperVariant.MEDIUM) {
+    private val dir = File(context.filesDir, "models/${variant.dirName}")
+    private val fileName = variant.fileName
+    private val approxBytes = variant.approxBytes
+    val modelFile = File(dir, fileName)
 
     private val _state = MutableStateFlow<ModelState>(if (isInstalled()) ModelState.Ready else ModelState.Missing)
     val state: StateFlow<ModelState> = _state.asStateFlow()
     private val mutex = Mutex()
 
-    fun isInstalled(): Boolean = modelFile.exists() && modelFile.length() >= MIN_VALID_BYTES
+    fun isInstalled(): Boolean = modelFile.exists() && modelFile.length() >= variant.minValidBytes
 
     fun refresh() {
         if (_state.value !is ModelState.Downloading) {
@@ -33,14 +56,14 @@ class WhisperModelStore(context: Context) {
         if (!mutex.tryLock()) return@withContext
         try {
             dir.mkdirs()
-            val part = File(dir, "$FILE_NAME.part")
+            val part = File(dir, "$fileName.part")
             var done = if (part.exists()) part.length() else 0L
-            _state.value = ModelState.Downloading(done, APPROX_BYTES)
-            Downloader.download(URL, part, FILE_NAME) { delta ->
+            _state.value = ModelState.Downloading(done, approxBytes)
+            Downloader.download(variant.url, part, fileName) { delta ->
                 done += delta
-                _state.value = ModelState.Downloading(done.coerceAtMost(APPROX_BYTES), APPROX_BYTES)
+                _state.value = ModelState.Downloading(done.coerceAtMost(approxBytes), approxBytes)
             }
-            if (!part.renameTo(modelFile)) error("Gagal menyimpan $FILE_NAME")
+            if (!part.renameTo(modelFile)) error("Gagal menyimpan $fileName")
             _state.value = ModelState.Ready
         } catch (e: Exception) {
             _state.value = ModelState.Failed(e.message ?: e.javaClass.simpleName)
@@ -49,12 +72,4 @@ class WhisperModelStore(context: Context) {
         }
     }
 
-    companion object {
-        const val FILE_NAME = "ggml-medium-q8_0.bin"
-        const val URL = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/$FILE_NAME"
-        const val APPROX_BYTES = 823_400_000L
-
-        /** Berkas lebih kecil dari ini dianggap tidak utuh. */
-        private const val MIN_VALID_BYTES = 800_000_000L
-    }
 }
