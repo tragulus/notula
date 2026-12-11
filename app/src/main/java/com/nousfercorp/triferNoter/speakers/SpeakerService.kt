@@ -71,7 +71,7 @@ class SpeakerService : Service() {
                     ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
                 )
                 acquireWakeLock()
-                ImportController.set(id, 0f, JobKind.SPEAKERS)
+                ImportController.begin(id, JobKind.SPEAKERS)
                 queue.trySend(id)
                 startWorker()
             }
@@ -138,7 +138,7 @@ class SpeakerService : Service() {
                     )
                     lastProgressAt.set(SystemClock.elapsedRealtime())
                     labeler!!.run(audio) { p ->
-                        if (abandoned.get() || id in cancelled) return@run false
+                        if (abandoned.get() || id in cancelled || ImportController.isCancelled(id)) return@run false
                         lastProgressAt.set(SystemClock.elapsedRealtime())
                         ImportController.set(id, (0.01f + p * 0.94f).coerceAtMost(0.95f), JobKind.SPEAKERS)
                         val now = SystemClock.elapsedRealtime()
@@ -160,7 +160,7 @@ class SpeakerService : Service() {
                     result = done.getOrThrow()
                     break
                 }
-                if (id in cancelled) {
+                if (id in cancelled || ImportController.isCancelled(id)) {
                     abandoned.set(true)
                     break
                 }
@@ -280,16 +280,9 @@ class SpeakerService : Service() {
         }
 
         fun cancel(context: Context, recordingId: Long) {
-            // Kartu langsung hilang dan galat lama dihapus, tanpa menunggu layanan menjawab.
-            ImportController.clear(recordingId)
-            val app = context.applicationContext as NoterApp
-            app.container.appScope.launch(Dispatchers.IO) {
-                val dao = app.container.database.recordingDao()
-                dao.getById(recordingId)?.takeIf { it.error != null }?.let { dao.update(it.copy(error = null)) }
-            }
-            runCatching { context.startService(
+            context.startService(
                 Intent(context, SpeakerService::class.java).setAction(ACTION_CANCEL).putExtra(EXTRA_ID, recordingId),
-            ) }
+            )
         }
     }
 }

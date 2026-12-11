@@ -1,9 +1,11 @@
 package com.nousfercorp.triferNoter.importer
 
+import android.os.SystemClock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import java.util.concurrent.ConcurrentHashMap
 
 enum class JobKind {
     /** Mentranskripsi berkas audio yang diimpor. */
@@ -16,19 +18,54 @@ enum class JobKind {
     SPEAKERS,
 }
 
-data class JobState(val kind: JobKind, val fraction: Float)
+/** [startedAt] = waktu mulai (elapsedRealtime) agar kartu bisa menampilkan lama berjalan. */
+data class JobState(val kind: JobKind, val fraction: Float, val startedAt: Long = SystemClock.elapsedRealtime())
 
-/** Jembatan status antara layanan latar (impor, rapikan) dan UI: kemajuan per rekaman. */
+/**
+ * Jembatan status antara layanan latar (impor, rapikan, pembicara) dan UI: kemajuan per rekaman.
+ *
+ * Notula 0.2.6: pembatalan dicatat di sini juga. [cancel] langsung menghapus kartu dan menandai rekaman, sehingga
+ * laporan kemajuan yang datang belakangan diabaikan dan layanan bisa melihat pembatalan walau intent Batal tidak
+ * sampai. [begin] membuka lagi rekaman itu untuk proses baru.
+ */
 object ImportController {
     private val _progress = MutableStateFlow<Map<Long, JobState>>(emptyMap())
     val progress: StateFlow<Map<Long, JobState>> = _progress.asStateFlow()
+    private val cancelledIds = ConcurrentHashMap.newKeySet<Long>()
 
     fun isActive(id: Long): Boolean = _progress.value.containsKey(id)
 
     fun hasAny(): Boolean = _progress.value.isNotEmpty()
 
-    fun set(id: Long, fraction: Float, kind: JobKind = JobKind.TRANSCRIBE) =
-        _progress.update { it + (id to JobState(kind, fraction.coerceIn(0f, 1f))) }
+    fun isCancelled(id: Long): Boolean = id in cancelledIds
+
+    /** Proses baru untuk [id] dimulai (atau diantrekan). */
+    fun begin(id: Long, kind: JobKind) {
+        cancelledIds.remove(id)
+        _progress.update { it + (id to JobState(kind, 0f)) }
+    }
+
+    fun set(id: Long, fraction: Float, kind: JobKind = JobKind.TRANSCRIBE) {
+        if (id in cancelledIds) return
+        _progress.update { m ->
+            val started = m[id]?.startedAt ?: SystemClock.elapsedRealtime()
+            m + (id to JobState(kind, fraction.coerceIn(0f, 1f), started))
+        }
+    }
 
     fun clear(id: Long) = _progress.update { it - id }
+
+    /** Batal dari UI: kartu langsung hilang, laporan berikutnya untuk [id] diabaikan sampai [begin]. */
+    fun cancel(id: Long) {
+        cancelledIds.add(id)
+        clear(id)
+    }
+
+    /** Semua proses yang tampil saat ini, untuk "Hentikan semua proses". */
+    fun cancelAll(): Map<Long, JobState> {
+        val jobs = _progress.value
+        cancelledIds.addAll(jobs.keys)
+        _progress.update { it - jobs.keys }
+        return jobs
+    }
 }
