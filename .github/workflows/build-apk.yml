@@ -31,6 +31,10 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          # Paket bawaan 'tools' sudah tidak ada di cmdline-tools baru dan membuat langkah ini gagal.
+          # Paket yang dibutuhkan dipasang di langkah berikutnya.
+          packages: ''
 
       - name: Install SDK packages (platform 37, build-tools, CMake, NDK)
         run: |

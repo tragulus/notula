@@ -26,6 +26,18 @@ Hanya tampilan yang diubah; mesin transkripsi, logika rekaman, dan data tidak di
 - Ditambahkan `.github/workflows/build-apk.yml` untuk membangun APK debug di
   GitHub Actions (JDK 17, Android SDK platform 37, NDK 28.2, CMake 3.22.1).
 
+- Penyesuaian dengan mockup final tahap 1 yang disetujui (11 Desember 2026):
+  - Rekam: baris alat Foto / Lokasi / Catatan / Penanda; tiga yang pertama masih tempat
+    (garis putus-putus, belum aktif, mode lapangan tahap 6). Tombol jeda merah 72dp dan
+    tombol hitam berbentuk pil "Selesai & buat notulensi" (tetap menghentikan rekaman seperti
+    tombol Selesai lama; pembuatan notulensi menyusul di tahap 3).
+  - Berkas: kotak "Cari di semua rekaman" sebagai tempat (aktif di tahap 2).
+  - Catatan: tombol Kirim ke AI berbentuk pil di samping tempat Ekspor (aktif di tahap 3).
+  - Ikon baru `ic_foto`, `ic_lokasi`, `ic_catatan`; `ic_cari` dan `ic_ekspor` diambil dari
+    `design/out/`. Komponen bantu `dashedOutline` dan `SoonBadge` di `Common.kt`.
+- Workflow build: `setup-android` tidak lagi memasang paket `tools` yang sudah dihapus dari
+  cmdline-tools (penyebab build gagal di langkah Set up Android SDK).
+
 Belum termasuk di versi ini (tahap berikutnya): kamus istilah pribadi, label pembicara,
 ekspor notulensi DOCX/PDF, mode lapangan, pencarian lintas rekaman, Paket AI satu
 berkas, dan profil suara peserta.

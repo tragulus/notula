@@ -27,7 +27,6 @@ import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -62,6 +61,13 @@ import com.nousfercorp.triferNoter.recording.RecordingService
 import com.nousfercorp.triferNoter.ui.theme.TriferTheme
 import com.nousfercorp.triferNoter.util.formatClock
 import kotlin.math.sqrt
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.ui.draw.clip
+import com.nousfercorp.triferNoter.ui.components.dashedOutline
 
 /** Jumlah batang gelombang yang ditampilkan (≈ beberapa detik terakhir). */
 const val WAVE_BARS = 48
@@ -204,62 +210,67 @@ fun RecordContent(
 
             LiveTranscriptCard(state = state, modifier = Modifier.fillMaxWidth().weight(1f))
 
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(16.dp))
 
+            // Alat saat merekam. Foto, Lokasi, Catatan: tempat mode lapangan (tahap 6), belum aktif.
             Row(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                ToolButton(R.drawable.ic_foto, stringResource(R.string.record_tool_photo), enabled = false, placeholder = true, onClick = {}, modifier = Modifier.weight(1f))
+                ToolButton(R.drawable.ic_lokasi, stringResource(R.string.record_tool_location), enabled = false, placeholder = true, onClick = {}, modifier = Modifier.weight(1f))
+                ToolButton(R.drawable.ic_catatan, stringResource(R.string.record_tool_note), enabled = false, placeholder = true, onClick = {}, modifier = Modifier.weight(1f))
+                ToolButton(
+                    R.drawable.ic_penanda,
+                    stringResource(R.string.record_bookmark) + if (state.bookmarkCount > 0) " · ${state.bookmarkCount}" else "",
+                    enabled = recording || paused,
+                    placeholder = false,
+                    onClick = onBookmark,
+                    modifier = Modifier.weight(1f),
+                )
+            }
+            Text(
+                stringResource(R.string.record_tools_soon),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+            )
+
+            Spacer(Modifier.height(16.dp))
+
+            // Tombol jeda/lanjut merah besar dan tombol selesai hitam berbentuk pil.
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                ControlButton(
-                    label = stringResource(R.string.record_bookmark) +
-                        if (state.bookmarkCount > 0) " · ${state.bookmarkCount}" else "",
+                FilledIconButton(
+                    onClick = onPauseResume,
+                    enabled = recording || paused,
+                    modifier = Modifier.size(72.dp),
+                    colors = IconButtonDefaults.filledIconButtonColors(
+                        containerColor = extra.recording,
+                        contentColor = extra.onRecording,
+                    ),
                 ) {
-                    OutlinedIconButton(
-                        onClick = onBookmark,
-                        enabled = recording || paused,
-                        modifier = Modifier.size(56.dp),
-                    ) {
-                        Icon(painterResource(R.drawable.ic_penanda), contentDescription = null)
-                    }
+                    Icon(
+                        painterResource(if (paused) R.drawable.ic_rekam else R.drawable.ic_jeda),
+                        contentDescription = stringResource(if (paused) R.string.record_resume else R.string.record_pause),
+                        modifier = Modifier.size(28.dp),
+                    )
                 }
-
-                ControlButton(
-                    label = stringResource(if (paused) R.string.record_resume else R.string.record_pause),
+                Button(
+                    onClick = onStop,
+                    enabled = recording || paused,
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.onBackground,
+                        contentColor = MaterialTheme.colorScheme.background,
+                    ),
+                    modifier = Modifier.weight(1f).height(52.dp),
                 ) {
-                    // Tombol rekam merah besar dengan cincin merah muda di belakangnya.
-                    Box(contentAlignment = Alignment.Center) {
-                        Box(Modifier.size(104.dp).background(extra.recordingContainer, CircleShape))
-                        FilledIconButton(
-                            onClick = onPauseResume,
-                            enabled = recording || paused,
-                            modifier = Modifier.size(84.dp),
-                            colors = IconButtonDefaults.filledIconButtonColors(
-                                containerColor = extra.recording,
-                                contentColor = extra.onRecording,
-                            ),
-                        ) {
-                            Icon(
-                                painterResource(if (paused) R.drawable.ic_rekam else R.drawable.ic_jeda),
-                                contentDescription = null,
-                                modifier = Modifier.size(34.dp),
-                            )
-                        }
-                    }
-                }
-
-                ControlButton(label = stringResource(R.string.record_stop)) {
-                    FilledIconButton(
-                        onClick = onStop,
-                        enabled = recording || paused,
-                        modifier = Modifier.size(56.dp),
-                        colors = IconButtonDefaults.filledIconButtonColors(
-                            containerColor = MaterialTheme.colorScheme.onBackground,
-                            contentColor = MaterialTheme.colorScheme.background,
-                        ),
-                    ) {
-                        Icon(painterResource(R.drawable.ic_stop), contentDescription = null)
-                    }
+                    Text(stringResource(R.string.record_finish_notes), fontWeight = FontWeight.SemiBold)
                 }
             }
             Spacer(Modifier.height(8.dp))
@@ -350,11 +361,31 @@ private fun LiveTranscriptCard(state: RecState, modifier: Modifier = Modifier) {
     }
 }
 
+/** Tombol alat kecil di layar rekam; garis putus-putus bila fiturnya belum aktif. */
 @Composable
-private fun ControlButton(label: String, content: @Composable () -> Unit) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Box(Modifier.height(96.dp), contentAlignment = Alignment.Center) { content() }
-        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface)
+private fun ToolButton(
+    icon: Int,
+    label: String,
+    enabled: Boolean,
+    placeholder: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val shape = RoundedCornerShape(12.dp)
+    val tint = if (placeholder || !enabled) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
+    val outline = if (placeholder) Modifier.dashedOutline(MaterialTheme.colorScheme.outline, 12.dp)
+    else Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+    Column(
+        modifier = modifier
+            .height(60.dp)
+            .then(outline)
+            .clip(shape)
+            .clickable(enabled = enabled, onClick = onClick),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+        Text(label, style = MaterialTheme.typography.labelSmall, color = tint, modifier = Modifier.padding(top = 4.dp), maxLines = 1)
     }
 }
 

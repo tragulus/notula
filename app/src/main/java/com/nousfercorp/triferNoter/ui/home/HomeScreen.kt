@@ -70,6 +70,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import com.nousfercorp.triferNoter.ui.components.SoonBadge
 
 private val dateFormat: DateTimeFormatter =
     DateTimeFormatter.ofPattern("d MMM, HH.mm", Locale.forLanguageTag("id-ID")).withZone(ZoneId.systemDefault())
@@ -179,6 +180,9 @@ fun HomeContent(
                     onImportClick = onImportClick,
                 )
             }
+            if (recordings.isNotEmpty()) {
+                item(key = "search") { SearchPlaceholder() }
+            }
             if (micDenied) {
                 item(key = "mic") {
                     NoticeBanner(
@@ -221,6 +225,35 @@ fun HomeContent(
                 }
             }
         }
+    }
+}
+
+/** Kotak cari lintas rekaman. Baru tempatnya; pencarian aktif di tahap 2. */
+@Composable
+private fun SearchPlaceholder() {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 12.dp)
+            .height(44.dp)
+            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(22.dp))
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(
+            painterResource(R.drawable.ic_cari),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(18.dp),
+        )
+        Text(
+            stringResource(R.string.home_search_hint),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        SoonBadge()
     }
 }
 
