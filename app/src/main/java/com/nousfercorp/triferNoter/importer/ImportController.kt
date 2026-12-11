@@ -11,6 +11,9 @@ enum class JobKind {
 
     /** Merapikan transkrip yang sudah ada dengan Whisper. */
     REFINE,
+
+    /** Notula: mengenali pembicara. */
+    SPEAKERS,
 }
 
 data class JobState(val kind: JobKind, val fraction: Float)

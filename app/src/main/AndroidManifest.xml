@@ -12,6 +12,9 @@
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- Menu Cek Pembaruan: memasang APK rilis terbaru dari dalam aplikasi. -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- Notula mode lapangan: menempelkan lokasi ke menit rekaman (diminta saat tombol Lokasi ditekan). -->
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
 
     <!-- Android 11+: aplikasi AI harus dideklarasikan agar terlihat untuk tombol "Kirim langsung". -->
     <queries>
@@ -29,6 +32,10 @@
         <package android:name="ai.x.grok" />
         <package android:name="com.mistral.chat" />
         <package android:name="com.google.android.apps.labs.language.tailwind" />
+        <!-- Notula mode lapangan: aplikasi kamera untuk mengambil foto. -->
+        <intent>
+            <action android:name="android.media.action.IMAGE_CAPTURE" />
+        </intent>
     </queries>
 
     <application
@@ -77,6 +84,12 @@
 
         <service
             android:name=".refine.RefineService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <!-- Notula: mengenali pembicara di latar. -->
+        <service
+            android:name=".speakers.SpeakerService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
     </application>

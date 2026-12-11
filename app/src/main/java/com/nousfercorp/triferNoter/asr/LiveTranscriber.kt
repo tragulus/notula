@@ -1,5 +1,6 @@
 package com.nousfercorp.triferNoter.asr
 
+import com.nousfercorp.triferNoter.glossary.Glossary
 import com.nousfercorp.triferNoter.data.db.AppDatabase
 import com.nousfercorp.triferNoter.data.db.Segment
 import com.nousfercorp.triferNoter.recording.LiveStatus
@@ -81,15 +82,20 @@ class LiveTranscriber(
         }
     }
 
+    private var glossary: Glossary? = null
+
     private suspend fun handle(events: List<AsrEvent>) {
         for (e in events) {
             when (e) {
                 is AsrEvent.Partial -> RecordingController.update { it.copy(livePartial = e.text) }
                 is AsrEvent.Final -> {
+                    // Notula: kamus istilah dimuat sekali per rekaman.
+                    val g = glossary ?: Glossary.load(db).also { glossary = it }
+                    val text = g.apply(e.text)
                     db.segmentDao().insert(
-                        Segment(recordingId = recordingId, startMs = e.startMs, endMs = e.endMs, text = e.text),
+                        Segment(recordingId = recordingId, startMs = e.startMs, endMs = e.endMs, text = text),
                     )
-                    RecordingController.addLiveLine(e.text)
+                    RecordingController.addLiveLine(text)
                 }
             }
         }

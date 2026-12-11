@@ -62,6 +62,16 @@ class AudioPlayerState(private val path: String?, private val knownDurationMs: L
         positionMs = ms.coerceIn(0, durationMs)
     }
 
+    /** Notula: ketuk segmen untuk memutar audio dari menit itu. */
+    fun playFrom(ms: Long) {
+        seekTo(ms)
+        val p = player ?: return
+        if (!p.isPlaying) {
+            p.start()
+            isPlaying = true
+        }
+    }
+
     fun poll() {
         player?.let { if (isPlaying) positionMs = it.currentPosition.toLong() }
     }

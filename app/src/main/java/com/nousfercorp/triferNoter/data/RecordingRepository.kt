@@ -38,6 +38,8 @@ class RecordingRepository(private val db: AppDatabase) {
     /** Hapus catatan: baris database (segmen, penanda, chunk ikut terhapus lewat CASCADE) dan berkas audio. */
     suspend fun delete(recording: Recording) = withContext(Dispatchers.IO) {
         recording.audioPath?.let { runCatching { File(it).delete() } }
+        // Notula: foto mode lapangan ikut dihapus.
+        db.fieldNoteDao().getAll(recording.id).forEach { n -> n.photoPath?.let { runCatching { File(it).delete() } } }
         db.recordingDao().delete(recording)
     }
 }

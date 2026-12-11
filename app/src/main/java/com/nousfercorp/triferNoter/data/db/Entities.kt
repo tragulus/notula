@@ -73,6 +73,8 @@ data class Segment(
     val endMs: Long,
     val text: String,
     val edited: Boolean = false,
+    /** Notula: indeks pembicara hasil diarisasi (0, 1, ...), null bila belum dikenali. */
+    val speaker: Int? = null,
 )
 
 /** Indeks pencarian teks penuh untuk [Segment.text]. */
@@ -100,4 +102,126 @@ data class Bookmark(
     val recordingId: Long,
     val timeMs: Long,
     val label: String = "",
+)
+
+// ------------------------------------------------------------------------------------------- Notula 0.2.0
+
+/** Kamus istilah: [term] ditulis benar, [variants] satu salah dengar per baris. */
+@Entity(tableName = "term")
+data class Term(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val term: String,
+    val variants: String = "",
+    val createdAt: Long = System.currentTimeMillis(),
+)
+
+/** Catatan rapat per rekaman (tab Catatan). */
+@Entity(
+    tableName = "meeting_note",
+    foreignKeys = [
+        ForeignKey(
+            entity = Recording::class,
+            parentColumns = ["id"],
+            childColumns = ["recordingId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+)
+data class MeetingNote(
+    @PrimaryKey val recordingId: Long,
+    val place: String = "",
+    val participants: String = "",
+    val discussion: String = "",
+    val decisions: String = "",
+    val openIssues: String = "",
+)
+
+/** Tindak lanjut rapat: tugas, penanggung jawab, tenggat. */
+@Entity(
+    tableName = "action_item",
+    foreignKeys = [
+        ForeignKey(
+            entity = Recording::class,
+            parentColumns = ["id"],
+            childColumns = ["recordingId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("recordingId")],
+)
+data class ActionItem(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val recordingId: Long,
+    val task: String,
+    val owner: String = "",
+    val due: String = "",
+    val position: Int = 0,
+)
+
+/** Mode lapangan: foto, lokasi, atau catatan singkat yang menempel pada menit rekaman. */
+@Entity(
+    tableName = "field_note",
+    foreignKeys = [
+        ForeignKey(
+            entity = Recording::class,
+            parentColumns = ["id"],
+            childColumns = ["recordingId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+    indices = [Index("recordingId")],
+)
+data class FieldNote(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val recordingId: Long,
+    val timeMs: Long,
+    /** FOTO, LOKASI, atau CATATAN. */
+    val kind: String,
+    val text: String = "",
+    val photoPath: String? = null,
+    val latitude: Double? = null,
+    val longitude: Double? = null,
+    val createdAt: Long = System.currentTimeMillis(),
+)
+
+enum class FieldKind { FOTO, LOKASI, CATATAN }
+
+/** Nama pembicara per rekaman, beserta sidik suaranya (embedding) untuk disimpan sebagai profil. */
+@Entity(
+    tableName = "speaker_name",
+    primaryKeys = ["recordingId", "speaker"],
+    foreignKeys = [
+        ForeignKey(
+            entity = Recording::class,
+            parentColumns = ["id"],
+            childColumns = ["recordingId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+)
+data class SpeakerName(
+    val recordingId: Long,
+    val speaker: Int,
+    val name: String,
+    val embedding: ByteArray? = null,
+)
+
+/** Profil suara yang disimpan di perangkat untuk menamai pembicara otomatis. */
+@Entity(tableName = "voice_profile")
+data class VoiceProfile(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val embedding: ByteArray,
+    val samples: Int = 1,
+    val createdAt: Long = System.currentTimeMillis(),
+)
+
+/** Hasil pencarian lintas rekaman. */
+data class SearchHit(
+    val segmentId: Long,
+    val recordingId: Long,
+    val startMs: Long,
+    val text: String,
+    val title: String,
+    val createdAt: Long,
 )

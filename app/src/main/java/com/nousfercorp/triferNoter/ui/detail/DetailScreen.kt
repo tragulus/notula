@@ -75,7 +75,18 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import com.nousfercorp.triferNoter.ui.components.dashedOutline
+import com.nousfercorp.triferNoter.data.db.FieldNote
+import com.nousfercorp.triferNoter.export.Exporter
+import com.nousfercorp.triferNoter.export.MeetingData
+import com.nousfercorp.triferNoter.export.Sharing
+import com.nousfercorp.triferNoter.speakers.SpeakerService
+import com.nousfercorp.triferNoter.ui.field.rememberFieldActions
+import android.widget.Toast
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 
 private val dateFormat: DateTimeFormatter =
     DateTimeFormatter.ofPattern("d MMM yyyy, HH.mm", Locale.forLanguageTag("id-ID")).withZone(ZoneId.systemDefault())
@@ -94,18 +105,36 @@ fun DetailScreen(
     onRefine: () -> Unit,
     onSendToAi: () -> Unit,
     modifier: Modifier = Modifier,
+    initialSeekMs: Long = -1L,
+    speakerModelState: ModelState = ModelState.Missing,
+    onDownloadSpeakerModel: () -> Unit = {},
+    onLabelSpeakers: () -> Unit = {},
 ) {
     val rec by viewModel.recording.collectAsState()
     val segments by viewModel.segments.collectAsState()
     val bookmarks by viewModel.bookmarks.collectAsState()
+    val note by viewModel.note.collectAsState()
+    val actions by viewModel.actions.collectAsState()
+    val fieldNotes by viewModel.fieldNotes.collectAsState()
+    val speakerNames by viewModel.speakerNames.collectAsState()
+    val suggestion by viewModel.suggestion.collectAsState()
     var confirmDelete by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Segment?>(null) }
+    var renaming by remember { mutableStateOf<Int?>(null) }
+    var exportOpen by remember { mutableStateOf(false) }
+    var exporting by remember { mutableStateOf(false) }
     var tab by remember { mutableIntStateOf(0) }
     val current = rec
     val importProgress by ImportController.progress.collectAsState()
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val importing = current != null && importProgress.containsKey(current.id)
     val recState by RecordingController.state.collectAsState()
+    val listState = rememberLazyListState()
+    val defaultSpeaker = stringResource(R.string.speaker_default, 0).substringBefore("0").trim()
+
+    fun speakerLabel(s: Int?): String? =
+        s?.let { idx -> speakerNames.firstOrNull { it.speaker == idx }?.name ?: "$defaultSpeaker ${idx + 1}" }
 
     Scaffold(
         modifier = modifier,
@@ -135,13 +164,41 @@ fun DetailScreen(
     ) { inner ->
         if (current == null) return@Scaffold
         val player = rememberAudioPlayer(current.audioPath, current.durationMs)
-        val canRefine = importProgress[current.id] == null &&
+        val idle = importProgress[current.id] == null &&
             !ImportController.hasAny() &&
             recState.phase == Phase.IDLE &&
             current.audioPath != null &&
             (current.status == RecordingStatus.SELESAI.name || current.status == RecordingStatus.TERHENTI.name)
+        val canRefine = idle
+
+        val field = rememberFieldActions(
+            recordingId = { current.id },
+            currentTimeMs = { player.positionMs },
+            onAdd = { viewModel.addFieldNote(it) },
+        )
+
+        // Linimasa Sumber: segmen transkrip dan catatan lapangan diurutkan menurut menit.
+        val timeline = remember(segments, fieldNotes) {
+            (segments.map { it.startMs to (it as Any) } + fieldNotes.map { it.timeMs to (it as Any) })
+                .sortedBy { it.first }
+                .map { it.second }
+        }
+        val headerItems = 1 + (if (importProgress[current.id] != null) 1 else 0) + 1 + 1 + 1 + 1 + 1 +
+            (if (bookmarks.isNotEmpty()) 1 else 0) + 1
+
+        // Dibuka dari hasil Cari: putar dari menit itu dan gulir ke segmennya.
+        var seekDone by remember { mutableStateOf(false) }
+        LaunchedEffect(initialSeekMs, timeline.isNotEmpty()) {
+            if (!seekDone && initialSeekMs >= 0 && timeline.isNotEmpty()) {
+                seekDone = true
+                player.seekTo(initialSeekMs)
+                val idx = timeline.indexOfFirst { it is Segment && it.startMs >= initialSeekMs }.coerceAtLeast(0)
+                listState.scrollToItem(headerItems + idx)
+            }
+        }
 
         LazyColumn(
+            state = listState,
             modifier = Modifier.fillMaxSize().padding(inner),
             contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 36.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -159,7 +216,11 @@ fun DetailScreen(
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
                                 stringResource(
-                                    if (job.kind == JobKind.REFINE) R.string.refine_progress else R.string.import_progress,
+                                    when (job.kind) {
+                                        JobKind.REFINE -> R.string.refine_progress
+                                        JobKind.SPEAKERS -> R.string.speakers_progress
+                                        else -> R.string.import_progress
+                                    },
                                     (p * 100).toInt(),
                                 ),
                                 style = MaterialTheme.typography.titleSmall,
@@ -171,8 +232,11 @@ fun DetailScreen(
                                 trackColor = MaterialTheme.colorScheme.outlineVariant,
                             )
                             TextButton(onClick = {
-                                if (job.kind == JobKind.REFINE) RefineService.cancel(context, current.id)
-                                else ImportService.cancel(context, current.id)
+                                when (job.kind) {
+                                    JobKind.REFINE -> RefineService.cancel(context, current.id)
+                                    JobKind.SPEAKERS -> SpeakerService.cancel(context, current.id)
+                                    else -> ImportService.cancel(context, current.id)
+                                }
                             }) {
                                 Text(stringResource(R.string.import_cancel))
                             }
@@ -197,26 +261,14 @@ fun DetailScreen(
                         Spacer(Modifier.width(8.dp))
                         Text(stringResource(R.string.detail_send_ai))
                     }
-                    // Ekspor DOCX/PDF baru tempatnya; aktif di tahap 3.
-                    Row(
-                        modifier = Modifier
-                            .height(48.dp)
-                            .dashedOutline(MaterialTheme.colorScheme.outline, 24.dp)
-                            .padding(horizontal = 16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    OutlinedButton(
+                        onClick = { exportOpen = true },
+                        shape = RoundedCornerShape(50),
+                        modifier = Modifier.height(48.dp),
                     ) {
-                        Icon(
-                            painterResource(R.drawable.ic_ekspor),
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Text(
-                            stringResource(R.string.detail_export_soon),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                        Icon(painterResource(R.drawable.ic_ekspor), contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.detail_export))
                     }
                 }
             }
@@ -225,6 +277,18 @@ fun DetailScreen(
 
             if (tab == 0) {
                 item { PlayerBlock(player) }
+                item { FieldToolRow(onPhoto = field.takePhoto, onLocation = field.addLocation, onNote = field.addNote) }
+                item {
+                    if (segments.isNotEmpty() && current.audioPath != null) {
+                        SpeakerCard(
+                            state = speakerModelState,
+                            hasLabels = segments.any { it.speaker != null },
+                            canRun = idle,
+                            onDownload = onDownloadSpeakerModel,
+                            onRun = onLabelSpeakers,
+                        )
+                    }
+                }
 
                 if (bookmarks.isNotEmpty()) {
                     item {
@@ -262,7 +326,7 @@ fun DetailScreen(
                     }
                 }
 
-                if (segments.isEmpty()) {
+                if (timeline.isEmpty()) {
                     item {
                         Text(
                             stringResource(R.string.detail_no_transcript),
@@ -271,12 +335,38 @@ fun DetailScreen(
                         )
                     }
                 } else {
-                    items(segments, key = { it.id }) { s ->
-                        SegmentRow(s, onSeek = { player.seekTo(s.startMs) }, onEdit = { editing = s })
+                    items(timeline, key = { if (it is Segment) "s${it.id}" else "f${(it as FieldNote).id}" }) { entry ->
+                        when (entry) {
+                            is Segment -> SegmentRow(
+                                s = entry,
+                                speaker = speakerLabel(entry.speaker),
+                                highlighted = initialSeekMs >= 0 && entry.startMs <= initialSeekMs && initialSeekMs < entry.endMs,
+                                onSeek = { player.playFrom(entry.startMs) },
+                                onEdit = { editing = entry },
+                                onSpeaker = { entry.speaker?.let { renaming = it } },
+                            )
+                            is FieldNote -> FieldNoteRow(
+                                note = entry,
+                                onSeek = { player.playFrom(entry.timeMs) },
+                                onDelete = { viewModel.deleteFieldNote(entry) },
+                            )
+                        }
                         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     }
                 }
             } else {
+                item {
+                    MeetingNotesForm(
+                        recordingId = current.id,
+                        note = note,
+                        actions = actions,
+                        onSave = { n, a ->
+                            viewModel.saveNote(n, a) {
+                                Toast.makeText(context, R.string.notes_saved_toast, Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                    )
+                }
                 if (canRefine) {
                     item {
                         RefineCard(
@@ -329,6 +419,51 @@ fun DetailScreen(
         )
     }
 
+    // Notula: tawarkan menyimpan koreksi ke kamus istilah.
+    suggestion?.let { s ->
+        AlertDialog(
+            onDismissRequest = { viewModel.dismissSuggestion() },
+            title = { Text(stringResource(R.string.glossary_offer_title)) },
+            text = { Text(stringResource(R.string.glossary_offer_body, s.wrong, s.right)) },
+            confirmButton = {
+                TextButton(onClick = { viewModel.acceptSuggestion(s) }) { Text(stringResource(R.string.glossary_offer_yes)) }
+            },
+            dismissButton = { TextButton(onClick = { viewModel.dismissSuggestion() }) { Text(stringResource(R.string.glossary_offer_no)) } },
+        )
+    }
+
+    renaming?.let { idx ->
+        SpeakerDialog(
+            current = speakerLabel(idx).orEmpty(),
+            onDismiss = { renaming = null },
+            onSave = { name, save ->
+                viewModel.renameSpeaker(idx, name, save)
+                renaming = null
+            },
+        )
+    }
+
+    if (exportOpen && current != null) {
+        ExportDialog(
+            hasPhotos = fieldNotes.any { it.photoPath != null },
+            busy = exporting,
+            onDismiss = { if (!exporting) exportOpen = false },
+            onExport = { format, withTranscript ->
+                exporting = true
+                val data = MeetingData(current, note, actions, fieldNotes, segments, speakerNames)
+                scope.launch {
+                    val result = runCatching { Exporter.export(context, data, format, withTranscript) }
+                    exporting = false
+                    exportOpen = false
+                    result.onSuccess { Sharing.share(context, it, Exporter.mime(format), it.name) }
+                        .onFailure {
+                            Toast.makeText(context, context.getString(R.string.export_failed, it.message ?: ""), Toast.LENGTH_LONG).show()
+                        }
+                }
+            },
+        )
+    }
+
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
@@ -345,7 +480,7 @@ fun DetailScreen(
     }
 }
 
-/** Tab bergaris bawah: Sumber (audio + transkrip) dan Catatan (Rapikan). */
+/** Tab bergaris bawah: Sumber (audio + transkrip) dan Catatan (notulen + Rapikan). */
 @Composable
 private fun DetailTabs(selected: Int, onSelect: (Int) -> Unit) {
     val labels = listOf(R.string.detail_tab_source, R.string.detail_tab_notes)
@@ -433,16 +568,30 @@ private fun PlayerBlock(player: AudioPlayerState) {
     }
 }
 
-/** Satu baris transkrip polos: cap waktu kecil abu-abu (ketuk untuk memutar dari sana), teks, tombol ubah. */
+/** Satu baris transkrip: cap waktu (ketuk untuk memutar dari sana), nama pembicara, teks, tombol ubah. */
 @Composable
-private fun SegmentRow(s: Segment, onSeek: () -> Unit, onEdit: () -> Unit) {
+private fun SegmentRow(
+    s: Segment,
+    speaker: String?,
+    highlighted: Boolean,
+    onSeek: () -> Unit,
+    onEdit: () -> Unit,
+    onSpeaker: () -> Unit,
+) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(
+                if (highlighted) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.background,
+                RoundedCornerShape(8.dp),
+            )
+            .clickable(onClick = onSeek)
+            .padding(vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.Top,
     ) {
         Column(
-            modifier = Modifier.width(52.dp).clickable(onClick = onSeek).padding(top = 3.dp),
+            modifier = Modifier.width(52.dp).padding(top = 3.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Text(
@@ -458,7 +607,17 @@ private fun SegmentRow(s: Segment, onSeek: () -> Unit, onEdit: () -> Unit) {
                 )
             }
         }
-        Text(s.text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            if (speaker != null) {
+                Text(
+                    speaker,
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.clickable(onClick = onSpeaker),
+                )
+            }
+            Text(s.text, style = MaterialTheme.typography.bodyLarge)
+        }
         IconButton(onClick = onEdit, modifier = Modifier.size(36.dp)) {
             Icon(
                 painterResource(R.drawable.ic_edit),

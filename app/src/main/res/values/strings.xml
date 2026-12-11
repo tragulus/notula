@@ -261,4 +261,94 @@
     <string name="consent_title">Sudah minta izin?</string>
     <string name="consent_body">Pastikan orang yang akan direkam sudah setuju sebelum mulai.</string>
     <string name="consent_start">Mulai rekam</string>
+
+    <!-- Notula 0.2.0 -->
+    <string name="detail_export">Ekspor</string>
+    <string name="export_title">Ekspor rekaman</string>
+    <string name="export_docx">Word (.docx), tanpa foto</string>
+    <string name="export_pdf">PDF, dengan foto</string>
+    <string name="export_ai_md">Paket AI (.md)</string>
+    <string name="export_ai_zip">Paket AI + foto (.zip)</string>
+    <string name="export_with_transcript">Sertakan transkrip lengkap</string>
+    <string name="export_share">Buat &amp; bagikan</string>
+    <string name="export_failed">Ekspor gagal: %1$s</string>
+    <string name="ai_package_title">Paket AI satu berkas</string>
+    <string name="ai_package_body">Prompt, info rapat, catatan lapangan, dan transkrip dengan nama pembicara dalam satu berkas. Unggah berkasnya ke aplikasi AI.</string>
+
+    <string name="field_photo_added">Foto ditambahkan</string>
+    <string name="field_location_searching">Mencari lokasi…</string>
+    <string name="field_location_failed">Lokasi tidak ditemukan. Coba lagi di tempat terbuka.</string>
+    <string name="field_location_added">Lokasi ditambahkan</string>
+    <string name="field_location_denied">Izin lokasi ditolak</string>
+    <string name="field_note_title">Catatan lapangan</string>
+    <string name="field_note_hint">Tulis catatan singkat</string>
+    <string name="field_no_camera">Aplikasi kamera tidak ditemukan</string>
+
+    <string name="notes_title">Catatan rapat</string>
+    <string name="notes_place">Tempat</string>
+    <string name="notes_participants">Peserta</string>
+    <string name="notes_discussion">Pembahasan</string>
+    <string name="notes_decisions">Keputusan</string>
+    <string name="notes_actions">Tindak lanjut</string>
+    <string name="notes_action_task">Tugas</string>
+    <string name="notes_action_owner">Penanggung jawab</string>
+    <string name="notes_action_due">Tenggat</string>
+    <string name="notes_action_add">Tambah tindak lanjut</string>
+    <string name="notes_open">Hal yang masih terbuka</string>
+    <string name="notes_save">Simpan catatan</string>
+    <string name="notes_saved">Tersimpan</string>
+    <string name="notes_saved_toast">Catatan rapat disimpan</string>
+
+    <string name="glossary_title">Kamus istilah</string>
+    <string name="glossary_intro">Istilah di sini dipakai untuk membetulkan transkrip otomatis, misalnya nama orang, lembaga, atau singkatan. Isi ejaan salah yang sering muncul sebagai varian.</string>
+    <string name="glossary_add">Tambah istilah</string>
+    <string name="glossary_edit">Ubah istilah</string>
+    <string name="glossary_term">Istilah yang benar</string>
+    <string name="glossary_variants_label">Ejaan salah (pisahkan dengan koma)</string>
+    <string name="glossary_variants">Membetulkan: %1$s</string>
+    <string name="glossary_no_variants">Hanya membetulkan huruf besar-kecil</string>
+    <string name="glossary_empty">Belum ada istilah.</string>
+    <string name="glossary_import">Impor</string>
+    <string name="glossary_export">Ekspor</string>
+    <string name="glossary_imported">%1$d istilah diimpor</string>
+    <string name="glossary_exported">Kamus diekspor</string>
+    <string name="glossary_import_failed">Berkas tidak bisa dibaca</string>
+    <string name="glossary_delete_title">Hapus \"%1$s\"?</string>
+    <string name="glossary_apply_all">Terapkan ke semua transkrip lama</string>
+    <string name="glossary_applied">%1$d baris transkrip dibetulkan</string>
+    <string name="glossary_offer_title">Simpan ke kamus?</string>
+    <string name="glossary_offer_body">Betulkan \"%1$s\" menjadi \"%2$s\" otomatis di transkrip berikutnya?</string>
+    <string name="glossary_offer_yes">Simpan</string>
+    <string name="glossary_offer_no">Tidak</string>
+
+    <string name="search_title">Cari</string>
+    <string name="search_none">Tidak ada hasil</string>
+    <string name="search_count">%1$d hasil di %2$d rekaman</string>
+
+    <string name="speakers_title">Pembicara</string>
+    <string name="speakers_body">Kenali siapa berbicara kapan. Semua diproses di ponsel.</string>
+    <string name="speakers_body_done">Ketuk nama pembicara untuk menggantinya. Nama bisa disimpan sebagai profil suara.</string>
+    <string name="speakers_run">Kenali pembicara</string>
+    <string name="speakers_rerun">Kenali ulang</string>
+    <string name="speakers_download">Unduh model pembicara (±45 MB)</string>
+    <string name="speakers_progress">Mengenali pembicara… %1$d%%</string>
+    <string name="speakers_notif_title">Mengenali pembicara</string>
+    <string name="speakers_notif_preparing">Menyiapkan…</string>
+    <string name="speakers_channel_name">Pengenalan pembicara</string>
+    <string name="speakers_error_no_model">Model pembicara belum diunduh</string>
+    <string name="speaker_default">Pembicara %1$d</string>
+    <string name="speaker_rename_title">Nama pembicara</string>
+    <string name="speaker_save_profile">Ingat suara ini untuk rekaman berikutnya</string>
+
+    <string name="profiles_title">Profil suara</string>
+    <string name="profiles_intro">Suara yang sudah diberi nama dikenali otomatis di rekaman berikutnya. Profil hanya tersimpan di ponsel ini.</string>
+    <string name="profiles_empty">Belum ada profil. Beri nama pembicara di halaman rekaman dan centang \"Ingat suara ini\".</string>
+    <string name="profiles_samples">Dari %1$d rekaman</string>
+    <string name="profiles_delete_title">Hapus profil %1$s?</string>
+    <string name="profiles_delete_body">Nama di rekaman lama tetap ada.</string>
+
+    <string name="settings_section_tools">Alat</string>
+    <string name="settings_glossary_sub">Betulkan istilah dan nama otomatis</string>
+    <string name="settings_profiles_sub">Kelola suara yang dikenali</string>
+    <string name="settings_model_speakers">Model pembicara</string>
 </resources>

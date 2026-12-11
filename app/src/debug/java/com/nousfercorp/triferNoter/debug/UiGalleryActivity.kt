@@ -162,7 +162,9 @@ private fun DbGallery(screen: String) {
         })
         db.bookmarkDao().insert(com.nousfercorp.triferNoter.data.db.Bookmark(recordingId = id, timeMs = 312_000))
         db.bookmarkDao().insert(com.nousfercorp.triferNoter.data.db.Bookmark(recordingId = id, timeMs = 1_240_000))
-        vmState.value = com.nousfercorp.triferNoter.ui.detail.DetailViewModel(com.nousfercorp.triferNoter.data.RecordingRepository(db), id)
+        vmState.value = com.nousfercorp.triferNoter.ui.detail.DetailViewModel(
+            com.nousfercorp.triferNoter.data.RecordingRepository(db), id, com.nousfercorp.triferNoter.data.NotulaRepository(db),
+        )
     }
     vmState.value?.let { v ->
         if (screen == "detail") {
