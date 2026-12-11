@@ -23,9 +23,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
@@ -140,35 +137,29 @@ fun RecordContent(
         ) {
             Spacer(Modifier.height(16.dp))
 
-            // Lencana status
-            Surface(
-                shape = RoundedCornerShape(50),
-                color = if (recording) extra.recordingContainer else MaterialTheme.colorScheme.surfaceVariant,
+            // Status: teks polos dengan titik merah berkedip saat merekam.
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Box(Modifier.size(10.dp).alpha(if (recording) pulse else 1f).background(accent, CircleShape))
-                    Text(
-                        text = when (state.phase) {
-                            Phase.RECORDING -> stringResource(R.string.record_state_recording)
-                            Phase.PAUSED -> stringResource(R.string.record_state_paused)
-                            Phase.FINALIZING -> stringResource(R.string.record_state_finalizing)
-                            Phase.IDLE -> stringResource(R.string.record_starting)
-                        },
-                        style = MaterialTheme.typography.labelLarge,
-                        color = if (recording) extra.onRecordingContainer else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                Box(Modifier.size(9.dp).alpha(if (recording) pulse else 1f).background(accent, CircleShape))
+                Text(
+                    text = when (state.phase) {
+                        Phase.RECORDING -> stringResource(R.string.record_state_recording)
+                        Phase.PAUSED -> stringResource(R.string.record_state_paused)
+                        Phase.FINALIZING -> stringResource(R.string.record_state_finalizing)
+                        Phase.IDLE -> stringResource(R.string.record_starting)
+                    },
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (recording) extra.recording else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
 
             Spacer(Modifier.height(24.dp))
 
             Text(
                 text = formatClock(state.elapsedMs),
-                fontSize = 60.sp,
+                fontSize = 56.sp,
                 fontWeight = FontWeight.Light,
                 fontFamily = FontFamily.Monospace,
                 color = MaterialTheme.colorScheme.onBackground,
@@ -178,7 +169,7 @@ fun RecordContent(
                     R.string.record_remaining,
                     formatClock(RecordingLimits.remainingMs(state.elapsedMs)),
                 ),
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
 
@@ -186,7 +177,7 @@ fun RecordContent(
             Waveform(
                 levels = levels,
                 active = recording,
-                color = extra.recording,
+                color = MaterialTheme.colorScheme.onBackground,
                 modifier = Modifier.fillMaxWidth().height(56.dp),
             )
             Spacer(Modifier.height(20.dp))
@@ -236,16 +227,16 @@ fun RecordContent(
                 ControlButton(
                     label = stringResource(if (paused) R.string.record_resume else R.string.record_pause),
                 ) {
-                    // Cincin lembut di belakang tombol utama.
+                    // Tombol rekam merah besar dengan cincin merah muda di belakangnya.
                     Box(contentAlignment = Alignment.Center) {
-                        Box(Modifier.size(96.dp).background(MaterialTheme.colorScheme.primary.copy(alpha = 0.14f), CircleShape))
+                        Box(Modifier.size(104.dp).background(extra.recordingContainer, CircleShape))
                         FilledIconButton(
                             onClick = onPauseResume,
                             enabled = recording || paused,
-                            modifier = Modifier.size(76.dp),
+                            modifier = Modifier.size(84.dp),
                             colors = IconButtonDefaults.filledIconButtonColors(
-                                containerColor = MaterialTheme.colorScheme.primary,
-                                contentColor = MaterialTheme.colorScheme.onPrimary,
+                                containerColor = extra.recording,
+                                contentColor = extra.onRecording,
                             ),
                         ) {
                             Icon(
@@ -263,8 +254,8 @@ fun RecordContent(
                         enabled = recording || paused,
                         modifier = Modifier.size(56.dp),
                         colors = IconButtonDefaults.filledIconButtonColors(
-                            containerColor = extra.recording,
-                            contentColor = extra.onRecording,
+                            containerColor = MaterialTheme.colorScheme.onBackground,
+                            contentColor = MaterialTheme.colorScheme.background,
                         ),
                     ) {
                         Icon(painterResource(R.drawable.ic_stop), contentDescription = null)
@@ -310,13 +301,9 @@ private fun LiveTranscriptCard(state: RecState, modifier: Modifier = Modifier) {
         if (total > 0) listState.scrollToItem(total - 1)
     }
 
-    Card(
-        modifier = modifier,
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-    ) {
-        Column(Modifier.fillMaxSize().padding(16.dp)) {
+    Column(modifier = modifier) {
+        androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Column(Modifier.fillMaxSize().padding(top = 16.dp)) {
             if (state.liveLagMs > 3_000) {
                 Text(
                     stringResource(R.string.live_catching_up, (state.liveLagMs / 1000).toInt()),
@@ -373,10 +360,16 @@ private fun ControlButton(label: String, content: @Composable () -> Unit) {
 
 @Composable
 private fun NoticeCard(text: String, container: Color, content: Color) {
-    Card(
+    Surface(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = container, contentColor = content),
+        shape = MaterialTheme.shapes.medium,
+        color = container,
     ) {
-        Text(text, modifier = Modifier.padding(12.dp), style = MaterialTheme.typography.bodyMedium)
+        Text(
+            text,
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            style = MaterialTheme.typography.bodyMedium,
+            color = content,
+        )
     }
 }

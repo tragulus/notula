@@ -6,8 +6,6 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -19,6 +17,8 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -28,10 +28,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -49,7 +47,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -64,6 +62,7 @@ import com.nousfercorp.triferNoter.importer.JobKind
 import com.nousfercorp.triferNoter.importer.JobState
 import com.nousfercorp.triferNoter.recording.Phase
 import com.nousfercorp.triferNoter.recording.RecordingController
+import com.nousfercorp.triferNoter.ui.components.Pill
 import com.nousfercorp.triferNoter.ui.theme.TriferTheme
 import com.nousfercorp.triferNoter.util.formatDurationShort
 import java.time.Instant
@@ -132,7 +131,10 @@ fun HomeScreen(
     }
 }
 
-/** Tampilan Beranda tanpa ketergantungan pada ViewModel, sehingga bisa dirender dengan data contoh. */
+/**
+ * Beranda Notula (gaya B): putih bersih, daftar berkas polos dikelompokkan per hari,
+ * navigasi bawah sederhana dengan tombol rekam merah besar di tengah.
+ */
 @Composable
 fun HomeContent(
     recordings: List<Recording>,
@@ -152,38 +154,35 @@ fun HomeContent(
     modifier: Modifier = Modifier,
     nowMs: Long = System.currentTimeMillis(),
 ) {
-    val extra = TriferTheme.extra
     Scaffold(
         modifier = modifier,
         containerColor = MaterialTheme.colorScheme.background,
-        floatingActionButton = {
-            // Saat daftar kosong, tombol "Mulai merekam" di tengah sudah cukup; jangan tampilkan dua tombol sama.
-            if (recordings.isNotEmpty() || isRecording) RecordFab(isRecording = isRecording, onClick = onRecordClick)
+        bottomBar = {
+            HomeBottomBar(
+                isRecording = isRecording,
+                onRecordClick = onRecordClick,
+                onOpenAbout = onOpenAbout,
+            )
         },
     ) { innerPadding ->
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
-                start = 16.dp, end = 16.dp, top = innerPadding.calculateTopPadding() + 8.dp,
-                bottom = innerPadding.calculateBottomPadding() + 104.dp,
+                start = 20.dp, end = 20.dp, top = innerPadding.calculateTopPadding() + 12.dp,
+                bottom = innerPadding.calculateBottomPadding() + 24.dp,
             ),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             item(key = "header") {
                 HomeHeader(
                     count = recordings.size,
                     totalMs = recordings.sumOf { it.durationMs },
                     onImportClick = onImportClick,
-                    onOpenAbout = onOpenAbout,
                 )
             }
             if (micDenied) {
                 item(key = "mic") {
                     NoticeBanner(
-                        illustration = R.drawable.empty_no_mic,
                         text = stringResource(R.string.home_mic_denied),
-                        container = MaterialTheme.colorScheme.errorContainer,
-                        content = MaterialTheme.colorScheme.onErrorContainer,
                         actionLabel = stringResource(R.string.home_open_settings),
                         onAction = onOpenSettings,
                     )
@@ -200,16 +199,16 @@ fun HomeContent(
                     item(key = "g-$labelText") {
                         Text(
                             text = labelRes?.let { stringResource(it) } ?: labelText,
-                            style = MaterialTheme.typography.labelLarge,
+                            style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(start = 4.dp, top = 10.dp),
+                            modifier = Modifier.padding(top = 20.dp, bottom = 4.dp),
                         )
                     }
                     items(list, key = { it.id }) { r ->
                         // Rekaman yang sedang berjalan tidak boleh dihapus.
                         val active = isRecording && activeRecordingId == r.id
                         val job = jobs[r.id]
-                        RecordingCard(
+                        RecordingRow(
                             rec = r,
                             deletable = !active && job == null,
                             progress = job?.fraction,
@@ -223,162 +222,213 @@ fun HomeContent(
             }
         }
     }
-    // extra dipakai oleh komponen di bawah melalui TriferTheme; referensi ini menjaga impor tetap jelas.
-    @Suppress("UNUSED_EXPRESSION") extra
 }
 
 @Composable
-private fun HomeHeader(count: Int, totalMs: Long, onImportClick: () -> Unit, onOpenAbout: () -> Unit) {
+private fun HomeHeader(count: Int, totalMs: Long, onImportClick: () -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp),
+        modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f)) {
             Text(
-                stringResource(R.string.app_name),
+                stringResource(R.string.home_all_files),
                 style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.onBackground,
             )
             if (count > 0) {
                 Text(
                     stringResource(R.string.home_summary, count, formatDurationShort(totalMs)),
-                    style = MaterialTheme.typography.bodyMedium,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp),
                 )
             }
         }
-        IconButton(onClick = onImportClick) {
-            Icon(
-                painterResource(R.drawable.ic_impor),
-                contentDescription = stringResource(R.string.import_action),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant) {
+            IconButton(onClick = onImportClick) {
+                Icon(
+                    painterResource(R.drawable.ic_impor),
+                    contentDescription = stringResource(R.string.import_action),
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
         }
-        IconButton(onClick = onOpenAbout) {
-            Icon(
-                painterResource(R.drawable.ic_info),
-                contentDescription = stringResource(R.string.about_action),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+    }
+}
+
+/** Navigasi bawah: Berkas — tombol rekam merah besar — Saya (Tentang). */
+@Composable
+private fun HomeBottomBar(isRecording: Boolean, onRecordClick: () -> Unit, onOpenAbout: () -> Unit) {
+    val extra = TriferTheme.extra
+    val pulse by rememberInfiniteTransition(label = "pulse").animateFloat(
+        initialValue = 1f, targetValue = 0.35f,
+        animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "pulseAlpha",
+    )
+    Surface(color = MaterialTheme.colorScheme.background) {
+        Column {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Row(
+                modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(top = 10.dp, bottom = 8.dp),
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                BottomNavItem(
+                    iconRes = R.drawable.ic_penanda,
+                    label = stringResource(R.string.nav_files),
+                    selected = true,
+                    onClick = {},
+                    modifier = Modifier.weight(1f),
+                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .offset(y = (-14).dp)
+                            .size(60.dp)
+                            .clip(CircleShape)
+                            .background(extra.recording)
+                            .clickable(onClick = onRecordClick),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            painterResource(R.drawable.ic_rekam),
+                            contentDescription = stringResource(
+                                if (isRecording) R.string.home_recording_now else R.string.home_record,
+                            ),
+                            tint = extra.onRecording,
+                            modifier = Modifier.size(28.dp).alpha(if (isRecording) pulse else 1f),
+                        )
+                    }
+                    Text(
+                        text = stringResource(if (isRecording) R.string.home_recording_now else R.string.home_record),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.offset(y = (-8).dp),
+                    )
+                }
+                BottomNavItem(
+                    iconRes = R.drawable.ic_info,
+                    label = stringResource(R.string.nav_me),
+                    selected = false,
+                    onClick = onOpenAbout,
+                    modifier = Modifier.weight(1f),
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun RecordFab(isRecording: Boolean, onClick: () -> Unit) {
-    val extra = TriferTheme.extra
-    // Titik rekam berkedip lembut saat sedang merekam, sebagai penanda hidup di setiap layar Beranda.
-    val pulse by rememberInfiniteTransition(label = "pulse").animateFloat(
-        initialValue = 1f, targetValue = 0.35f,
-        animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "pulseAlpha",
-    )
-    ExtendedFloatingActionButton(
-        onClick = onClick,
-        containerColor = if (isRecording) extra.recording else MaterialTheme.colorScheme.primary,
-        contentColor = if (isRecording) extra.onRecording else MaterialTheme.colorScheme.onPrimary,
-        icon = {
-            Icon(
-                painterResource(R.drawable.ic_rekam),
-                contentDescription = null,
-                modifier = Modifier.alpha(if (isRecording) pulse else 1f),
-            )
-        },
-        text = { Text(stringResource(if (isRecording) R.string.home_recording_now else R.string.home_record)) },
-    )
+private fun BottomNavItem(iconRes: Int, label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val tint = if (selected) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant
+    Column(
+        modifier = modifier.clickable(onClick = onClick).padding(vertical = 2.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+        Icon(painterResource(iconRes), contentDescription = label, tint = tint, modifier = Modifier.size(22.dp))
+        Text(label, style = MaterialTheme.typography.labelMedium, color = tint)
+    }
 }
 
 @Composable
 private fun EmptyState(onRecordClick: () -> Unit, onImportClick: () -> Unit) {
     Column(
-        modifier = Modifier.fillMaxWidth().padding(top = 24.dp, start = 8.dp, end = 8.dp),
+        modifier = Modifier.fillMaxWidth().padding(top = 64.dp, start = 16.dp, end = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Image(painterResource(R.drawable.empty_no_notes), contentDescription = null, modifier = Modifier.size(176.dp))
-        Spacer(Modifier.height(16.dp))
         Text(
             stringResource(R.string.home_empty_title),
             style = MaterialTheme.typography.titleLarge,
             color = MaterialTheme.colorScheme.onBackground,
             textAlign = TextAlign.Center,
         )
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         Text(
             stringResource(R.string.home_empty_body),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
-        Spacer(Modifier.height(20.dp))
-        Button(onClick = onRecordClick) {
+        Spacer(Modifier.height(28.dp))
+        Button(
+            onClick = onRecordClick,
+            shape = RoundedCornerShape(50),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = TriferTheme.extra.recording,
+                contentColor = TriferTheme.extra.onRecording,
+            ),
+            contentPadding = PaddingValues(horizontal = 28.dp, vertical = 14.dp),
+        ) {
             Icon(painterResource(R.drawable.ic_rekam), contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             Text(stringResource(R.string.home_empty_cta))
         }
+        Spacer(Modifier.height(8.dp))
         TextButton(onClick = onImportClick) { Text(stringResource(R.string.home_empty_import)) }
     }
 }
 
 @Composable
-private fun NoticeBanner(
-    illustration: Int,
-    text: String,
-    container: Color,
-    content: Color,
-    actionLabel: String,
-    onAction: () -> Unit,
-) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = container, contentColor = content),
+private fun NoticeBanner(text: String, actionLabel: String, onAction: () -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.errorContainer,
     ) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Image(painterResource(illustration), contentDescription = null, modifier = Modifier.size(56.dp))
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(text, style = MaterialTheme.typography.bodyMedium)
-                TextButton(onClick = onAction, contentPadding = PaddingValues(0.dp)) { Text(actionLabel) }
-            }
+        Column(Modifier.padding(16.dp)) {
+            Text(
+                text,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onErrorContainer,
+            )
+            TextButton(onClick = onAction, contentPadding = PaddingValues(0.dp)) { Text(actionLabel) }
         }
     }
 }
 
 @Composable
 private fun ModelBanner(state: ModelState, onDownload: () -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer,
-            contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-        ),
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceVariant,
     ) {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.Top) {
-            Image(painterResource(R.drawable.empty_no_model), contentDescription = null, modifier = Modifier.size(64.dp))
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.model_banner_title), style = MaterialTheme.typography.titleSmall)
-                when (state) {
-                    is ModelState.Downloading -> {
-                        Text(
-                            stringResource(R.string.model_downloading, (state.fraction * 100).toInt()),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                        LinearProgressIndicator(
-                            progress = { state.fraction },
-                            modifier = Modifier.fillMaxWidth(),
-                            trackColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.5f),
-                        )
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.model_banner_title), style = MaterialTheme.typography.titleSmall)
+            when (state) {
+                is ModelState.Downloading -> {
+                    Text(
+                        stringResource(R.string.model_downloading, (state.fraction * 100).toInt()),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    LinearProgressIndicator(
+                        progress = { state.fraction },
+                        modifier = Modifier.fillMaxWidth(),
+                        color = MaterialTheme.colorScheme.onBackground,
+                        trackColor = MaterialTheme.colorScheme.outlineVariant,
+                    )
+                }
+                is ModelState.Failed -> {
+                    Text(stringResource(R.string.model_failed, state.message), style = MaterialTheme.typography.bodyMedium)
+                    Button(onClick = onDownload, shape = RoundedCornerShape(50)) {
+                        Text(stringResource(R.string.model_retry))
                     }
-                    is ModelState.Failed -> {
-                        Text(stringResource(R.string.model_failed, state.message), style = MaterialTheme.typography.bodyMedium)
-                        Button(onClick = onDownload) { Text(stringResource(R.string.model_retry)) }
-                    }
-                    else -> {
-                        Text(stringResource(R.string.model_banner_body), style = MaterialTheme.typography.bodyMedium)
-                        Button(onClick = onDownload) {
-                            Icon(painterResource(R.drawable.ic_unduh_model), contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            Text(stringResource(R.string.model_download))
-                        }
+                }
+                else -> {
+                    Text(
+                        stringResource(R.string.model_banner_body),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Button(onClick = onDownload, shape = RoundedCornerShape(50)) {
+                        Icon(painterResource(R.drawable.ic_unduh_model), contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.model_download))
                     }
                 }
             }
@@ -386,8 +436,9 @@ private fun ModelBanner(state: ModelState, onDownload: () -> Unit) {
     }
 }
 
+/** Satu berkas rekaman: baris polos dengan garis pemisah tipis di bawahnya. */
 @Composable
-private fun RecordingCard(
+private fun RecordingRow(
     rec: Recording,
     deletable: Boolean,
     progress: Float?,
@@ -396,43 +447,47 @@ private fun RecordingCard(
     onDelete: () -> Unit,
     onCancel: () -> Unit,
 ) {
-    val look = statusLook(rec.status)
-    Card(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
-        shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-    ) {
+    val recordingNow = runCatching { RecordingStatus.valueOf(rec.status) }.getOrNull() == RecordingStatus.MEREKAM
+    Column(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Row(
-            modifier = Modifier.padding(start = 14.dp, top = 12.dp, bottom = 12.dp, end = 6.dp),
+            modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                modifier = Modifier.size(44.dp).background(look.container, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(painterResource(R.drawable.ic_rekam), contentDescription = null, tint = look.content, modifier = Modifier.size(22.dp))
-            }
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(rec.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (recordingNow) {
+                        Box(Modifier.size(8.dp).background(TriferTheme.extra.recording, CircleShape))
+                    }
+                    Text(
+                        rec.title,
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
                         text = "${dateFormat.format(Instant.ofEpochMilli(rec.createdAt))} · ${formatDurationShort(rec.durationMs)}",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    StatusChip(statusLabel(rec.status), look)
+                    Pill(
+                        text = statusLabel(rec.status),
+                        container = MaterialTheme.colorScheme.surface,
+                        content = if (recordingNow) TriferTheme.extra.recording
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
                 if (progress != null) {
                     Text(
                         stringResource(progressLabel, (progress * 100).toInt()),
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     LinearProgressIndicator(
                         progress = { progress },
-                        modifier = Modifier.fillMaxWidth().height(6.dp),
+                        modifier = Modifier.fillMaxWidth().height(4.dp),
+                        color = MaterialTheme.colorScheme.onBackground,
                         trackColor = MaterialTheme.colorScheme.surfaceVariant,
                     )
                 }
@@ -441,44 +496,17 @@ private fun RecordingCard(
                 TextButton(onClick = onCancel) { Text(stringResource(R.string.import_cancel)) }
             }
             if (deletable) {
-                IconButton(onClick = onDelete) {
+                IconButton(onClick = onDelete, modifier = Modifier.size(36.dp)) {
                     Icon(
                         painterResource(R.drawable.ic_hapus),
                         contentDescription = stringResource(R.string.action_delete),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(20.dp),
+                        modifier = Modifier.size(19.dp),
                     )
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun StatusChip(label: String, look: StatusLook) {
-    Surface(shape = RoundedCornerShape(50), color = look.container) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = look.content,
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-        )
-    }
-}
-
-private data class StatusLook(val container: Color, val content: Color)
-
-@Composable
-private fun statusLook(status: String): StatusLook {
-    val extra = TriferTheme.extra
-    val cs = MaterialTheme.colorScheme
-    return when (runCatching { RecordingStatus.valueOf(status) }.getOrNull()) {
-        RecordingStatus.SELESAI -> StatusLook(extra.successContainer, extra.onSuccessContainer)
-        RecordingStatus.MEREKAM -> StatusLook(extra.recordingContainer, extra.onRecordingContainer)
-        RecordingStatus.MENTRANSKRIP, RecordingStatus.FINALISASI, RecordingStatus.MERAPIKAN ->
-            StatusLook(extra.processingContainer, extra.onProcessingContainer)
-        RecordingStatus.TERHENTI -> StatusLook(cs.surfaceVariant, cs.onSurfaceVariant)
-        RecordingStatus.GAGAL, null -> StatusLook(cs.errorContainer, cs.onErrorContainer)
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
 }
 

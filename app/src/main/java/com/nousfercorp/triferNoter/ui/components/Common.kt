@@ -16,7 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 
-/** Kartu standar Trifer Noter: permukaan datar dengan garis tepi lembut, tanpa bayangan. */
+/** Kartu datar Notula: tanpa bayangan, garis tepi sangat tipis. */
 @Composable
 fun AppCard(
     modifier: Modifier = Modifier,
@@ -33,26 +33,31 @@ fun AppCard(
     }
 }
 
-/** Judul bagian di dalam daftar. */
+/** Judul bagian: label kecil abu-abu, bukan judul berwarna. */
 @Composable
 fun SectionTitle(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text,
-        style = MaterialTheme.typography.titleSmall,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = modifier.padding(start = 4.dp, top = 8.dp),
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier.padding(top = 8.dp),
     )
 }
 
-/** Lencana kecil membulat (status, waktu, penanda). */
+/** Label kecil bergaris tepi (status, penanda), huruf kapital. */
 @Composable
 fun Pill(text: String, container: Color, content: Color, modifier: Modifier = Modifier) {
-    Surface(modifier = modifier, shape = RoundedCornerShape(50), color = container) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(5.dp),
+        color = container,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+    ) {
         Text(
-            text = text,
-            style = MaterialTheme.typography.labelMedium,
+            text = text.uppercase(),
+            style = MaterialTheme.typography.labelSmall,
             color = content,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
         )
     }
 }

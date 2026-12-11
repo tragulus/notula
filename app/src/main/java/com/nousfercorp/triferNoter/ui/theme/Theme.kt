@@ -100,13 +100,13 @@ private val DarkColorScheme = darkColorScheme(
     onErrorContainer = TriferOnErrorContainerDark,
 )
 
-/** Sudut lebih bulat dan konsisten: kartu 16dp, kontainer besar 24dp, tombol dan chip membulat penuh. */
+/** Bentuk Notula: sudut lembut seperlunya; tombol utama dibuat pil (membulat penuh) di layar masing-masing. */
 private val TriferShapes = Shapes(
-    extraSmall = RoundedCornerShape(8.dp),
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(24.dp),
-    extraLarge = RoundedCornerShape(32.dp),
+    extraSmall = RoundedCornerShape(6.dp),
+    small = RoundedCornerShape(10.dp),
+    medium = RoundedCornerShape(14.dp),
+    large = RoundedCornerShape(20.dp),
+    extraLarge = RoundedCornerShape(28.dp),
 )
 
 private val LocalExtraColors = staticCompositionLocalOf { LightExtra }

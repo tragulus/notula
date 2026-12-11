@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Trifer Noter</string>
+    <string name="app_name">Notula</string>
     <string name="about_action">Tentang</string>
     <string name="about_title">Tentang dan kredit</string>
     <string name="about_version">Versi %1$s</string>
@@ -7,7 +7,7 @@
     <string name="about_privacy_title">Privasi</string>
     <string name="about_privacy_body">Audio dan transkrip diproses dan disimpan di HP ini. Tidak ada akun, iklan, atau pelacak. Internet hanya dipakai untuk mengunduh model suara sekali, dan data keluar dari aplikasi hanya saat kamu sendiri memilih Kirim ke AI.</string>
     <string name="about_maker_title">Pembuat dan lisensi</string>
-    <string name="about_maker_body">Dibuat oleh Nousfercorp.\nHak cipta © 2026 Nousfercorp. Sumber terbuka di bawah Apache License 2.0: boleh dipakai, dipelajari, diubah, dan disebarkan sesuai lisensinya.</string>
+    <string name="about_maker_body">Notula adalah fork dari Trifer Noter buatan Nousfercorp, dengan tampilan dan fitur tambahan yang dikembangkan terpisah.\nHak cipta © 2026 Nousfercorp. Sumber terbuka di bawah Apache License 2.0: boleh dipakai, dipelajari, diubah, dan disebarkan sesuai lisensinya.</string>
     <string name="about_show_app_license">Baca lisensi aplikasi</string>
     <string name="about_hide_app_license">Sembunyikan lisensi aplikasi</string>
     <string name="about_spec_title">Spesifikasi</string>
@@ -34,12 +34,17 @@
     <string name="spec_tested_k">Diuji pada</string>
     <string name="spec_tested_v">Samsung Galaxy S23 Ultra (SM-S918B). Perangkat lain belum diuji</string>
     <string name="about_credits_title">Kredit dan lisensi</string>
-    <string name="about_credits_intro">Trifer Noter dibangun di atas karya sumber terbuka berikut. Terima kasih kepada para pembuat dan kontributornya.</string>
+    <string name="about_credits_intro">Notula adalah fork dari Trifer Noter, yang dibangun di atas karya sumber terbuka berikut. Terima kasih kepada para pembuat dan kontributornya.</string>
     <string name="about_show_license">Lihat teks lisensi</string>
     <string name="about_hide_license">Sembunyikan lisensi</string>
     <string name="about_footer">Semua nama dan merek yang disebut adalah milik pemiliknya masing-masing. Aplikasi ini tidak berafiliasi dengan mereka.</string>
 
     <!-- Beranda -->
+    <string name="home_all_files">Semua berkas</string>
+    <string name="nav_files">Berkas</string>
+    <string name="nav_me">Saya</string>
+    <string name="detail_tab_source">Sumber</string>
+    <string name="detail_tab_notes">Catatan</string>
     <string name="home_record">Rekam</string>
     <string name="home_recording_now">Sedang merekam</string>
     <string name="home_empty">Belum ada catatan.\nKetuk Rekam untuk mulai.</string>

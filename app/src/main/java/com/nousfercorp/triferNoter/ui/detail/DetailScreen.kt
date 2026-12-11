@@ -10,13 +10,14 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -26,23 +27,27 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -74,6 +79,10 @@ import java.util.Locale
 private val dateFormat: DateTimeFormatter =
     DateTimeFormatter.ofPattern("d MMM yyyy, HH.mm", Locale.forLanguageTag("id-ID")).withZone(ZoneId.systemDefault())
 
+/**
+ * Detail rekaman Notula (gaya B): judul besar polos, tombol utama hitam berbentuk pil,
+ * tab Sumber/Catatan bergaris bawah, transkrip polos dengan cap waktu kecil abu-abu.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DetailScreen(
@@ -90,6 +99,7 @@ fun DetailScreen(
     val bookmarks by viewModel.bookmarks.collectAsState()
     var confirmDelete by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf<Segment?>(null) }
+    var tab by remember { mutableIntStateOf(0) }
     val current = rec
     val importProgress by ImportController.progress.collectAsState()
     val context = LocalContext.current
@@ -101,7 +111,10 @@ fun DetailScreen(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
-                title = { Text(current?.title ?: "", maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                title = {},
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background,
+                ),
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(painterResource(R.drawable.ic_kembali), contentDescription = stringResource(R.string.detail_back))
@@ -109,7 +122,11 @@ fun DetailScreen(
                 },
                 actions = {
                     IconButton(onClick = { confirmDelete = true }, enabled = current != null && !importing) {
-                        Icon(painterResource(R.drawable.ic_hapus), contentDescription = stringResource(R.string.action_delete))
+                        Icon(
+                            painterResource(R.drawable.ic_hapus),
+                            contentDescription = stringResource(R.string.action_delete),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                 },
             )
@@ -117,18 +134,27 @@ fun DetailScreen(
     ) { inner ->
         if (current == null) return@Scaffold
         val player = rememberAudioPlayer(current.audioPath, current.durationMs)
+        val canRefine = importProgress[current.id] == null &&
+            !ImportController.hasAny() &&
+            recState.phase == Phase.IDLE &&
+            current.audioPath != null &&
+            (current.status == RecordingStatus.SELESAI.name || current.status == RecordingStatus.TERHENTI.name)
 
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(inner),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 36.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            item { InfoCard(current) }
+            item { DetailHeader(current) }
 
             importProgress[current.id]?.let { job ->
                 val p = job.fraction
                 item {
-                    AppCard(container = MaterialTheme.colorScheme.secondaryContainer) {
+                    Surface(
+                        shape = MaterialTheme.shapes.medium,
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
                                 stringResource(
@@ -136,9 +162,13 @@ fun DetailScreen(
                                     (p * 100).toInt(),
                                 ),
                                 style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
                             )
-                            LinearProgressIndicator(progress = { p }, modifier = Modifier.fillMaxWidth())
+                            LinearProgressIndicator(
+                                progress = { p },
+                                modifier = Modifier.fillMaxWidth(),
+                                color = MaterialTheme.colorScheme.onBackground,
+                                trackColor = MaterialTheme.colorScheme.outlineVariant,
+                            )
                             TextButton(onClick = {
                                 if (job.kind == JobKind.REFINE) RefineService.cancel(context, current.id)
                                 else ImportService.cancel(context, current.id)
@@ -154,7 +184,8 @@ fun DetailScreen(
                 Button(
                     onClick = onSendToAi,
                     enabled = segments.isNotEmpty(),
-                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(50),
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
                 ) {
                     Icon(painterResource(R.drawable.ic_kirim_ke_ai), contentDescription = null, modifier = Modifier.size(18.dp))
                     Spacer(Modifier.width(8.dp))
@@ -162,106 +193,83 @@ fun DetailScreen(
                 }
             }
 
-            item {
-                AppCard {
-                    Column(Modifier.padding(16.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                            FilledIconButton(onClick = { player.toggle() }, modifier = Modifier.size(52.dp)) {
-                                Icon(
-                                    painterResource(if (player.isPlaying) R.drawable.ic_jeda else R.drawable.ic_putar),
-                                    contentDescription = stringResource(if (player.isPlaying) R.string.record_pause else R.string.detail_play),
-                                )
-                            }
-                            Column(Modifier.weight(1f)) {
-                                val total = maxOf(player.durationMs, 1L)
-                                Slider(
-                                    value = player.positionMs.toFloat().coerceIn(0f, total.toFloat()),
-                                    onValueChange = { player.seekTo(it.toLong()) },
-                                    valueRange = 0f..total.toFloat(),
-                                )
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text(formatClock(player.positionMs), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Text(formatClock(player.durationMs), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            item { DetailTabs(selected = tab, onSelect = { tab = it }) }
+
+            if (tab == 0) {
+                item { PlayerBlock(player) }
+
+                if (bookmarks.isNotEmpty()) {
+                    item {
+                        Column {
+                            SectionTitle(stringResource(R.string.detail_bookmarks))
+                            LazyRow(
+                                modifier = Modifier.padding(top = 8.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                items(bookmarks, key = { it.id }) { b ->
+                                    AssistChip(
+                                        onClick = { player.seekTo(b.timeMs) },
+                                        label = { Text(formatClock(b.timeMs)) },
+                                        leadingIcon = {
+                                            Icon(painterResource(R.drawable.ic_penanda), contentDescription = null, modifier = Modifier.size(16.dp))
+                                        },
+                                    )
                                 }
                             }
                         }
-                        if (player.error) {
+                    }
+                }
+
+                item {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        SectionTitle(stringResource(R.string.detail_transcript), Modifier.weight(1f))
+                        if (segments.isNotEmpty()) {
                             Text(
-                                stringResource(R.string.detail_audio_missing),
-                                color = MaterialTheme.colorScheme.error,
-                                style = MaterialTheme.typography.bodySmall,
+                                stringResource(R.string.detail_segment_count, segments.size),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(top = 8.dp),
                             )
                         }
                     }
                 }
-            }
 
-            val canRefine = importProgress[current.id] == null &&
-                !ImportController.hasAny() &&
-                recState.phase == Phase.IDLE &&
-                current.audioPath != null &&
-                (current.status == RecordingStatus.SELESAI.name || current.status == RecordingStatus.TERHENTI.name)
-            if (canRefine) {
-                item {
-                    RefineCard(
-                        supported = WhisperSupport.isSupported,
-                        state = whisperState,
-                        durationMs = current.durationMs,
-                        onDownload = onDownloadWhisper,
-                        onRefine = onRefine,
-                    )
-                }
-            }
-
-            if (bookmarks.isNotEmpty()) {
-                item {
-                    Column {
-                        SectionTitle(stringResource(R.string.detail_bookmarks))
-                        LazyRow(
-                            modifier = Modifier.padding(top = 8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            items(bookmarks, key = { it.id }) { b ->
-                                AssistChip(
-                                    onClick = { player.seekTo(b.timeMs) },
-                                    label = { Text(formatClock(b.timeMs)) },
-                                    leadingIcon = {
-                                        Icon(painterResource(R.drawable.ic_penanda), contentDescription = null, modifier = Modifier.size(16.dp))
-                                    },
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-
-            item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    SectionTitle(stringResource(R.string.detail_transcript), Modifier.weight(1f))
-                    if (segments.isNotEmpty()) {
+                if (segments.isEmpty()) {
+                    item {
                         Text(
-                            stringResource(R.string.detail_segment_count, segments.size),
-                            style = MaterialTheme.typography.labelMedium,
+                            stringResource(R.string.detail_no_transcript),
+                            style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 8.dp, end = 4.dp),
                         )
                     }
-                }
-            }
-
-            if (segments.isEmpty()) {
-                item {
-                    Text(
-                        stringResource(R.string.detail_no_transcript),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                } else {
+                    items(segments, key = { it.id }) { s ->
+                        SegmentRow(s, onSeek = { player.seekTo(s.startMs) }, onEdit = { editing = s })
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    }
                 }
             } else {
-                items(segments, key = { it.id }) { s ->
-                    SegmentRow(s, onSeek = { player.seekTo(s.startMs) }, onEdit = { editing = s })
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+                if (canRefine) {
+                    item {
+                        RefineCard(
+                            supported = WhisperSupport.isSupported,
+                            state = whisperState,
+                            durationMs = current.durationMs,
+                            onDownload = onDownloadWhisper,
+                            onRefine = onRefine,
+                        )
+                    }
+                } else {
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SectionTitle(stringResource(R.string.refine_title))
+                            Text(
+                                stringResource(R.string.refine_body),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -309,20 +317,110 @@ fun DetailScreen(
     }
 }
 
-/** Satu baris transkrip: waktu (ketuk untuk memutar dari sana), teks, dan tombol ubah. */
+/** Tab bergaris bawah: Sumber (audio + transkrip) dan Catatan (Rapikan). */
+@Composable
+private fun DetailTabs(selected: Int, onSelect: (Int) -> Unit) {
+    val labels = listOf(R.string.detail_tab_source, R.string.detail_tab_notes)
+    Column {
+        Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+            labels.forEachIndexed { index, labelRes ->
+                val isSelected = index == selected
+                Column(
+                    modifier = Modifier.clickable { onSelect(index) },
+                    horizontalAlignment = Alignment.Start,
+                ) {
+                    Text(
+                        text = stringResource(labelRes),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (isSelected) MaterialTheme.colorScheme.onBackground
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 8.dp),
+                    )
+                    Box(
+                        Modifier
+                            .height(2.dp)
+                            .width(44.dp)
+                            .background(
+                                if (isSelected) MaterialTheme.colorScheme.onBackground
+                                else MaterialTheme.colorScheme.background,
+                            ),
+                    )
+                }
+            }
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+    }
+}
+
+/** Pemutar datar di atas permukaan abu-abu muda, tombol putar hitam. */
+@Composable
+private fun PlayerBlock(player: AudioPlayerState) {
+    Surface(
+        shape = MaterialTheme.shapes.medium,
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                FilledIconButton(
+                    onClick = { player.toggle() },
+                    modifier = Modifier.size(48.dp),
+                    colors = IconButtonDefaults.filledIconButtonColors(
+                        containerColor = MaterialTheme.colorScheme.onBackground,
+                        contentColor = MaterialTheme.colorScheme.background,
+                    ),
+                ) {
+                    Icon(
+                        painterResource(if (player.isPlaying) R.drawable.ic_jeda else R.drawable.ic_putar),
+                        contentDescription = stringResource(if (player.isPlaying) R.string.record_pause else R.string.detail_play),
+                    )
+                }
+                Column(Modifier.weight(1f)) {
+                    val total = maxOf(player.durationMs, 1L)
+                    Slider(
+                        value = player.positionMs.toFloat().coerceIn(0f, total.toFloat()),
+                        onValueChange = { player.seekTo(it.toLong()) },
+                        valueRange = 0f..total.toFloat(),
+                        colors = SliderDefaults.colors(
+                            thumbColor = MaterialTheme.colorScheme.onBackground,
+                            activeTrackColor = MaterialTheme.colorScheme.onBackground,
+                            inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant,
+                        ),
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(formatClock(player.positionMs), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(formatClock(player.durationMs), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            }
+            if (player.error) {
+                Text(
+                    stringResource(R.string.detail_audio_missing),
+                    color = MaterialTheme.colorScheme.error,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+        }
+    }
+}
+
+/** Satu baris transkrip polos: cap waktu kecil abu-abu (ketuk untuk memutar dari sana), teks, tombol ubah. */
 @Composable
 private fun SegmentRow(s: Segment, onSeek: () -> Unit, onEdit: () -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.Top,
     ) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Pill(
+        Column(
+            modifier = Modifier.width(52.dp).clickable(onClick = onSeek).padding(top = 3.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
                 text = formatClock(s.startMs),
-                container = MaterialTheme.colorScheme.primaryContainer,
-                content = MaterialTheme.colorScheme.onPrimaryContainer,
-                modifier = Modifier.clickable(onClick = onSeek),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (s.edited) {
                 Text(
@@ -332,13 +430,13 @@ private fun SegmentRow(s: Segment, onSeek: () -> Unit, onEdit: () -> Unit) {
                 )
             }
         }
-        Text(s.text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f).padding(top = 2.dp))
+        Text(s.text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
         IconButton(onClick = onEdit, modifier = Modifier.size(36.dp)) {
             Icon(
                 painterResource(R.drawable.ic_edit),
                 contentDescription = stringResource(R.string.detail_edit),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp),
+                modifier = Modifier.size(19.dp),
             )
         }
     }
@@ -353,7 +451,7 @@ private fun RefineCard(
     onRefine: () -> Unit,
 ) {
     if (!supported) return
-    AppCard {
+    AppCard(container = MaterialTheme.colorScheme.surfaceVariant) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.refine_title), style = MaterialTheme.typography.titleSmall)
             Text(
@@ -369,58 +467,64 @@ private fun RefineCard(
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    FilledTonalButton(onClick = onRefine) { Text(stringResource(R.string.refine_start)) }
+                    FilledTonalButton(onClick = onRefine, shape = RoundedCornerShape(50)) {
+                        Text(stringResource(R.string.refine_start))
+                    }
                 }
                 is ModelState.Downloading -> {
                     Text(
                         stringResource(R.string.refine_model_downloading, (state.fraction * 100).toInt()),
                         style = MaterialTheme.typography.bodyMedium,
                     )
-                    LinearProgressIndicator(progress = { state.fraction }, modifier = Modifier.fillMaxWidth())
+                    LinearProgressIndicator(
+                        progress = { state.fraction },
+                        modifier = Modifier.fillMaxWidth(),
+                        color = MaterialTheme.colorScheme.onBackground,
+                        trackColor = MaterialTheme.colorScheme.outlineVariant,
+                    )
                 }
                 is ModelState.Failed -> {
                     Text(stringResource(R.string.model_failed, state.message), color = MaterialTheme.colorScheme.error)
-                    Button(onClick = onDownload) { Text(stringResource(R.string.model_retry)) }
+                    Button(onClick = onDownload, shape = RoundedCornerShape(50)) {
+                        Text(stringResource(R.string.model_retry))
+                    }
                 }
                 else -> {
                     Text(stringResource(R.string.refine_model_needed), style = MaterialTheme.typography.bodyMedium)
-                    Button(onClick = onDownload) { Text(stringResource(R.string.refine_model_download)) }
+                    Button(onClick = onDownload, shape = RoundedCornerShape(50)) {
+                        Text(stringResource(R.string.refine_model_download))
+                    }
                 }
             }
         }
     }
 }
 
+/** Kepala detail polos: judul besar, keterangan abu-abu, label status kecil. */
 @Composable
-private fun InfoCard(rec: Recording) {
-    val extra = TriferTheme.extra
-    val cs = MaterialTheme.colorScheme
-    val (container, content) = when (runCatching { RecordingStatus.valueOf(rec.status) }.getOrNull()) {
-        RecordingStatus.SELESAI -> extra.successContainer to extra.onSuccessContainer
-        RecordingStatus.MEREKAM -> extra.recordingContainer to extra.onRecordingContainer
-        RecordingStatus.MENTRANSKRIP, RecordingStatus.FINALISASI, RecordingStatus.MERAPIKAN ->
-            extra.processingContainer to extra.onProcessingContainer
-        RecordingStatus.TERHENTI -> cs.surfaceVariant to cs.onSurfaceVariant
-        RecordingStatus.GAGAL, null -> cs.errorContainer to cs.onErrorContainer
-    }
-    AppCard {
-        Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(52.dp).background(container, CircleShape), contentAlignment = Alignment.Center) {
-                Icon(painterResource(R.drawable.ic_rekam), contentDescription = null, tint = content, modifier = Modifier.size(26.dp))
-            }
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(rec.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(
-                    "${dateFormat.format(Instant.ofEpochMilli(rec.createdAt))} · ${formatDurationShort(rec.durationMs)}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Pill(statusText(rec.status), container, content)
-                rec.error?.let {
-                    Text(it, style = MaterialTheme.typography.bodySmall, color = extra.onProcessingContainer)
-                }
-            }
+private fun DetailHeader(rec: Recording) {
+    val recordingNow = runCatching { RecordingStatus.valueOf(rec.status) }.getOrNull() == RecordingStatus.MEREKAM
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            rec.title,
+            style = MaterialTheme.typography.headlineSmall,
+            color = MaterialTheme.colorScheme.onBackground,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            "${dateFormat.format(Instant.ofEpochMilli(rec.createdAt))} · ${formatDurationShort(rec.durationMs)}",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Pill(
+            text = statusText(rec.status),
+            container = MaterialTheme.colorScheme.surface,
+            content = if (recordingNow) TriferTheme.extra.recording
+            else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        rec.error?.let {
+            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         }
     }
 }
@@ -437,6 +541,3 @@ private fun statusText(status: String): String = stringResource(
         RecordingStatus.GAGAL, null -> R.string.status_failed
     },
 )
-
-@Suppress("unused")
-private val unusedColor: Color = Color.Unspecified
