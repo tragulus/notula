@@ -5,6 +5,17 @@ Nousfercorp (rilis 1.3, lisensi Apache-2.0). Lisensi dan atribusi asli dipertaha
 lihat `LICENSE`, `NOTICE`, dan layar Tentang/kredit di dalam aplikasi. Berkas ini mencatat
 perubahan yang dibuat di fork ini, sesuai ketentuan Apache License 2.0.
 
+## 0.2.5 — Batal selalu membersihkan Kenali pembicara yang macet (11 Desember 2026)
+
+Versi 0.2.5 (versionCode 9).
+
+- **Batal** pada kartu "Mengenali pembicara" kini langsung menghapus kartu dan galat lama di aplikasi, tanpa
+  menunggu layanan latar menjawab. Sebelumnya Batal hanya menandai pembatalan, sehingga kartu bisa tertinggal di
+  0% bila prosesnya tidak berjalan lagi; tombol Kenali pembicara pun ikut terkunci.
+- Pembatalan yang datang saat tidak ada proses berjalan menutup layanan latar dengan rapi.
+- Kenali pembicara lebih cepat: geser jendela segmentasi 2,5 dtk (sebelumnya 1 dtk) dan hingga 4 utas CPU.
+- Batas "tidak ada kemajuan" dinaikkan ke 15 menit agar tahap segmentasi yang panjang tidak dihentikan terlalu cepat.
+
 ## 0.2.4 — Kenali pembicara tidak macet, Cek Pembaruan tidak terkena HTTP 403 (11 Desember 2026)
 
 Versi 0.2.4 (versionCode 8).
