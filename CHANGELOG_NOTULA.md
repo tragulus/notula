@@ -16,6 +16,10 @@ perubahan yang dibuat di fork ini, sesuai ketentuan Apache License 2.0.
   `v0.1.2` dan menyertakan berkas `.apk` sebagai aset rilis, agar menu ini
   bisa menawarkan dan memasang pembaruan. Rilis tanpa aset .apk dilaporkan
   apa adanya di aplikasi.
+- Alur rilis `.github/workflows/rilis.yml`: tiap versionName baru di main diterbitkan sebagai
+  rilis `v<versi>` berisi `notula-<versi>.apk` (bertanda tangan kunci tetap dari secret
+  `NOTULA_KEYSTORE_B64` dan `NOTULA_KEYSTORE_PASSWORD`, alias `notula`). Tanpa secret itu
+  rilis dilewati. Lint tidak lagi menggagalkan build rilis.
 - Berkas baru: `update/AppUpdate.kt`, `res/xml/file_paths.xml`. Berkas yang
   diubah: `ui/settings/SettingsScreen.kt`, `AndroidManifest.xml` (izin
   REQUEST_INSTALL_PACKAGES + FileProvider), `res/values/strings.xml`,
