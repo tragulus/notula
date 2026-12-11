@@ -75,7 +75,16 @@ class SpeakerService : Service() {
                 queue.trySend(id)
                 startWorker()
             }
-            ACTION_CANCEL -> cancelled.add(intent.getLongExtra(EXTRA_ID, 0L))
+            ACTION_CANCEL -> {
+                // Notula 0.2.5: Batal selalu membersihkan kartu kemajuan, juga bila tidak ada proses yang hidup.
+                val id = intent.getLongExtra(EXTRA_ID, 0L)
+                cancelled.add(id)
+                ImportController.clear(id)
+                if (pending.get() == 0) {
+                    cancelled.remove(id)
+                    stopSelf()
+                }
+            }
             else -> if (pending.get() == 0) stopSelf()
         }
         return START_NOT_STICKY
@@ -122,7 +131,11 @@ class SpeakerService : Service() {
             thread(name = "notula-speakers-$id", isDaemon = true) {
                 var labeler: SpeakerLabeler? = null
                 val r = runCatching {
-                    labeler = SpeakerLabeler(store.segmentationFile, store.embeddingFile)
+                    labeler = SpeakerLabeler(
+                        store.segmentationFile,
+                        store.embeddingFile,
+                        threads = Runtime.getRuntime().availableProcessors().coerceIn(2, 4),
+                    )
                     lastProgressAt.set(SystemClock.elapsedRealtime())
                     labeler!!.run(audio) { p ->
                         if (abandoned.get() || id in cancelled) return@run false
@@ -254,7 +267,7 @@ class SpeakerService : Service() {
         private const val CHANNEL_ID = "speakers"
         private const val NOTIF_ID = 1004
         /** Proses dianggap macet bila tidak ada kemajuan selama ini. */
-        private const val STALL_TIMEOUT_MS = 10L * 60 * 1000
+        private const val STALL_TIMEOUT_MS = 15L * 60 * 1000
         const val ACTION_LABEL = "com.nousfercorp.triferNoter.action.SPEAKERS"
         const val ACTION_CANCEL = "com.nousfercorp.triferNoter.action.SPEAKERS_CANCEL"
         const val EXTRA_ID = "recording_id"
@@ -267,9 +280,16 @@ class SpeakerService : Service() {
         }
 
         fun cancel(context: Context, recordingId: Long) {
-            context.startService(
+            // Kartu langsung hilang dan galat lama dihapus, tanpa menunggu layanan menjawab.
+            ImportController.clear(recordingId)
+            val app = context.applicationContext as NoterApp
+            app.container.appScope.launch(Dispatchers.IO) {
+                val dao = app.container.database.recordingDao()
+                dao.getById(recordingId)?.takeIf { it.error != null }?.let { dao.update(it.copy(error = null)) }
+            }
+            runCatching { context.startService(
                 Intent(context, SpeakerService::class.java).setAction(ACTION_CANCEL).putExtra(EXTRA_ID, recordingId),
-            )
+            ) }
         }
     }
 }

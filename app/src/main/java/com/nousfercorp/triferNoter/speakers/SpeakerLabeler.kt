@@ -169,8 +169,8 @@ class SpeakerLabeler(
         const val SAMPLE_RATE = 16_000
         private const val HEADER = 44L
         private const val WINDOW_SAMPLES = 10L * 60 * SAMPLE_RATE
-        /** Geser jendela segmentasi (×10 dtk). 0.1 bawaan sherpa-onnx; lebih besar = lebih cepat. */
-        const val WINDOW_SHIFT_RATIO = 0.1f
+        /** Geser jendela segmentasi (×10 dtk). Notula 0.2.5: 0.25 (2,5 dtk), ±4× lebih sedikit potongan dari 0.1. */
+        const val WINDOW_SHIFT_RATIO = 0.25f
         private const val MIN_SEGMENTATION_BYTES = 5_000_000L
         private const val MIN_EMBEDDING_BYTES = 30_000_000L
         private const val MAX_EMBED_SAMPLES = 20 * SAMPLE_RATE
