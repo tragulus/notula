@@ -36,12 +36,14 @@ jobs:
           # Paket yang dibutuhkan dipasang di langkah berikutnya.
           packages: ''
 
-      - name: Install SDK packages (platform 37, build-tools, CMake, NDK)
+      - name: Install SDK packages (build-tools, CMake, NDK)
         run: |
           yes | sdkmanager --licenses > /dev/null || true
+          # Nama paket platform 37 di sdkmanager berbeda dari "platforms;android-37";
+          # platform yang cocok diunduh otomatis oleh Gradle (lisensi sudah diterima di atas).
+          sdkmanager --list 2>/dev/null | grep -E "platforms;android-3[6-9]" | head -20 || true
           sdkmanager \
             "platform-tools" \
-            "platforms;android-37" \
             "build-tools;36.0.0" \
             "cmake;3.22.1" \
             "ndk;28.2.13676358"
