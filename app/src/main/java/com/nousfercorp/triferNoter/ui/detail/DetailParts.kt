@@ -6,6 +6,8 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -154,9 +156,16 @@ fun FieldToolRow(onPhoto: () -> Unit, onLocation: () -> Unit, onNote: () -> Unit
             Triple(R.drawable.ic_lokasi, R.string.record_tool_location, onLocation),
             Triple(R.drawable.ic_catatan, R.string.record_tool_note, onNote),
         ).forEach { (icon, label, action) ->
-            OutlinedButton(onClick = action, shape = RoundedCornerShape(50), modifier = Modifier.weight(1f)) {
+            // Notula 0.2.2: padding kecil agar label "Lokasi" dan "Catatan" muat (sebelumnya terpotong habis).
+            OutlinedButton(
+                onClick = action,
+                shape = RoundedCornerShape(50),
+                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
+                modifier = Modifier.weight(1f),
+            ) {
                 Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(16.dp))
-                Text(" " + stringResource(label), style = MaterialTheme.typography.labelMedium, maxLines = 1)
+                Spacer(Modifier.width(4.dp))
+                Text(stringResource(label), style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
             }
         }
     }

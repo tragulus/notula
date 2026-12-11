@@ -352,6 +352,8 @@
     <string name="settings_profiles_sub">Kelola suara yang dikenali</string>
     <string name="settings_model_speakers">Model pembicara</string>
 
+    <string name="speakers_failed">Kenali pembicara gagal: %1$s</string>
+
     <!-- Notula 0.2.1 -->
     <string name="settings_model_whisper_turbo">Rapikan: Whisper large-v3-turbo</string>
     <string name="settings_refine_model">Model Rapikan</string>
