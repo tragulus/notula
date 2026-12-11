@@ -91,7 +91,7 @@
 
     <!-- Rapikan (Whisper) -->
     <string name="refine_title">Rapikan dengan Whisper</string>
-    <string name="refine_body">Memproses ulang audio dengan model Whisper medium untuk hasil lebih akurat, lengkap dengan tanda baca dan huruf kapital. Transkrip live diganti dengan hasilnya. Audio tidak keluar dari HP.</string>
+    <string name="refine_body">Memproses ulang audio dengan Whisper untuk hasil lebih akurat, lengkap dengan tanda baca dan huruf kapital. Transkrip live diganti dengan hasilnya. Audio tidak keluar dari HP.</string>
     <string name="refine_estimate">Perkiraan ±%1$d menit. Sebaiknya sambil mengisi daya.</string>
     <string name="refine_start">Rapikan sekarang</string>
     <string name="refine_model_needed">Butuh model Whisper (±820 MB, diunduh sekali, butuh internet).</string>
@@ -217,7 +217,7 @@
     <string name="settings_battery_off">Belum diizinkan. Transkrip bisa berhenti saat layar terkunci.</string>
     <string name="settings_battery_button">Izinkan</string>
     <string name="settings_battery_oem">Pengaturan baterai HP</string>
-    <string name="settings_battery_oem_sub">Di HP Huawei, Honor, OPPO, realme, vivo atau Xiaomi, buka Baterai dan pilih Tanpa batasan, nyalakan Mulai otomatis atau Jalankan di latar, lalu kunci Notula di daftar aplikasi terbaru.</string>
+    <string name="settings_battery_oem_sub">Di HP Honor atau Huawei: Setelan › Aplikasi › Peluncuran aplikasi › Notula, matikan Kelola otomatis, lalu nyalakan Mulai otomatis, Mulai sekunder, dan Jalankan di latar. Di OPPO, realme, vivo atau Xiaomi: Baterai › Tanpa batasan dan Mulai otomatis. Lalu kunci Notula di daftar aplikasi terbaru.</string>
     <string name="rec_pause">Jeda</string>
     <string name="rec_resume">Lanjut</string>
     <string name="rec_stop">Selesai</string>
@@ -372,11 +372,14 @@
     <string name="speakers_error_stalled">proses berhenti karena tidak ada kemajuan selama %1$d menit. Coba lagi.</string>
 
     <!-- Notula 0.2.1 -->
-    <string name="settings_model_whisper_turbo">Rapikan: Whisper large-v3-turbo</string>
+    <string name="settings_model_whisper_turbo">Rapikan Paling teliti: Whisper large-v3-turbo</string>
     <string name="settings_refine_model">Model Rapikan</string>
-    <string name="settings_refine_model_sub">Medium disarankan. Turbo sedikit lebih akurat, tetapi jauh lebih lambat di HP (bisa 5–10 kali durasi audio). Unduh model yang dipilih di bawah; yang tidak dipakai boleh dihapus.</string>
-    <string name="settings_refine_medium">Medium (disarankan)</string>
-    <string name="settings_refine_turbo">Turbo (lambat)</string>
+    <string name="settings_refine_model_sub">Cepat (Whisper medium) disarankan. Paling teliti (Whisper large-v3-turbo) sedikit lebih akurat, tetapi di HP sekitar 8 kali lebih lama. Unduh model yang dipilih di bawah; yang tidak dipakai boleh dihapus.</string>
+    <string name="settings_refine_medium">Cepat</string>
+    <string name="settings_refine_turbo">Paling teliti</string>
+    <string name="job_keep_open">Selama proses berjalan dan Notula terbuka, layar dibiarkan menyala agar HP tidak menghentikannya.</string>
+    <string name="refine_model_hint_fast">Whisper medium. Disarankan: akurat dan cukup cepat.</string>
+    <string name="refine_model_hint_slow">Whisper large-v3-turbo. Sedikit lebih teliti, tetapi di HP sekitar 8 kali lebih lama.</string>
     <!-- Notula 0.2.6 -->
     <string name="job_elapsed">Berjalan %1$d:%2$02d</string>
     <string name="refine_error_stalled">Rapikan dihentikan: satu potongan tidak selesai dalam %1$d menit. Coba model Medium, atau Rapikan sambil mengisi daya.</string>

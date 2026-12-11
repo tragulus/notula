@@ -74,6 +74,14 @@ class MainActivity : ComponentActivity() {
                 ThemeMode.DARK -> true
             }
             TriferNoterTheme(darkTheme = dark) {
+                // Notula 0.2.8: selama Rapikan/Kenali pembicara/Impor berjalan dan aplikasi tampil, layar dibiarkan
+                // menyala. Cadangan untuk HP yang tetap menahan proses di latar walau baterai sudah diatur.
+                val runningJobs by ImportController.progress.collectAsState()
+                val keepOn = runningJobs.isNotEmpty()
+                androidx.compose.runtime.LaunchedEffect(keepOn) {
+                    if (keepOn) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                    else window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                }
                 val navController = rememberNavController()
                 val aiPrefs = remember { AiPrefs(applicationContext) }
                 var micDenied by remember { mutableStateOf(false) }

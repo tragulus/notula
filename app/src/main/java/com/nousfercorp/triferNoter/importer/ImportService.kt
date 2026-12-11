@@ -287,8 +287,7 @@ class ImportService : Service() {
 
     private fun acquireWakeLock() {
         if (wakeLock?.isHeld == true) return
-        wakeLock = getSystemService(PowerManager::class.java)
-            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "trifer:import")
+        wakeLock = com.nousfercorp.triferNoter.util.WorkPower.newWakeLock(this, "import")
             .apply { acquire(6L * 60 * 60 * 1000) }
     }
 

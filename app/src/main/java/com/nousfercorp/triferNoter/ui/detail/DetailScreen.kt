@@ -28,7 +28,9 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -248,6 +250,11 @@ fun DetailScreen(
                             }
                             Text(
                                 stringResource(R.string.job_elapsed, elapsed / 60, elapsed % 60),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                stringResource(R.string.job_keep_open),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -668,23 +675,36 @@ private fun RefineCard(
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            // Notula 0.2.1: pilih model untuk Rapikan ini (juga menjadi bawaan di Pengaturan). ✓ = sudah terunduh.
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(
-                    "medium" to R.string.settings_refine_medium,
-                    "turbo" to R.string.settings_refine_turbo,
-                ).forEach { (id, label) ->
-                    FilterChip(
+            // Notula 0.2.8: pilihan model sebagai tombol bersegmen selebar sama. Yang dipilih terisi gelap (terang di
+            // mode gelap) dengan satu tanda centang; yang tidak dipilih polos. Status unduhan dibaca dari tombol di bawah.
+            val choices = listOf(
+                "medium" to R.string.settings_refine_medium,
+                "turbo" to R.string.settings_refine_turbo,
+            )
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                choices.forEachIndexed { i, (id, label) ->
+                    SegmentedButton(
                         selected = model == id,
                         onClick = { onModelChange(id) },
-                        label = { Text(stringResource(label) + if (id in installed) " ✓" else "") },
-                    )
+                        shape = SegmentedButtonDefaults.itemShape(index = i, count = choices.size),
+                        colors = SegmentedButtonDefaults.colors(
+                            activeContainerColor = MaterialTheme.colorScheme.onBackground,
+                            activeContentColor = MaterialTheme.colorScheme.background,
+                            inactiveContainerColor = MaterialTheme.colorScheme.surface,
+                        ),
+                    ) { Text(stringResource(label), maxLines = 1) }
                 }
             }
+            Text(
+                stringResource(if (model == "turbo") R.string.refine_model_hint_slow else R.string.refine_model_hint_fast),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             when (state) {
                 is ModelState.Ready -> {
-                    // Notula 0.2.6: Turbo q5_0 RTF ±4,6 di S23 Ultra (docs/benchmark.md), Medium ±0,65.
-                    val factor = if (model == "turbo") 5f else 0.65f
+                    // Notula 0.2.8: Medium dengan jendela encoder sebanding (RTF ±0,5) + pengisian celah; large-v3-turbo
+                    // q5_0 RTF ±4,6 di S23 Ultra (docs/benchmark.md).
+                    val factor = if (model == "turbo") 4.5f else 0.55f
                     val minutes = ((durationMs / 60_000f) * factor).toInt().coerceAtLeast(1)
                     Text(
                         stringResource(R.string.refine_estimate, minutes),

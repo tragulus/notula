@@ -65,6 +65,9 @@ class RefineService : Service() {
 
     @Volatile private var engine: WhisperEngine? = null
 
+    /** Notula 0.2.8: Whisper dijalankan di satu utas khusus berprioritas tinggi (tetap cepat saat di latar). */
+    private val whisperDispatcher = com.nousfercorp.triferNoter.util.WorkPower.heavyDispatcher("notula-whisper")
+
     private val container get() = (application as NoterApp).container
     private val db get() = container.database
 
@@ -187,7 +190,6 @@ class RefineService : Service() {
                     }
                     val startSample = ChunkPlanner.framesToSamples(c.startFrame)
                     val n = ChunkPlanner.framesToSamples(c.endFrame) - startSample
-                    val samples = withContext(Dispatchers.IO) { readFloat(raf, startSample, n) }
 
                     // Whisper kadang melewatkan kalimat (awal, tengah, atau akhir) pada jendela berisi beberapa
                     // kalimat. Setelah satu potongan diproses, cari suara yang belum punya segmen (dari energi
@@ -195,10 +197,12 @@ class RefineService : Service() {
                     val covered = ArrayList<LongRange>()
                     val chunkMs = startSample * 1000L / 16_000
                     val prompt = RefinePrompt.build(live, chunkMs, chunkMs + n * 1000L / 16_000, mode)
-                    runRange(raf, whisper, id, mask, startSample, startSample + n, covered, fresh, "chunk ${i + 1}/${chunks.size}", prompt, liveSpans)
+                    // Notula 0.2.8: potongan yang praktis senyap dilewati (Whisper hanya berhalusinasi di sana).
+                    val hasSpeech = ChunkPlanner.countSpeechFrames(mask, c.startFrame, c.endFrame) >= MIN_SPEECH_FRAMES
+                    if (hasSpeech) runRange(raf, whisper, id, mask, startSample, startSample + n, covered, fresh, "chunk ${i + 1}/${chunks.size}", prompt, liveSpans)
                     lastProgressAt.set(SystemClock.elapsedRealtime())
                     val tried = HashSet<Pair<Int, Int>>()
-                    for (pass in 1..MAX_GAP_PASSES) {
+                    for (pass in 1..(if (hasSpeech) MAX_GAP_PASSES else 0)) {
                         if (id in cancelled) break
                         val gaps = ChunkPlanner.findGaps(mask, c.startFrame, c.endFrame, covered)
                             .filter { tried.add(it.startFrame to it.endFrame) }
@@ -279,7 +283,11 @@ class RefineService : Service() {
         val len = toSample - fromSample
         if (len <= 0) return 0
         val part = withContext(Dispatchers.IO) { readFloat(raf, fromSample, len) }
-        val segs = withContext(Dispatchers.Default) { whisper.transcribe(part, len, 0, prompt) }
+        // Notula 0.2.8: jendela encoder sebanding dengan panjang potongan (50 frame/dtk + margin), seperti `-ac auto`
+        // di docs/benchmark.md (medium q8_0: WER 4,9%, RTF ±0,5). Sebelumnya selalu 30 dtk penuh, sehingga potongan
+        // pendek dan pengisian celah (1–3 dtk) sama mahalnya dengan potongan 30 dtk.
+        val audioCtx = minOf(FULL_AUDIO_CTX, (len * 50L / 16_000).toInt() + AUDIO_CTX_MARGIN)
+        val segs = withContext(whisperDispatcher) { whisper.transcribe(part, len, audioCtx, prompt) }
         val baseMs = fromSample * 1000L / 16_000
         Log.i(TAG, "$label ${baseMs / 1000.0}s +${len / 16000.0}s -> ${segs.size} segmen")
         var accepted = 0
@@ -359,9 +367,8 @@ class RefineService : Service() {
 
     private fun acquireWakeLock() {
         if (wakeLock?.isHeld == true) return
-        wakeLock = getSystemService(PowerManager::class.java)
-            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "trifer:refine")
-            .apply { acquire(6L * 60 * 60 * 1000) }
+        wakeLock = com.nousfercorp.triferNoter.util.WorkPower.newWakeLock(this, "refine")
+            .apply { acquire(10L * 60 * 60 * 1000) }
     }
 
     private fun releaseWakeLock() {
@@ -373,6 +380,7 @@ class RefineService : Service() {
         releaseWakeLock()
         engine?.abort()
         scope.cancel()
+        whisperDispatcher.close()
         super.onDestroy()
     }
 
@@ -382,6 +390,10 @@ class RefineService : Service() {
         /** Potongan maksimum untuk Whisper. Lebih pendek = lebih jarang berhenti dini. */
         private const val MAX_CHUNK_SEC = 20f
         private const val MAX_GAP_PASSES = 2
+        private const val FULL_AUDIO_CTX = 1500
+        private const val AUDIO_CTX_MARGIN = 100
+        /** Potongan dengan suara kurang dari 0,4 dtk dilewati tanpa Whisper. */
+        private const val MIN_SPEECH_FRAMES = 20
         /** Notula 0.2.6: Rapikan dihentikan bila satu potongan tidak selesai dalam waktu ini. */
         private const val STALL_TIMEOUT_MS = 10L * 60 * 1000
 

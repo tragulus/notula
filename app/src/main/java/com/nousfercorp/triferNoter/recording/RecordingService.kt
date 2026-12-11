@@ -491,7 +491,7 @@ class RecordingService : Service() {
 
     private fun acquireWakeLock() {
         val pm = getSystemService(PowerManager::class.java)
-        wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "notula:recording").apply {
+        wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, com.nousfercorp.triferNoter.util.WorkPower.wakeLockTag("recording")).apply {
             setReferenceCounted(false)
             // Cukup untuk rekaman terpanjang ditambah waktu menyelesaikan transkrip.
             acquire(RecordingLimits.MAX_MS + 60 * 60_000L)
