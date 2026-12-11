@@ -21,12 +21,24 @@ data class LabelResult(val spans: List<SpeakerSpan>, val centroids: List<FloatAr
  * Notula: label pembicara untuk satu berkas WAV 16 kHz mono. Audio diproses per jendela 10 menit agar hemat memori;
  * pembicara antar jendela disatukan lewat kemiripan sidik suara.
  */
-class SpeakerLabeler(segmentationModel: File, embeddingModel: File, threads: Int = 2) {
+class SpeakerLabeler(
+    segmentationModel: File,
+    embeddingModel: File,
+    threads: Int = 2,
+    windowShiftRatio: Float = WINDOW_SHIFT_RATIO,
+) {
+    init {
+        // Notula 0.2.4: berkas model rusak/terpotong membuat native menghentikan seluruh aplikasi, jadi diperiksa dulu.
+        require(segmentationModel.length() >= MIN_SEGMENTATION_BYTES && embeddingModel.length() >= MIN_EMBEDDING_BYTES) {
+            "Berkas model pembicara tidak utuh. Hapus model pembicara di Pengaturan, lalu unduh ulang."
+        }
+    }
+
     private val embConfig = SpeakerEmbeddingExtractorConfig(model = embeddingModel.path, numThreads = threads)
     private val diarizer = OfflineSpeakerDiarization(
         OfflineSpeakerDiarizationConfig(
             segmentation = OfflineSpeakerSegmentationModelConfig(
-                pyannote = OfflineSpeakerSegmentationPyannoteModelConfig(segmentationModel.path),
+                pyannote = OfflineSpeakerSegmentationPyannoteModelConfig(segmentationModel.path, windowShiftRatio),
                 numThreads = threads,
             ),
             embedding = embConfig,
@@ -36,6 +48,7 @@ class SpeakerLabeler(segmentationModel: File, embeddingModel: File, threads: Int
         ),
     )
     private val extractor = SpeakerEmbeddingExtractor(embConfig)
+    private var withCallback = true
 
     fun release() {
         diarizer.release()
@@ -57,7 +70,26 @@ class SpeakerLabeler(segmentationModel: File, embeddingModel: File, threads: Int
                 val n = minOf(WINDOW_SAMPLES, totalSamples - offset).toInt()
                 if (n < SAMPLE_RATE) break
                 val samples = read(raf, offset, n)
-                val local = diarizer.process(samples)
+                // Notula 0.2.4: kemajuan dilaporkan per potongan di dalam jendela, bukan hanya antarjendela.
+                val start = offset
+                var stop = false
+                val local = if (withCallback) {
+                    try {
+                        diarizer.processWithCallback(samples) { done, total ->
+                            if (total > 0 && !stop) {
+                                val within = done.toFloat() / total * 0.9f
+                                if (!onProgress((start + within * n) / totalSamples)) stop = true
+                            }
+                        }
+                    } catch (e: LinkageError) {
+                        // Cadangan bila pustaka native tidak menyediakan laporan kemajuan.
+                        withCallback = false
+                        diarizer.process(samples)
+                    }
+                } else {
+                    diarizer.process(samples)
+                }
+                if (stop || !onProgress((start + 0.9f * n) / totalSamples)) return null
                 val baseMs = offset * 1000L / SAMPLE_RATE
 
                 // Satu sidik suara per pembicara lokal dari potongan-potongan bicaranya (maks. ±20 dtk).
@@ -137,6 +169,10 @@ class SpeakerLabeler(segmentationModel: File, embeddingModel: File, threads: Int
         const val SAMPLE_RATE = 16_000
         private const val HEADER = 44L
         private const val WINDOW_SAMPLES = 10L * 60 * SAMPLE_RATE
+        /** Geser jendela segmentasi (×10 dtk). 0.1 bawaan sherpa-onnx; lebih besar = lebih cepat. */
+        const val WINDOW_SHIFT_RATIO = 0.1f
+        private const val MIN_SEGMENTATION_BYTES = 5_000_000L
+        private const val MIN_EMBEDDING_BYTES = 30_000_000L
         private const val MAX_EMBED_SAMPLES = 20 * SAMPLE_RATE
         /** Ambang pengelompokan di dalam satu jendela (bawaan sherpa-onnx). */
         private const val CLUSTER_THRESHOLD = 0.5f

@@ -55,6 +55,15 @@ class OfflineSpeakerDiarization(val config: OfflineSpeakerDiarizationConfig) {
 
     fun process(samples: FloatArray): Array<OfflineSpeakerDiarizationSegment> = process(ptr, samples)
 
+    /**
+     * Notula 0.2.4: seperti [process], dengan laporan kemajuan per potongan (chunk). Native mencari metode
+     * invoke(IIJ)Ljava/lang/Integer; pada objek callback, jadi dipakai kelas biasa, bukan lambda.
+     */
+    fun processWithCallback(
+        samples: FloatArray,
+        onChunk: (processed: Int, total: Int) -> Unit,
+    ): Array<OfflineSpeakerDiarizationSegment> = processWithCallback(ptr, samples, ProgressCallback(onChunk), 0L)
+
     fun release() {
         if (ptr != 0L) {
             delete(ptr)
@@ -68,6 +77,20 @@ class OfflineSpeakerDiarization(val config: OfflineSpeakerDiarizationConfig) {
     private external fun newFromFile(config: OfflineSpeakerDiarizationConfig): Long
     private external fun getSampleRate(ptr: Long): Int
     private external fun process(ptr: Long, samples: FloatArray): Array<OfflineSpeakerDiarizationSegment>
+    private external fun processWithCallback(
+        ptr: Long,
+        samples: FloatArray,
+        callback: ProgressCallback,
+        arg: Long,
+    ): Array<OfflineSpeakerDiarizationSegment>
+
+    /** Dipanggil dari native lewat JNI; tanda tangan metode harus (IIJ)Ljava/lang/Integer;. */
+    class ProgressCallback(private val onChunk: (Int, Int) -> Unit) {
+        fun invoke(numProcessedChunks: Int, numTotalChunks: Int, @Suppress("UNUSED_PARAMETER") arg: Long): Int? {
+            runCatching { onChunk(numProcessedChunks, numTotalChunks) }
+            return 0
+        }
+    }
 
     companion object {
         init {

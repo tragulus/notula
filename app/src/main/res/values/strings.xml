@@ -353,6 +353,7 @@
     <string name="settings_model_speakers">Model pembicara</string>
 
     <string name="speakers_failed">Kenali pembicara gagal: %1$s</string>
+    <string name="speakers_error_stalled">proses berhenti karena tidak ada kemajuan selama %1$d menit. Coba lagi.</string>
 
     <!-- Notula 0.2.1 -->
     <string name="settings_model_whisper_turbo">Rapikan: Whisper large-v3-turbo</string>
