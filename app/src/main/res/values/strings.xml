@@ -184,6 +184,15 @@
     <string name="record_pause">Jeda</string>
     <string name="record_resume">Lanjut</string>
     <string name="record_stop">Selesai</string>
+    <!-- Notula tahap 1 -->
+    <string name="record_finish_notes">Selesai &amp; buat notulensi</string>
+    <string name="record_tool_photo">Foto</string>
+    <string name="record_tool_location">Lokasi</string>
+    <string name="record_tool_note">Catatan</string>
+    <string name="record_tools_soon">Foto, Lokasi, dan Catatan lapangan segera hadir</string>
+    <string name="soon">Segera</string>
+    <string name="home_search_hint">Cari di semua rekaman</string>
+    <string name="detail_export_soon">Ekspor · segera</string>
     <string name="record_paused_system">Dijeda otomatis karena aplikasi lain memakai audio (mis. panggilan masuk). Ketuk Lanjut untuk meneruskan.</string>
     <string name="record_near_limit">Rekaman akan berhenti otomatis dalam %1$d menit (batas 3 jam).</string>
     <string name="record_live_placeholder">Teks live akan tampil di sini setelah fitur transkripsi aktif.</string>

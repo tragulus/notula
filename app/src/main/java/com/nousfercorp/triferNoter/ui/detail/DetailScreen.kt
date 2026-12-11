@@ -75,6 +75,7 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import com.nousfercorp.triferNoter.ui.components.dashedOutline
 
 private val dateFormat: DateTimeFormatter =
     DateTimeFormatter.ofPattern("d MMM yyyy, HH.mm", Locale.forLanguageTag("id-ID")).withZone(ZoneId.systemDefault())
@@ -181,15 +182,42 @@ fun DetailScreen(
             }
 
             item {
-                Button(
-                    onClick = onSendToAi,
-                    enabled = segments.isNotEmpty(),
-                    shape = RoundedCornerShape(50),
-                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(painterResource(R.drawable.ic_kirim_ke_ai), contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.detail_send_ai))
+                    Button(
+                        onClick = onSendToAi,
+                        enabled = segments.isNotEmpty(),
+                        shape = RoundedCornerShape(50),
+                        modifier = Modifier.weight(1f).height(48.dp),
+                    ) {
+                        Icon(painterResource(R.drawable.ic_kirim_ke_ai), contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(stringResource(R.string.detail_send_ai))
+                    }
+                    // Ekspor DOCX/PDF baru tempatnya; aktif di tahap 3.
+                    Row(
+                        modifier = Modifier
+                            .height(48.dp)
+                            .dashedOutline(MaterialTheme.colorScheme.outline, 24.dp)
+                            .padding(horizontal = 16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        Icon(
+                            painterResource(R.drawable.ic_ekspor),
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Text(
+                            stringResource(R.string.detail_export_soon),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
 
