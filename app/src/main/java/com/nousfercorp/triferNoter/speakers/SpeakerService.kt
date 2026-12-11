@@ -141,8 +141,10 @@ class SpeakerService : Service() {
         } finally {
             withContext(NonCancellable + Dispatchers.IO) {
                 labeler?.let { runCatching { it.release() } }
-                if (error != null) {
-                    db.recordingDao().getById(id)?.let { r -> db.recordingDao().update(r.copy(error = error)) }
+                // Notula 0.2.2: pesan galat diberi konteks; galat lama dihapus bila proses kali ini berhasil.
+                db.recordingDao().getById(id)?.let { r ->
+                    val msg = error?.let { getString(R.string.speakers_failed, it) }
+                    if (msg != null || r.error != null) db.recordingDao().update(r.copy(error = msg))
                 }
                 cancelled.remove(id)
                 ImportController.clear(id)

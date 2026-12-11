@@ -187,7 +187,7 @@ fun DetailScreen(
                 .sortedBy { it.first }
                 .map { it.second }
         }
-        val headerItems = 1 + (if (importProgress[current.id] != null) 1 else 0) + 1 + 1 + 1 + 1 + 1 +
+        val headerItems = 1 + (if (importProgress[current.id] != null) 1 else 0) + 1 + 1 + 1 + 1 + 1 + 1 +
             (if (bookmarks.isNotEmpty()) 1 else 0) + 1
 
         // Dibuka dari hasil Cari: putar dari menit itu dan gulir ke segmennya.
@@ -293,6 +293,32 @@ fun DetailScreen(
                         )
                     }
                 }
+                // Notula 0.2.2: kartu Rapikan dipindah ke tab Sumber agar selalu terlihat.
+                if (canRefine) {
+                    item {
+                        RefineCard(
+                            supported = WhisperSupport.isSupported,
+                            state = whisperState,
+                            durationMs = current.durationMs,
+                            onDownload = onDownloadWhisper,
+                            onRefine = onRefine,
+                            model = refineModel,
+                            installed = installedRefineModels,
+                            onModelChange = onRefineModelChange,
+                        )
+                    }
+                } else {
+                    item {
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            SectionTitle(stringResource(R.string.refine_title))
+                            Text(
+                                stringResource(R.string.refine_body),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
 
                 if (bookmarks.isNotEmpty()) {
                     item {
@@ -370,31 +396,6 @@ fun DetailScreen(
                             }
                         },
                     )
-                }
-                if (canRefine) {
-                    item {
-                        RefineCard(
-                            supported = WhisperSupport.isSupported,
-                            state = whisperState,
-                            durationMs = current.durationMs,
-                            onDownload = onDownloadWhisper,
-                            onRefine = onRefine,
-                            model = refineModel,
-                            installed = installedRefineModels,
-                            onModelChange = onRefineModelChange,
-                        )
-                    }
-                } else {
-                    item {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            SectionTitle(stringResource(R.string.refine_title))
-                            Text(
-                                stringResource(R.string.refine_body),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
                 }
             }
         }

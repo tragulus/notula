@@ -5,6 +5,21 @@ Nousfercorp (rilis 1.3, lisensi Apache-2.0). Lisensi dan atribusi asli dipertaha
 lihat `LICENSE`, `NOTICE`, dan layar Tentang/kredit di dalam aplikasi. Berkas ini mencatat
 perubahan yang dibuat di fork ini, sesuai ketentuan Apache License 2.0.
 
+## 0.2.2 — Perbaikan Kenali pembicara, kartu Rapikan, tombol lapangan (11 Desember 2026)
+
+Versi 0.2.2 (versionCode 6).
+
+- **Kenali pembicara** tidak lagi gagal dengan "Failed to get field ID for windowShiftRatio". Kelas
+  konfigurasi Kotlin kini memuat semua field yang dibaca libsherpa-onnx-jni.so bawaan (windowShiftRatio
+  0,1 dan computeConfidence). Pesan galat diberi keterangan "Kenali pembicara gagal: …" dan dihapus
+  otomatis setelah proses berhasil.
+- **Kartu Rapikan** pindah ke tab Sumber (sebelumnya hanya di tab Catatan), lengkap dengan pilihan
+  model Medium/Turbo dan tombol unduh.
+- Tombol **Lokasi** dan **Catatan** di halaman rekaman kini menampilkan labelnya.
+- Berkas yang diubah: `com/k2fsa/sherpa/onnx/OfflineSpeakerDiarization.kt`, `speakers/SpeakerService.kt`,
+  `ui/detail/DetailScreen.kt`, `ui/detail/DetailParts.kt`, `res/values/strings.xml`,
+  `app/build.gradle.kts` (versi 0.2.2).
+
 ## 0.2.1 — Pilih model Rapikan (11 Desember 2026)
 
 Versi 0.2.1 (versionCode 5).
