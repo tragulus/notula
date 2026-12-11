@@ -10,6 +10,7 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.IBinder
 import android.os.PowerManager
+import android.os.SystemClock
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -20,6 +21,7 @@ import com.nousfercorp.triferNoter.R
 import com.nousfercorp.triferNoter.data.db.SpeakerName
 import com.nousfercorp.triferNoter.importer.ImportController
 import com.nousfercorp.triferNoter.importer.JobKind
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -28,9 +30,13 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
+import kotlin.concurrent.thread
 
 /**
  * Notula: mengenali pembicara (diarisasi) pada rekaman tersimpan, lalu memberi label "Pembicara 1/2/..." pada tiap
@@ -95,30 +101,66 @@ class SpeakerService : Service() {
 
     private suspend fun process(id: Long) {
         val rec = db.recordingDao().getById(id) ?: run { ImportController.clear(id); return }
-        var labeler: SpeakerLabeler? = null
         var error: String? = null
+        // Notula 0.2.4: galat lama dihapus begitu proses baru mulai, agar tidak tampil berdampingan dengan kemajuan.
+        withContext(Dispatchers.IO) {
+            if (rec.error != null) db.recordingDao().update(rec.copy(error = null))
+        }
+        ImportController.set(id, 0.01f, JobKind.SPEAKERS)
         try {
             val store = container.speakerModels
             check(store.isInstalled()) { getString(R.string.speakers_error_no_model) }
             val audio = rec.audioPath?.let(::File)?.takeIf { it.exists() }
                 ?: error(getString(R.string.refine_error_no_audio))
-            labeler = withContext(Dispatchers.IO) {
-                SpeakerLabeler(store.segmentationFile, store.embeddingFile)
-            }
+
+            // Kerja native tidak bisa diputus di tengah, jadi dijalankan di utas sendiri. Coroutine ini hanya
+            // menunggu, sehingga Batal dan batas waktu langsung berlaku; hasil utas yang ditinggal dibuang.
+            val lastProgressAt = AtomicLong(SystemClock.elapsedRealtime())
+            val abandoned = AtomicBoolean(false)
+            val outcome = CompletableDeferred<Result<LabelResult?>>()
             var lastNotify = 0L
-            val result = labeler.run(audio) { p ->
-                ImportController.set(id, p * 0.95f, JobKind.SPEAKERS)
-                val now = System.nanoTime() / 1_000_000
-                if (now - lastNotify >= 1_000) {
-                    lastNotify = now
-                    notify(buildNotification(rec.title, (p * 100).toInt(), id))
+            thread(name = "notula-speakers-$id", isDaemon = true) {
+                var labeler: SpeakerLabeler? = null
+                val r = runCatching {
+                    labeler = SpeakerLabeler(store.segmentationFile, store.embeddingFile)
+                    lastProgressAt.set(SystemClock.elapsedRealtime())
+                    labeler!!.run(audio) { p ->
+                        if (abandoned.get() || id in cancelled) return@run false
+                        lastProgressAt.set(SystemClock.elapsedRealtime())
+                        ImportController.set(id, (0.01f + p * 0.94f).coerceAtMost(0.95f), JobKind.SPEAKERS)
+                        val now = SystemClock.elapsedRealtime()
+                        if (now - lastNotify >= 1_000) {
+                            lastNotify = now
+                            notify(buildNotification(rec.title, (p * 100).toInt(), id))
+                        }
+                        true
+                    }
                 }
-                id !in cancelled
-            } ?: return
+                labeler?.let { l -> runCatching { l.release() } }
+                outcome.complete(r)
+            }
+
+            var result: LabelResult? = null
+            while (true) {
+                val done = withTimeoutOrNull(500) { outcome.await() }
+                if (done != null) {
+                    result = done.getOrThrow()
+                    break
+                }
+                if (id in cancelled) {
+                    abandoned.set(true)
+                    break
+                }
+                if (SystemClock.elapsedRealtime() - lastProgressAt.get() > STALL_TIMEOUT_MS) {
+                    abandoned.set(true)
+                    error(getString(R.string.speakers_error_stalled, STALL_TIMEOUT_MS / 60_000))
+                }
+            }
+            val res = result ?: return
 
             val profiles = db.speakerDao().getProfiles().map { it.name to Embeddings.fromBytes(it.embedding) }
             val used = HashSet<String>()
-            val names = result.centroids.mapIndexed { i, c ->
+            val names = res.centroids.mapIndexed { i, c ->
                 val match = profiles
                     .map { (name, emb) -> name to Embeddings.cosine(emb, c) }
                     .filter { it.second >= SpeakerLabeler.PROFILE_THRESHOLD && it.first !in used }
@@ -131,7 +173,7 @@ class SpeakerService : Service() {
             db.withTransaction {
                 val dao = db.segmentDao()
                 for (s in dao.getAll(id)) {
-                    dao.setSpeaker(s.id, SpeakerLabeler.speakerFor(result.spans, s.startMs, s.endMs))
+                    dao.setSpeaker(s.id, SpeakerLabeler.speakerFor(res.spans, s.startMs, s.endMs))
                 }
                 db.speakerDao().clearNames(id)
                 names.forEach { db.speakerDao().upsertName(it) }
@@ -140,11 +182,10 @@ class SpeakerService : Service() {
             error = t.message ?: t.javaClass.simpleName
         } finally {
             withContext(NonCancellable + Dispatchers.IO) {
-                labeler?.let { runCatching { it.release() } }
-                // Notula 0.2.2: pesan galat diberi konteks; galat lama dihapus bila proses kali ini berhasil.
-                db.recordingDao().getById(id)?.let { r ->
-                    val msg = error?.let { getString(R.string.speakers_failed, it) }
-                    if (msg != null || r.error != null) db.recordingDao().update(r.copy(error = msg))
+                error?.let { msg ->
+                    db.recordingDao().getById(id)?.let { r ->
+                        db.recordingDao().update(r.copy(error = getString(R.string.speakers_failed, msg)))
+                    }
                 }
                 cancelled.remove(id)
                 ImportController.clear(id)
@@ -212,6 +253,8 @@ class SpeakerService : Service() {
     companion object {
         private const val CHANNEL_ID = "speakers"
         private const val NOTIF_ID = 1004
+        /** Proses dianggap macet bila tidak ada kemajuan selama ini. */
+        private const val STALL_TIMEOUT_MS = 10L * 60 * 1000
         const val ACTION_LABEL = "com.nousfercorp.triferNoter.action.SPEAKERS"
         const val ACTION_CANCEL = "com.nousfercorp.triferNoter.action.SPEAKERS_CANCEL"
         const val EXTRA_ID = "recording_id"

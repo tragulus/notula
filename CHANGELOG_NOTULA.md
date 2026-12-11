@@ -5,6 +5,23 @@ Nousfercorp (rilis 1.3, lisensi Apache-2.0). Lisensi dan atribusi asli dipertaha
 lihat `LICENSE`, `NOTICE`, dan layar Tentang/kredit di dalam aplikasi. Berkas ini mencatat
 perubahan yang dibuat di fork ini, sesuai ketentuan Apache License 2.0.
 
+## 0.2.4 — Kenali pembicara tidak macet, Cek Pembaruan tidak terkena HTTP 403 (11 Desember 2026)
+
+Versi 0.2.4 (versionCode 8).
+
+- **Kenali pembicara**: galat lama (mis. "Failed to get field ID for windowShiftRatio" dari 0.2.1) dihapus begitu
+  proses baru mulai. Kemajuan kini dilaporkan per potongan di dalam tiap jendela 10 menit (lewat
+  `processWithCallback` sherpa-onnx), jadi tidak lagi diam di 0% selama jendela pertama.
+- Kerja native berjalan di utas sendiri: **Batal** langsung berlaku, dan proses yang tidak maju selama 10 menit
+  dihentikan dengan pesan yang jelas.
+- Berkas model pembicara yang tidak utuh diperiksa dulu (sebelumnya bisa menutup aplikasi), dengan saran hapus
+  lalu unduh ulang.
+- Konfigurasi diarisasi diuji di luar Android dengan pustaka sherpa-onnx 1.13.8 (versi yang sama dengan APK):
+  semua field terbaca.
+- **Cek Pembaruan** membaca rilis terbaru dari halaman github.com/tragulus/notula/releases/latest, bukan dari API
+  GitHub yang dibatasi 60 permintaan per jam per alamat IP (penyebab "GitHub menjawab HTTP 403" di jaringan
+  seluler). API tetap dipakai sebagai cadangan.
+
 ## 0.2.3 — Pembaruan dari aplikasi lebih andal (11 Desember 2026)
 
 Versi 0.2.3 (versionCode 7).
