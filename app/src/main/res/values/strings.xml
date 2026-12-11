@@ -209,4 +209,41 @@
     <string name="rec_error_storage">Ruang penyimpanan kurang dari 500 MB. Kosongkan ruang lalu coba lagi.</string>
     <string name="rec_error_mic">Mikrofon tidak dapat dipakai. Mungkin sedang dipakai aplikasi lain.</string>
     <string name="rec_error_read">Perekaman terhenti karena kesalahan audio.</string>
+
+    <!-- Notula: layar Pengaturan -->
+    <string name="settings_title">Pengaturan</string>
+    <string name="settings_section_display">Tampilan</string>
+    <string name="settings_theme">Tema</string>
+    <string name="settings_theme_system">Ikuti sistem</string>
+    <string name="settings_theme_light">Terang</string>
+    <string name="settings_theme_dark">Gelap</string>
+    <string name="settings_section_models">Model suara</string>
+    <string name="settings_model_live">Transkripsi live</string>
+    <string name="settings_model_whisper">Rapikan (Whisper)</string>
+    <string name="settings_model_installed">terpasang</string>
+    <string name="settings_model_missing">belum dipasang</string>
+    <string name="settings_model_downloading">mengunduh %1$d%%</string>
+    <string name="settings_model_failed">gagal diunduh</string>
+    <string name="settings_models_busy">Model tidak bisa dihapus selama ada rekaman atau proses yang berjalan.</string>
+    <string name="settings_download">Unduh</string>
+    <string name="settings_delete">Hapus</string>
+    <string name="settings_cancel">Batal</string>
+    <string name="settings_delete_model_title">Hapus %1$s?</string>
+    <string name="settings_delete_model_body">Model akan dihapus dari HP ini untuk mengosongkan ruang. Kamu bisa mengunduhnya lagi kapan saja.</string>
+    <string name="settings_section_storage">Ruang simpan</string>
+    <string name="settings_storage_recordings">Rekaman (%1$d)</string>
+    <string name="settings_storage_models">Model suara</string>
+    <string name="settings_storage_free">Sisa ruang di HP</string>
+    <string name="settings_section_privacy">Privasi</string>
+    <string name="settings_consent">Ingatkan minta izin</string>
+    <string name="settings_consent_sub">Pengingat singkat sebelum merekam orang lain</string>
+    <string name="settings_privacy_note">Audio, transkrip, dan kamus disimpan dan diproses di HP ini. Internet hanya untuk mengunduh model dan saat kamu sendiri membagikan berkas.</string>
+    <string name="settings_app_permissions">Izin aplikasi</string>
+    <string name="settings_app_permissions_sub">Mikrofon dan notifikasi, di pengaturan Android</string>
+    <string name="settings_section_about">Tentang</string>
+    <string name="settings_about">Tentang dan lisensi</string>
+    <string name="settings_about_sub">Notula %1$s · fork Trifer Noter (Apache-2.0)</string>
+    <string name="consent_title">Sudah minta izin?</string>
+    <string name="consent_body">Pastikan orang yang akan direkam sudah setuju sebelum mulai.</string>
+    <string name="consent_start">Mulai rekam</string>
 </resources>

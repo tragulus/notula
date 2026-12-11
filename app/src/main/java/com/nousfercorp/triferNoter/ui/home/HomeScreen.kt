@@ -291,7 +291,7 @@ private fun HomeHeader(count: Int, totalMs: Long, onImportClick: () -> Unit) {
     }
 }
 
-/** Navigasi bawah: Berkas — tombol rekam merah besar — Saya (Tentang). */
+/** Navigasi bawah: Berkas — tombol rekam merah besar — Saya (Pengaturan). */
 @Composable
 private fun HomeBottomBar(isRecording: Boolean, onRecordClick: () -> Unit, onOpenAbout: () -> Unit) {
     val extra = TriferTheme.extra
@@ -352,7 +352,7 @@ private fun HomeBottomBar(isRecording: Boolean, onRecordClick: () -> Unit, onOpe
                     )
                 }
                 BottomNavItem(
-                    iconRes = R.drawable.ic_info,
+                    iconRes = R.drawable.ic_pengaturan,
                     label = stringResource(R.string.nav_me),
                     selected = false,
                     onClick = onOpenAbout,
