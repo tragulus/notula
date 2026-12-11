@@ -1,6 +1,7 @@
 package com.nousfercorp.triferNoter.data.db
 
 import android.content.Context
+import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
@@ -12,15 +13,27 @@ import androidx.room.RoomDatabase
         Segment::class,
         SegmentFts::class,
         Bookmark::class,
+        Term::class,
+        MeetingNote::class,
+        ActionItem::class,
+        FieldNote::class,
+        SpeakerName::class,
+        VoiceProfile::class,
     ],
-    version = 1,
+    version = 2,
     exportSchema = true,
+    // Notula 0.2.0: kamus, catatan rapat, tindak lanjut, mode lapangan, pembicara, profil suara.
+    autoMigrations = [AutoMigration(from = 1, to = 2)],
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun recordingDao(): RecordingDao
     abstract fun chunkDao(): ChunkDao
     abstract fun segmentDao(): SegmentDao
     abstract fun bookmarkDao(): BookmarkDao
+    abstract fun termDao(): TermDao
+    abstract fun meetingNoteDao(): MeetingNoteDao
+    abstract fun fieldNoteDao(): FieldNoteDao
+    abstract fun speakerDao(): SpeakerDao
 
     companion object {
         fun build(context: Context): AppDatabase =

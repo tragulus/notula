@@ -2,4 +2,8 @@
 <paths>
     <!-- APK pembaruan yang diunduh menu Cek Pembaruan (cacheDir/updates). -->
     <cache-path name="updates" path="updates/" />
+    <!-- Notula: berkas ekspor (DOCX, PDF, Paket AI) yang dibagikan lewat menu Bagikan. -->
+    <cache-path name="exports" path="exports/" />
+    <!-- Notula mode lapangan: foto dari aplikasi kamera. -->
+    <files-path name="field" path="field/" />
 </paths>

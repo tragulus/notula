@@ -91,6 +91,7 @@ fun HomeScreen(
     onOpenAbout: () -> Unit,
     onCancelImport: (Long) -> Unit,
     modifier: Modifier = Modifier,
+    onOpenSearch: () -> Unit = {},
 ) {
     val recordings by viewModel.recordings.collectAsState()
     val jobs by ImportController.progress.collectAsState()
@@ -114,6 +115,7 @@ fun HomeScreen(
         onCancelImport = onCancelImport,
         onRequestDelete = { toDelete = it },
         modifier = modifier,
+        onOpenSearch = onOpenSearch,
     )
 
     toDelete?.let { target ->
@@ -154,6 +156,7 @@ fun HomeContent(
     onRequestDelete: (Recording) -> Unit,
     modifier: Modifier = Modifier,
     nowMs: Long = System.currentTimeMillis(),
+    onOpenSearch: () -> Unit = {},
 ) {
     Scaffold(
         modifier = modifier,
@@ -181,7 +184,7 @@ fun HomeContent(
                 )
             }
             if (recordings.isNotEmpty()) {
-                item(key = "search") { SearchPlaceholder() }
+                item(key = "search") { SearchBox(onClick = onOpenSearch) }
             }
             if (micDenied) {
                 item(key = "mic") {
@@ -216,7 +219,11 @@ fun HomeContent(
                             rec = r,
                             deletable = !active && job == null,
                             progress = job?.fraction,
-                            progressLabel = if (job?.kind == JobKind.REFINE) R.string.refine_progress else R.string.import_progress,
+                            progressLabel = when (job?.kind) {
+                                JobKind.REFINE -> R.string.refine_progress
+                                JobKind.SPEAKERS -> R.string.speakers_progress
+                                else -> R.string.import_progress
+                            },
                             onClick = { onOpenRecording(r.id) },
                             onDelete = { onRequestDelete(r) },
                             onCancel = { onCancelImport(r.id) },
@@ -228,15 +235,17 @@ fun HomeContent(
     }
 }
 
-/** Kotak cari lintas rekaman. Baru tempatnya; pencarian aktif di tahap 2. */
+/** Kotak cari lintas rekaman: ketuk untuk membuka layar Cari. */
 @Composable
-private fun SearchPlaceholder() {
+private fun SearchBox(onClick: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .padding(top = 12.dp)
             .height(44.dp)
+            .clip(RoundedCornerShape(22.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(22.dp))
+            .clickable(onClick = onClick)
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -253,7 +262,6 @@ private fun SearchPlaceholder() {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier.weight(1f),
         )
-        SoonBadge()
     }
 }
 

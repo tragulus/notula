@@ -68,6 +68,12 @@ import com.nousfercorp.triferNoter.ui.components.AppCard
 import com.nousfercorp.triferNoter.ui.components.Pill
 import com.nousfercorp.triferNoter.ui.components.SectionTitle
 import com.nousfercorp.triferNoter.ui.detail.DetailViewModel
+import com.nousfercorp.triferNoter.data.NotulaRepository
+import com.nousfercorp.triferNoter.export.ExportFormat
+import com.nousfercorp.triferNoter.export.Exporter
+import com.nousfercorp.triferNoter.export.Sharing
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 
 /** Teks di atas ini tidak aman lewat Intent (batas Binder ±1 MB), jadi "Bagikan" memberi petunjuk memakai Salin. */
 private const val MAX_SHARE_CHARS = 400_000
@@ -79,8 +85,12 @@ fun SendToAiScreen(
     prefs: AiPrefs,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    notula: NotulaRepository? = null,
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var packing by remember { mutableStateOf(false) }
+    val fieldNotes by viewModel.fieldNotes.collectAsState()
     val rec by viewModel.recording.collectAsState()
     val segments by viewModel.segments.collectAsState()
 
@@ -295,6 +305,43 @@ fun SendToAiScreen(
                         Icon(painterResource(R.drawable.ic_bagikan), contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
                         Text(stringResource(R.string.ai_share))
+                    }
+                }
+            }
+
+            if (notula != null) {
+                item {
+                    SectionTitle(stringResource(R.string.ai_package_title))
+                    Text(
+                        stringResource(R.string.ai_package_body),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
+                    )
+                    val hasPhotos = fieldNotes.any { it.photoPath != null }
+                    fun pack(format: ExportFormat) = guarded {
+                        if (packing) return@guarded
+                        packing = true
+                        scope.launch {
+                            runCatching {
+                                val data = notula.meetingData(current.id) ?: error("no data")
+                                val file = Exporter.export(context, data, format, template = template, customPrompt = custom)
+                                Sharing.share(context, file, Exporter.mime(format), current.title)
+                            }.onFailure {
+                                Toast.makeText(context, context.getString(R.string.export_failed, it.message ?: ""), Toast.LENGTH_LONG).show()
+                            }
+                            packing = false
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        OutlinedButton(enabled = !packing, onClick = { pack(ExportFormat.AI_MD) }) {
+                            Text(stringResource(R.string.export_ai_md))
+                        }
+                        if (hasPhotos) {
+                            OutlinedButton(enabled = !packing, onClick = { pack(ExportFormat.AI_ZIP) }) {
+                                Text(stringResource(R.string.export_ai_zip))
+                            }
+                        }
                     }
                 }
             }

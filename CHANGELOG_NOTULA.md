@@ -5,6 +5,40 @@ Nousfercorp (rilis 1.3, lisensi Apache-2.0). Lisensi dan atribusi asli dipertaha
 lihat `LICENSE`, `NOTICE`, dan layar Tentang/kredit di dalam aplikasi. Berkas ini mencatat
 perubahan yang dibuat di fork ini, sesuai ketentuan Apache License 2.0.
 
+## 0.2.0 — Kamus, cari, catatan rapat, ekspor, pembicara, mode lapangan (11 Desember 2026)
+
+Versi 0.2.0 (versionCode 4). Pasang menimpa 0.1.2 tanpa hapus data.
+
+- **Kamus istilah** (Pengaturan > Alat): istilah benar + ejaan salahnya. Dipakai otomatis di
+  transkrip langsung, impor, dan hasil Rapikan; bisa diterapkan ke transkrip lama, diimpor dan
+  diekspor sebagai teks (`Istilah = salah1, salah2`). Saat Tuan membetulkan satu baris transkrip,
+  aplikasi menawarkan menyimpan koreksinya ke kamus.
+- **Cari** di semua rekaman dari kotak cari di Berkas. Hasil per rekaman dengan menitnya;
+  ketuk untuk membuka rekaman dan memutar dari titik itu. Semua kata harus ada, cocok di awal kata.
+- **Catatan rapat** di tab Catatan: tempat, peserta, pembahasan, keputusan, tabel tindak lanjut
+  (tugas, penanggung jawab, tenggat), dan hal yang masih terbuka.
+- **Ekspor** dari halaman rekaman: Word (.docx, tanpa foto), PDF (dengan foto), dan
+  **Paket AI** satu berkas (.md, atau .zip berisi foto) yang juga ada di layar Kirim ke AI.
+- **Pembicara**: kenali siapa berbicara kapan, langsung di ponsel (sherpa-onnx, pyannote 3.0 +
+  3D-Speaker ERes2Net). Model ±45 MB diunduh manual sekali dari Hugging Face, bisa dihapus di
+  Pengaturan. Nama pembicara bisa diganti dan diingat sebagai **profil suara** untuk rekaman
+  berikutnya (Pengaturan > Alat > Profil suara). Ambang bawaan: klaster 0,5; gabung antar-jendela
+  0,45; cocok profil 0,6. Rekaman panjang diproses per 10 menit.
+- **Mode lapangan** saat merekam: tombol Foto, Lokasi, dan Catatan aktif. Semuanya ditandai
+  dengan menit rekaman dan muncul di linimasa transkrip serta ekspor. Izin lokasi baru diminta
+  saat tombol Lokasi diketuk.
+- Basis data naik ke versi 2 (migrasi otomatis, data lama tetap).
+- Berkas baru: `data/NotulaRepository.kt`, `glossary/Glossary.kt`, `export/*`, `speakers/*`,
+  `com/k2fsa/sherpa/onnx/OfflineSpeakerDiarization.kt`, `com/k2fsa/sherpa/onnx/SpeakerEmbeddingExtractor.kt`,
+  `ui/detail/DetailParts.kt`, `ui/field/FieldTools.kt`, `ui/glossary/GlossaryScreen.kt`,
+  `ui/search/SearchScreen.kt`, `ui/speakers/VoiceProfilesScreen.kt`.
+- Berkas yang diubah: `data/db/*`, `data/RecordingRepository.kt`, `asr/LiveTranscriber.kt`,
+  `importer/ImportService.kt`, `importer/ImportController.kt`, `refine/RefineService.kt`, `NoterApp.kt`,
+  `MainActivity.kt`, `ui/home/HomeScreen.kt`, `ui/detail/*`, `ui/record/RecordScreen.kt`,
+  `ui/settings/SettingsScreen.kt`, `ui/send/SendToAiScreen.kt`, `AndroidManifest.xml` (layanan
+  pembicara, izin lokasi, kamera), `res/xml/file_paths.xml`, `res/values/strings.xml`,
+  `app/build.gradle.kts` (versi 0.2.0), debug `UiGalleryActivity.kt`. Mesin transkripsi tidak diubah.
+
 ## 0.1.2 — Cek Pembaruan dari dalam aplikasi (11 Desember 2026)
 
 - Menu **Cek Pembaruan** baru di layar Pengaturan: memeriksa rilis terbaru repo

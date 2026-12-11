@@ -53,6 +53,10 @@ import com.nousfercorp.triferNoter.ui.theme.TriferNoterTheme
 import com.nousfercorp.triferNoter.settings.ThemeMode
 import com.nousfercorp.triferNoter.ui.settings.ModelEntry
 import com.nousfercorp.triferNoter.ui.settings.SettingsScreen
+import com.nousfercorp.triferNoter.speakers.SpeakerService
+import com.nousfercorp.triferNoter.ui.glossary.GlossaryScreen
+import com.nousfercorp.triferNoter.ui.search.SearchScreen
+import com.nousfercorp.triferNoter.ui.speakers.VoiceProfilesScreen
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -75,6 +79,7 @@ class MainActivity : ComponentActivity() {
                 val consentReminder by container.settings.consentReminder.collectAsState()
                 val modelState by container.modelStore.state.collectAsState()
                 val whisperState by container.whisperModel.state.collectAsState()
+                val speakerState by container.speakerModels.state.collectAsState()
 
                 fun startAndOpen(skipConsent: Boolean = false) {
                     micDenied = false
@@ -125,10 +130,10 @@ class MainActivity : ComponentActivity() {
                                 }
                             },
                             onCancelImport = { id ->
-                                if (ImportController.progress.value[id]?.kind == JobKind.REFINE) {
-                                    RefineService.cancel(this@MainActivity, id)
-                                } else {
-                                    ImportService.cancel(this@MainActivity, id)
+                                when (ImportController.progress.value[id]?.kind) {
+                                    JobKind.REFINE -> RefineService.cancel(this@MainActivity, id)
+                                    JobKind.SPEAKERS -> SpeakerService.cancel(this@MainActivity, id)
+                                    else -> ImportService.cancel(this@MainActivity, id)
                                 }
                             },
                             onDownloadModel = { container.appScope.launch { container.modelStore.download() } },
@@ -142,17 +147,22 @@ class MainActivity : ComponentActivity() {
                             },
                             onOpenAbout = { navController.navigate(ROUTE_SETTINGS) { launchSingleTop = true } },
                             onOpenSettings = { openAppPermissions() },
+                            onOpenSearch = { navController.navigate(ROUTE_SEARCH) { launchSingleTop = true } },
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
                     composable(
-                        route = "$ROUTE_DETAIL/{id}",
-                        arguments = listOf(navArgument("id") { type = NavType.LongType }),
+                        route = "$ROUTE_DETAIL/{id}?t={t}",
+                        arguments = listOf(
+                            navArgument("id") { type = NavType.LongType },
+                            navArgument("t") { type = NavType.LongType; defaultValue = -1L },
+                        ),
                     ) { entry ->
                         val id = entry.arguments?.getLong("id") ?: return@composable
+                        val seekMs = entry.arguments?.getLong("t") ?: -1L
                         val vm: DetailViewModel = viewModel(
                             key = "detail-$id",
-                            factory = DetailViewModel.Factory(container.recordings, id),
+                            factory = DetailViewModel.Factory(container.recordings, id, container.notula),
                         )
                         DetailScreen(
                             viewModel = vm,
@@ -162,6 +172,10 @@ class MainActivity : ComponentActivity() {
                             onRefine = { RefineService.enqueue(this@MainActivity, id) },
                             onSendToAi = { navController.navigate("$ROUTE_SEND/$id") },
                             modifier = Modifier.fillMaxSize(),
+                            initialSeekMs = seekMs,
+                            speakerModelState = speakerState,
+                            onDownloadSpeakerModel = { container.appScope.launch { container.speakerModels.download() } },
+                            onLabelSpeakers = { SpeakerService.enqueue(this@MainActivity, id) },
                         )
                     }
                     composable(
@@ -171,11 +185,12 @@ class MainActivity : ComponentActivity() {
                         val id = entry.arguments?.getLong("id") ?: return@composable
                         val vm: DetailViewModel = viewModel(
                             key = "send-$id",
-                            factory = DetailViewModel.Factory(container.recordings, id),
+                            factory = DetailViewModel.Factory(container.recordings, id, container.notula),
                         )
                         SendToAiScreen(
                             viewModel = vm,
                             prefs = aiPrefs,
+                            notula = container.notula,
                             onBack = { navController.popBackStack() },
                             modifier = Modifier.fillMaxSize(),
                         )
@@ -211,6 +226,18 @@ class MainActivity : ComponentActivity() {
                                         }
                                     },
                                 ),
+                                ModelEntry(
+                                    title = stringResource(R.string.settings_model_speakers),
+                                    approxSize = "±45 MB",
+                                    state = speakerState,
+                                    onDownload = { container.appScope.launch { container.speakerModels.download() } },
+                                    onDelete = {
+                                        container.appScope.launch {
+                                            container.speakerModels.dir.deleteRecursively()
+                                            container.speakerModels.refresh()
+                                        }
+                                    },
+                                ),
                             ),
                             canDeleteModels = recPhase.phase == Phase.IDLE && jobs.isEmpty(),
                             consentReminder = consentReminder,
@@ -219,7 +246,23 @@ class MainActivity : ComponentActivity() {
                             onOpenAppPermissions = { openAppPermissions() },
                             onBack = { navController.popBackStack() },
                             modifier = Modifier.fillMaxSize(),
+                            onOpenGlossary = { navController.navigate(ROUTE_GLOSSARY) { launchSingleTop = true } },
+                            onOpenVoiceProfiles = { navController.navigate(ROUTE_PROFILES) { launchSingleTop = true } },
                         )
+                    }
+                    composable(ROUTE_SEARCH) {
+                        SearchScreen(
+                            repo = container.notula,
+                            onBack = { navController.popBackStack() },
+                            onOpenHit = { recId, ms -> navController.navigate("$ROUTE_DETAIL/$recId?t=$ms") },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                    composable(ROUTE_GLOSSARY) {
+                        GlossaryScreen(repo = container.notula, onBack = { navController.popBackStack() }, modifier = Modifier.fillMaxSize())
+                    }
+                    composable(ROUTE_PROFILES) {
+                        VoiceProfilesScreen(repo = container.notula, onBack = { navController.popBackStack() }, modifier = Modifier.fillMaxSize())
                     }
                     composable(ROUTE_ABOUT) {
                         AboutScreen(onBack = { navController.popBackStack() }, modifier = Modifier.fillMaxSize())
@@ -275,5 +318,8 @@ class MainActivity : ComponentActivity() {
         const val ROUTE_SEND = "send"
         const val ROUTE_ABOUT = "about"
         const val ROUTE_SETTINGS = "settings"
+        const val ROUTE_SEARCH = "search"
+        const val ROUTE_GLOSSARY = "glossary"
+        const val ROUTE_PROFILES = "profiles"
     }
 }

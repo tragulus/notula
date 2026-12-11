@@ -1,5 +1,6 @@
 package com.nousfercorp.triferNoter.refine
 
+import com.nousfercorp.triferNoter.glossary.Glossary
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -198,6 +199,11 @@ class RefineService : Service() {
             }
 
             if (!abortedByUser) {
+                // Notula: kamus istilah juga berlaku untuk hasil Rapikan.
+                val glossary = Glossary.load(db)
+                if (!glossary.isEmpty) {
+                    for (i in fresh.indices) fresh[i] = fresh[i].copy(text = glossary.apply(fresh[i].text))
+                }
                 if (fresh.isEmpty()) {
                     error = getString(R.string.refine_error_empty) // jangan hapus transkrip lama
                 } else {

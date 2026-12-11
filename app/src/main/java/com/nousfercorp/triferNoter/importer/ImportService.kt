@@ -1,5 +1,6 @@
 package com.nousfercorp.triferNoter.importer
 
+import com.nousfercorp.triferNoter.glossary.Glossary
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -149,9 +150,11 @@ class ImportService : Service() {
         var lastNotify = 0L
         var samplesSincePatch = 0L
 
+        val glossary = Glossary.load(db)
+
         suspend fun save(e: AsrEvent) {
             if (e is AsrEvent.Final) {
-                db.segmentDao().insert(Segment(recordingId = id, startMs = e.startMs, endMs = e.endMs, text = e.text))
+                db.segmentDao().insert(Segment(recordingId = id, startMs = e.startMs, endMs = e.endMs, text = glossary.apply(e.text)))
                 segmentCount++
             }
         }

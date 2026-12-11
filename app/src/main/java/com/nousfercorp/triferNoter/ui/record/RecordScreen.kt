@@ -61,6 +61,7 @@ import com.nousfercorp.triferNoter.recording.RecordingService
 import com.nousfercorp.triferNoter.ui.theme.TriferTheme
 import com.nousfercorp.triferNoter.util.formatClock
 import kotlin.math.sqrt
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -101,9 +102,19 @@ fun RecordScreen(
     }
 
     val paused = state.phase == Phase.PAUSED
+    // Notula mode lapangan: foto, lokasi, dan catatan menempel pada menit rekaman yang sedang berjalan.
+    val app = context.applicationContext as com.nousfercorp.triferNoter.NoterApp
+    val field = com.nousfercorp.triferNoter.ui.field.rememberFieldActions(
+        recordingId = { RecordingController.state.value.recordingId },
+        currentTimeMs = { RecordingController.state.value.elapsedMs },
+        onAdd = { note -> app.container.appScope.launch { app.container.notula.addFieldNote(note) } },
+    )
     RecordContent(
         state = state,
         levels = history,
+        onPhoto = field.takePhoto,
+        onLocation = field.addLocation,
+        onNote = field.addNote,
         onBookmark = { RecordingService.send(context, RecordingService.ACTION_BOOKMARK) },
         onPauseResume = {
             RecordingService.send(context, if (paused) RecordingService.ACTION_RESUME else RecordingService.ACTION_PAUSE)
@@ -122,6 +133,9 @@ fun RecordContent(
     onPauseResume: () -> Unit,
     onStop: () -> Unit,
     modifier: Modifier = Modifier,
+    onPhoto: (() -> Unit)? = null,
+    onLocation: (() -> Unit)? = null,
+    onNote: (() -> Unit)? = null,
 ) {
     val extra = TriferTheme.extra
     val recording = state.phase == Phase.RECORDING
@@ -212,14 +226,15 @@ fun RecordContent(
 
             Spacer(Modifier.height(16.dp))
 
-            // Alat saat merekam. Foto, Lokasi, Catatan: tempat mode lapangan (tahap 6), belum aktif.
+            // Alat saat merekam: mode lapangan (foto, lokasi, catatan) dan penanda.
+            val active = recording || paused
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                ToolButton(R.drawable.ic_foto, stringResource(R.string.record_tool_photo), enabled = false, placeholder = true, onClick = {}, modifier = Modifier.weight(1f))
-                ToolButton(R.drawable.ic_lokasi, stringResource(R.string.record_tool_location), enabled = false, placeholder = true, onClick = {}, modifier = Modifier.weight(1f))
-                ToolButton(R.drawable.ic_catatan, stringResource(R.string.record_tool_note), enabled = false, placeholder = true, onClick = {}, modifier = Modifier.weight(1f))
+                ToolButton(R.drawable.ic_foto, stringResource(R.string.record_tool_photo), enabled = active && onPhoto != null, placeholder = onPhoto == null, onClick = { onPhoto?.invoke() }, modifier = Modifier.weight(1f))
+                ToolButton(R.drawable.ic_lokasi, stringResource(R.string.record_tool_location), enabled = active && onLocation != null, placeholder = onLocation == null, onClick = { onLocation?.invoke() }, modifier = Modifier.weight(1f))
+                ToolButton(R.drawable.ic_catatan, stringResource(R.string.record_tool_note), enabled = active && onNote != null, placeholder = onNote == null, onClick = { onNote?.invoke() }, modifier = Modifier.weight(1f))
                 ToolButton(
                     R.drawable.ic_penanda,
                     stringResource(R.string.record_bookmark) + if (state.bookmarkCount > 0) " · ${state.bookmarkCount}" else "",
@@ -229,13 +244,15 @@ fun RecordContent(
                     modifier = Modifier.weight(1f),
                 )
             }
-            Text(
-                stringResource(R.string.record_tools_soon),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-            )
+            if (onPhoto == null) {
+                Text(
+                    stringResource(R.string.record_tools_soon),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
+                )
+            }
 
             Spacer(Modifier.height(16.dp))
 

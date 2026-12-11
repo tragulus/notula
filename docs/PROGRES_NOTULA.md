@@ -14,4 +14,35 @@
 
 ## Berikutnya
 - Tuan cek tampilan di HP (unduh artifact dari halaman run, ekstrak ZIP, pasang APK).
-- Setelah cek visual oke: Tuan merge PR #1, lalu tahap 2 (kamus istilah + pencarian), mockup dulu.
+- 11 Des 13.01 WIB: PR #1 di-merge ke main oleh Tuan. Berikutnya tahap 2 (kamus istilah + pencarian), mockup dulu.
+
+## Revisi setelah uji di HP (11 Des 13.08 WIB)
+- Permintaan Tuan: ganti nama paket, ganti logo, tombol rekam terpotong, tambah Pengaturan.
+- Dikerjakan (branch claude/project-thread-nodnzw, belum di-build): navigasi bawah tidak lagi memakai Surface (yang memotong tombol yang dinaikkan) + cincin warna latar; applicationId jadi id.tragulus.notula (namespace kode tetap com.nousfercorp.triferNoter agar JNI tidak berubah). APK baru terpasang terpisah dari yang lama.
+- Mockup tambahan di kanvas yang sama: layar Pengaturan (tema Ikuti sistem/Terang/Gelap, model suara, ruang simpan, privasi, tentang) dan 3 pilihan logo (A titik dan baris, B suara jadi teks, C tombol rekam). Menunggu pilihan Tuan.
+
+## 11 Des 2026, lanjutan: logo dan Pengaturan
+- Tuan memilih logo 1 "Titik dan baris". Pengaturan dibuat sesuai mockup (tidak ada komentar dari Tuan).
+- Commit 7ab096f di claude/project-thread-nodnzw: ikon adaptif baru, AppSettings (tema, pengingat izin), layar Pengaturan dari "Saya", versi 0.1.1 (versionCode 2).
+- PR #2 dibuka ke main, menunggu build CI. Berikutnya: beri tautan artifact APK ke Tuan.
+- Build PR #2 berhasil (run 48726855274). APK: https://github.com/tragulus/notula/actions/runs/48726855274/artifacts/16492144058 . PR #2 belum di-merge (menunggu Tuan).
+- 11 Des 14.01 WIB: Tuan menguji 0.1.1 ("Sudah ok") dan minta merge. PR #2 di-merge ke main (88f67e0). Tahap 1 beserta revisinya selesai; berikutnya Tahap 2 sesuai Konsep Notula (mockup dulu).
+
+## 11 Des 2026: update dari dalam aplikasi (permintaan Tuan)
+- Tuan minta Notula bisa update dari aplikasi, "kayak Lokakala". Repo tragulus/lokakala (publik) hanya berisi halaman unduh (GitHub Pages) + workflow .github/workflows/terbitkan.yml: rilis tag v<versi>, aset lokakala-<versi>.apk, SHA-256 di catatan rilis. Kode aplikasi Lokakala tidak ada di repo itu.
+- Rencana: workflow rilis Notula (tag v<versi>, notula-<versi>.apk, SHA-256), aplikasi cek api releases/latest saat dibuka dan dari Pengaturan > Pembaruan, titik merah di Saya, tombol Unduh membuka APK di peramban (tanpa REQUEST_INSTALL_PACKAGES).
+- Mockup di kanvas (artboard Pembaruan.dc.html, Unduh.dc.html "Sudah versi terbaru").
+- MENUNGGU Tuan: izin membuat kunci tanda tangan tetap sebagai secret repo. Tanpa itu update tidak bisa dipasang di atas versi lama. Sekali pasang ulang dibutuhkan (rekaman 0.1.1 tidak ikut).
+- 11 Des 14.05 WIB: Tuan setuju membuat kunci tetap ("Ya, buat kuncinya"), tetapi sistem menolak langkah membuat kunci dan secret dari sesi ini. Tidak ada kunci yang dibuat. Tuan diminta membuat sendiri di Mac (keytool, alias notula) dan mengisi secret NOTULA_KEYSTORE_B64 dan NOTULA_KEYSTORE_PASSWORD.
+- Kode 0.2.0 (UpdateChecker, lembar pembaruan, titik merah di Saya, rilis.yml, lint checkReleaseBuilds=false) di PR #3; build debug PR lolos (run 48733835447). Menunggu: secret diisi + Tuan bilang merge. Setelah merge, rilis.yml menerbitkan v0.2.0 otomatis (atau jalankan manual lewat workflow_dispatch).
+- 11 Des 14.22 WIB: Muse (asisten lain Tuan) push langsung ke main: Notula 0.1.2 dengan menu Cek Pembaruan (update/AppUpdate.kt, unduh + installer Android, REQUEST_INSTALL_PACKAGES, FileProvider). Build main lolos (run 48735722070, artifact 16497360144).
+- Fitur pembaruan versi saya di PR #3 dibuang supaya tidak ganda. PR #3 kini hanya berisi rilis.yml (rilis v<versi> + notula-<versi>.apk, dilewati bila secret kunci kosong) dan lint checkReleaseBuilds=false. Menunggu Tuan: secret kunci + izin merge.
+- Catatan: build main 88f67e0 (merge PR #2) gagal sekali karena plugin foojay tidak terunduh (gangguan jaringan); build berikutnya lolos.
+- 11 Des 14.36 WIB: Muse melaporkan tiga secret kunci sudah diisi di repo. Daftar secret tidak bisa dibaca dari sesi ini (proxy menolak). Rilis.yml masih memakai NOTULA_KEYSTORE_B64 + NOTULA_KEYSTORE_PASSWORD + alias notula. Menunggu Tuan mengirim nama ketiga secret dan aliasnya; sesudah itu sesuaikan, merge PR #3, cek rilis.
+- 11 Des 14.40 WIB: secret yang dipakai rilis.yml: NOTULA_KEYSTORE_BASE64 + NOTULA_KEYSTORE_PASSWORD + NOTULA_KEY_ALIAS (alias notula; kata sandi kunci = kata sandi keystore). NOTULA_KEYSTORE_B64 tidak dipakai. PR #3 di-merge (a4e8d91) atas jawaban Tuan. Rilis pertama bertanda tangan: https://github.com/tragulus/notula/releases/tag/v0.1.2 (notula-0.1.2.apk, 53,7 MB). Pasang ulang sekali dibutuhkan (hapus build debug dulu).
+
+## 11 Des 2026: 0.2.0 sekaligus (tahap 2–6, tanpa mockup, atas permintaan Tuan)
+- Tuan minta semua tahap dieksekusi langsung tanpa bolak-balik ("Gausah bertahap") dan versi dinaikkan ("Jangan lupa penomoran versi"): 0.2.0, versionCode 4, tag v0.2.0.
+- Isi: kamus istilah (live/impor/Rapikan + tawaran simpan koreksi), cari semua rekaman, catatan rapat + tindak lanjut, ekspor DOCX/PDF/Paket AI (.md/.zip), pengenalan pembicara + profil suara (sherpa-onnx pyannote 3.0 + 3D-Speaker, model ±45 MB unduh manual), mode lapangan (foto/lokasi/catatan bertanda menit). DB versi 2 (AutoMigration 1→2).
+- URL model pembicara (huggingface.co/csukuangfj/...) tidak bisa dicek dari sesi ini (diblok proxy); diambil dari dokumen sherpa-onnx. Bila unduhan gagal di HP, perlu dicek.
+- Detail berkas di CHANGELOG_NOTULA.md bagian 0.2.0. Dikerjakan di branch claude/project-thread-nodnzw, PR ke main, build CI sebagai kompilator.

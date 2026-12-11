@@ -88,6 +88,8 @@ fun SettingsScreen(
     onOpenAppPermissions: () -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenGlossary: () -> Unit = {},
+    onOpenVoiceProfiles: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val version = remember { versionName(context) }
@@ -139,6 +141,24 @@ fun SettingsScreen(
                         ) { Text(stringResource(label), maxLines = 1) }
                     }
                 }
+            }
+
+            // Notula 0.2.0: kamus istilah dan profil suara.
+            item { Divider() }
+            item { SectionTitle(stringResource(R.string.settings_section_tools).uppercase()) }
+            item {
+                LinkRow(
+                    title = stringResource(R.string.glossary_title),
+                    subtitle = stringResource(R.string.settings_glossary_sub),
+                    onClick = onOpenGlossary,
+                )
+            }
+            item {
+                LinkRow(
+                    title = stringResource(R.string.profiles_title),
+                    subtitle = stringResource(R.string.settings_profiles_sub),
+                    onClick = onOpenVoiceProfiles,
+                )
             }
 
             item { Divider() }
