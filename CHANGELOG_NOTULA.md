@@ -5,6 +5,23 @@ Nousfercorp (rilis 1.3, lisensi Apache-2.0). Lisensi dan atribusi asli dipertaha
 lihat `LICENSE`, `NOTICE`, dan layar Tentang/kredit di dalam aplikasi. Berkas ini mencatat
 perubahan yang dibuat di fork ini, sesuai ketentuan Apache License 2.0.
 
+## 0.2.6 — Batal berlaku untuk semua proses, Rapikan diberi batas waktu (11 Desember 2026)
+
+Versi 0.2.6 (versionCode 10).
+
+- **Batal** untuk Mentranskrip, Merapikan, dan Mengenali pembicara kini ditangani langsung di aplikasi
+  (`importer/Jobs.kt`): kartu kemajuan langsung hilang, status rekaman dipulihkan (Merapikan kembali ke Selesai),
+  lalu layanan latar diminta berhenti. Pembatalan juga dicatat di `ImportController`, sehingga layanan berhenti
+  walau perintah Batal tidak sampai, dan laporan kemajuan yang datang belakangan diabaikan.
+- **Pengaturan > Proses > Hentikan semua proses**: jalan keluar bila ada kartu yang tetap macet.
+- **Rapikan**: penjaga waktu menghentikan whisper (lewat abort) bila satu potongan tidak selesai dalam 10 menit,
+  dengan pesan yang jelas. Batal yang datang saat model sedang dimuat kini juga dihormati.
+- Kartu kemajuan menampilkan lama berjalan (menit:detik), agar terlihat bahwa proses masih hidup walau persen
+  belum naik.
+- **Model Rapikan**: keterangan Turbo diperbaiki. Menurut docs/benchmark.md, large-v3-turbo q5_0 jauh lebih lambat
+  di HP (RTF ±4,6 di Galaxy S23 Ultra) daripada Medium q8_0; Medium kini ditandai disarankan, Turbo "lambat", dan
+  perkiraan waktu di kartu Rapikan memakai faktor Turbo.
+
 ## 0.2.5 — Batal selalu membersihkan Kenali pembicara yang macet (11 Desember 2026)
 
 Versi 0.2.5 (versionCode 9).

@@ -92,6 +92,8 @@ fun SettingsScreen(
     onOpenVoiceProfiles: () -> Unit = {},
     refineModel: String = "medium",
     onRefineModelChange: (String) -> Unit = {},
+    runningJobs: Int = 0,
+    onStopAllJobs: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val version = remember { versionName(context) }
@@ -241,6 +243,29 @@ fun SettingsScreen(
                     subtitle = stringResource(R.string.settings_app_permissions_sub),
                     onClick = onOpenAppPermissions,
                 )
+            }
+
+            // Notula 0.2.6: jalan keluar bila ada proses yang macet (kartu kemajuan tidak hilang).
+            item { Divider() }
+            item { SectionTitle(stringResource(R.string.settings_section_jobs).uppercase()) }
+            item {
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.settings_stop_jobs), style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            if (runningJobs > 0) stringResource(R.string.settings_stop_jobs_sub_running, runningJobs)
+                            else stringResource(R.string.settings_stop_jobs_sub_idle),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    OutlinedButton(onClick = onStopAllJobs, enabled = runningJobs > 0) {
+                        Text(stringResource(R.string.settings_stop_jobs_button))
+                    }
+                }
             }
 
             item { Divider() }

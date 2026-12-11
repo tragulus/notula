@@ -135,7 +135,7 @@ class ImportService : Service() {
         val id = job.recordingId
         val dao = db.recordingDao()
         val rec = dao.getById(id) ?: run { ImportController.clear(id); return }
-        if (id in cancelled) { // dibatalkan sebelum sempat mulai
+        if (id in cancelled || ImportController.isCancelled(id)) { // dibatalkan sebelum sempat mulai
             dao.delete(rec)
             cancelled.remove(id)
             ImportController.clear(id)
@@ -182,7 +182,7 @@ class ImportService : Service() {
             val engine = asr
             decoder.decode(
                 uri = job.uri,
-                isActive = { ctx.isActive && id !in cancelled },
+                isActive = { ctx.isActive && id !in cancelled && !ImportController.isCancelled(id) },
                 onProgress = { p ->
                     ImportController.set(id, p)
                     val now = System.nanoTime() / 1_000_000
@@ -209,7 +209,7 @@ class ImportService : Service() {
                 }
             }
 
-            if (id !in cancelled) for (e in engine.finish()) save(e)
+            if (id !in cancelled && !ImportController.isCancelled(id)) for (e in engine.finish()) save(e)
         } catch (e: CancellationException) {
             cancelled.add(id)
         } catch (e: UnsupportedAudioException) {
@@ -221,7 +221,7 @@ class ImportService : Service() {
                 val duration = writer?.durationMs ?: 0L
                 runCatching { asr?.close() }
                 runCatching { writer?.close() }
-                val wasCancelled = id in cancelled
+                val wasCancelled = id in cancelled || ImportController.isCancelled(id)
                 db.recordingDao().getById(id)?.let { r ->
                     val status = when {
                         wasCancelled -> RecordingStatus.TERHENTI

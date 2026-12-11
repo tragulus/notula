@@ -1,5 +1,9 @@
 package com.nousfercorp.triferNoter.refine
 
+import java.util.concurrent.atomic.AtomicLong
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlinx.coroutines.delay
+import android.os.SystemClock
 import com.nousfercorp.triferNoter.glossary.Glossary
 import android.app.Notification
 import android.app.NotificationChannel
@@ -84,7 +88,7 @@ class RefineService : Service() {
                     ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
                 )
                 acquireWakeLock()
-                ImportController.set(id, 0f, JobKind.REFINE)
+                ImportController.begin(id, JobKind.REFINE)
                 queue.trySend(id)
                 startWorker()
             }
@@ -127,6 +131,24 @@ class RefineService : Service() {
         var abortedByUser = false
         var replaced = false
 
+        // Notula 0.2.6: penjaga. Batal dari UI (tanpa menunggu intent) dan proses yang tidak maju selama
+        // STALL_TIMEOUT_MS menghentikan whisper lewat abort, lalu memberi pesan yang jelas.
+        val lastProgressAt = AtomicLong(SystemClock.elapsedRealtime())
+        val stalled = AtomicBoolean(false)
+        val watchdog = scope.launch {
+            while (isActive) {
+                delay(1_000)
+                if (ImportController.isCancelled(id)) cancelled.add(id)
+                if (SystemClock.elapsedRealtime() - lastProgressAt.get() > STALL_TIMEOUT_MS) {
+                    stalled.set(true)
+                    cancelled.add(id)
+                }
+                if (id in cancelled) {
+                    engine?.abort()
+                    break
+                }
+            }
+        }
         try {
             check(WhisperSupport.isSupported) { getString(R.string.refine_error_unsupported) }
             val store = container.whisperModel
@@ -142,6 +164,9 @@ class RefineService : Service() {
             val chunks = ChunkPlanner.plan(frameDb, maxChunkSec = MAX_CHUNK_SEC)
             val whisper = withContext(Dispatchers.IO) { WhisperEngine(store.modelFile.path) }
             engine = whisper
+            lastProgressAt.set(SystemClock.elapsedRealtime())
+            // Batal yang datang selama model dimuat: abort di-reset saat memuat, jadi diulang di sini.
+            if (id in cancelled) whisper.abort()
 
             val mode = promptModes[id] ?: DEFAULT_PROMPT_MODE
             val live = if (mode == PromptMode.NONE) emptyList() else {
@@ -171,6 +196,7 @@ class RefineService : Service() {
                     val chunkMs = startSample * 1000L / 16_000
                     val prompt = RefinePrompt.build(live, chunkMs, chunkMs + n * 1000L / 16_000, mode)
                     runRange(raf, whisper, id, mask, startSample, startSample + n, covered, fresh, "chunk ${i + 1}/${chunks.size}", prompt, liveSpans)
+                    lastProgressAt.set(SystemClock.elapsedRealtime())
                     val tried = HashSet<Pair<Int, Int>>()
                     for (pass in 1..MAX_GAP_PASSES) {
                         if (id in cancelled) break
@@ -184,6 +210,7 @@ class RefineService : Service() {
                             val gMs = gs * 1000L / 16_000
                             val gPrompt = RefinePrompt.build(live, gMs, ge * 1000L / 16_000, mode)
                             runRange(raf, whisper, id, mask, gs, ge, covered, fresh, "celah ${g.startFrame * 0.02f}s", gPrompt, liveSpans)
+                            lastProgressAt.set(SystemClock.elapsedRealtime())
                         }
                     }
                     if (id in cancelled) abortedByUser = true
@@ -216,6 +243,8 @@ class RefineService : Service() {
         } catch (t: Throwable) {
             error = t.message ?: t.javaClass.simpleName
         } finally {
+            watchdog.cancel()
+            if (stalled.get()) error = getString(R.string.refine_error_stalled, STALL_TIMEOUT_MS / 60_000)
             withContext(NonCancellable + Dispatchers.IO) {
                 engine?.let { runCatching { it.close() } }
                 engine = null
@@ -353,6 +382,8 @@ class RefineService : Service() {
         /** Potongan maksimum untuk Whisper. Lebih pendek = lebih jarang berhenti dini. */
         private const val MAX_CHUNK_SEC = 20f
         private const val MAX_GAP_PASSES = 2
+        /** Notula 0.2.6: Rapikan dihentikan bila satu potongan tidak selesai dalam waktu ini. */
+        private const val STALL_TIMEOUT_MS = 10L * 60 * 1000
 
         /** Segmen dengan kurang dari 0,2 dtk suara di rentang waktunya dibuang. */
 

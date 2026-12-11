@@ -1,5 +1,6 @@
 package com.nousfercorp.triferNoter
 
+import com.nousfercorp.triferNoter.importer.Jobs
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -134,11 +135,7 @@ class MainActivity : ComponentActivity() {
                                 }
                             },
                             onCancelImport = { id ->
-                                when (ImportController.progress.value[id]?.kind) {
-                                    JobKind.REFINE -> RefineService.cancel(this@MainActivity, id)
-                                    JobKind.SPEAKERS -> SpeakerService.cancel(this@MainActivity, id)
-                                    else -> ImportService.cancel(this@MainActivity, id)
-                                }
+                                Jobs.cancel(this@MainActivity, id, ImportController.progress.value[id]?.kind ?: JobKind.TRANSCRIBE)
                             },
                             onDownloadModel = { container.appScope.launch { container.modelStore.download() } },
                             onRecordClick = {
@@ -209,6 +206,8 @@ class MainActivity : ComponentActivity() {
                         val recPhase by RecordingController.state.collectAsState()
                         val jobs by ImportController.progress.collectAsState()
                         SettingsScreen(
+                            runningJobs = jobs.size,
+                            onStopAllJobs = { Jobs.cancelAll(this@MainActivity) },
                             theme = themeMode,
                             onThemeChange = container.settings::setTheme,
                             models = listOf(

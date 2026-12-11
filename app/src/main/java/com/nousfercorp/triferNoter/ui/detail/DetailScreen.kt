@@ -1,5 +1,9 @@
 package com.nousfercorp.triferNoter.ui.detail
 
+import android.os.SystemClock
+import androidx.compose.runtime.produceState
+import kotlinx.coroutines.delay
+import com.nousfercorp.triferNoter.importer.Jobs
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -235,13 +239,19 @@ fun DetailScreen(
                                 color = MaterialTheme.colorScheme.onBackground,
                                 trackColor = MaterialTheme.colorScheme.outlineVariant,
                             )
-                            TextButton(onClick = {
-                                when (job.kind) {
-                                    JobKind.REFINE -> RefineService.cancel(context, current.id)
-                                    JobKind.SPEAKERS -> SpeakerService.cancel(context, current.id)
-                                    else -> ImportService.cancel(context, current.id)
+                            // Notula 0.2.6: lama berjalan, agar terlihat bahwa proses masih hidup walau persen belum naik.
+                            val elapsed by produceState(0L, job.startedAt) {
+                                while (true) {
+                                    value = (SystemClock.elapsedRealtime() - job.startedAt) / 1000
+                                    delay(1_000)
                                 }
-                            }) {
+                            }
+                            Text(
+                                stringResource(R.string.job_elapsed, elapsed / 60, elapsed % 60),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            TextButton(onClick = { Jobs.cancel(context, current.id, job.kind) }) {
                                 Text(stringResource(R.string.import_cancel))
                             }
                         }
@@ -673,7 +683,9 @@ private fun RefineCard(
             }
             when (state) {
                 is ModelState.Ready -> {
-                    val minutes = ((durationMs / 60_000f) * 0.65f).toInt().coerceAtLeast(1)
+                    // Notula 0.2.6: Turbo q5_0 RTF ±4,6 di S23 Ultra (docs/benchmark.md), Medium ±0,65.
+                    val factor = if (model == "turbo") 5f else 0.65f
+                    val minutes = ((durationMs / 60_000f) * factor).toInt().coerceAtLeast(1)
                     Text(
                         stringResource(R.string.refine_estimate, minutes),
                         style = MaterialTheme.typography.labelMedium,

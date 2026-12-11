@@ -358,7 +358,15 @@
     <!-- Notula 0.2.1 -->
     <string name="settings_model_whisper_turbo">Rapikan: Whisper large-v3-turbo</string>
     <string name="settings_refine_model">Model Rapikan</string>
-    <string name="settings_refine_model_sub">Turbo lebih akurat, lebih cepat, dan lebih kecil. Unduh model yang dipilih di bawah; yang tidak dipakai boleh dihapus.</string>
-    <string name="settings_refine_medium">Medium (±820 MB)</string>
-    <string name="settings_refine_turbo">Turbo (±550 MB)</string>
+    <string name="settings_refine_model_sub">Medium disarankan. Turbo sedikit lebih akurat, tetapi jauh lebih lambat di HP (bisa 5–10 kali durasi audio). Unduh model yang dipilih di bawah; yang tidak dipakai boleh dihapus.</string>
+    <string name="settings_refine_medium">Medium (disarankan)</string>
+    <string name="settings_refine_turbo">Turbo (lambat)</string>
+    <!-- Notula 0.2.6 -->
+    <string name="job_elapsed">Berjalan %1$d:%2$02d</string>
+    <string name="refine_error_stalled">Rapikan dihentikan: satu potongan tidak selesai dalam %1$d menit. Coba model Medium, atau Rapikan sambil mengisi daya.</string>
+    <string name="settings_section_jobs">Proses</string>
+    <string name="settings_stop_jobs">Hentikan semua proses</string>
+    <string name="settings_stop_jobs_sub_running">%1$d proses berjalan. Pakai ini bila kartu kemajuan tidak hilang setelah Batal.</string>
+    <string name="settings_stop_jobs_sub_idle">Tidak ada proses yang berjalan.</string>
+    <string name="settings_stop_jobs_button">Hentikan</string>
 </resources>
