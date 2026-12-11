@@ -28,7 +28,9 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -679,13 +681,13 @@ private fun RefineCard(
                 "medium" to R.string.settings_refine_medium,
                 "turbo" to R.string.settings_refine_turbo,
             )
-            androidx.compose.material3.SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                 choices.forEachIndexed { i, (id, label) ->
-                    androidx.compose.material3.SegmentedButton(
+                    SegmentedButton(
                         selected = model == id,
                         onClick = { onModelChange(id) },
-                        shape = androidx.compose.material3.SegmentedButtonDefaults.itemShape(index = i, count = choices.size),
-                        colors = androidx.compose.material3.SegmentedButtonDefaults.colors(
+                        shape = SegmentedButtonDefaults.itemShape(index = i, count = choices.size),
+                        colors = SegmentedButtonDefaults.colors(
                             activeContainerColor = MaterialTheme.colorScheme.onBackground,
                             activeContentColor = MaterialTheme.colorScheme.background,
                             inactiveContainerColor = MaterialTheme.colorScheme.surface,
