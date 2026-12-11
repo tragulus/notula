@@ -7,8 +7,11 @@
 - 11 Des 12.42 WIB: mockup final tiga layar dibuat (kanvas "Mockup Notula tahap 1", https://claude.ai/artifact/H8dFJvXYLWQhgxjK4MifP2), menunggu persetujuan Tuan. Placeholder tahap lanjut ditandai garis putus-putus: cari (T2), ekspor (T3), label pembicara (T4), Foto/Lokasi/Catatan lapangan (T6).
 - Selisih mockup vs kode di main yang perlu disesuaikan setelah setuju: tombol "Selesai & buat notulensi" (kode: "Selesai"), baris tombol lapangan di Rekam, kotak cari di Berkas, tombol Ekspor di Catatan (placeholder).
 
-## Rencana setelah disetujui
-1. Branch claude/project-thread-nodnzw dari main.
-2. Perbaiki workflow: lewati setup-android (SDK sudah ada di runner) atau setup-android dengan packages kosong, lalu sdkmanager seperti sekarang.
-3. Sesuaikan layar dengan mockup, catat di CHANGELOG_NOTULA.md (Apache-2.0).
-4. Jalankan build lewat workflow_dispatch di branch, ambil APK debug, PR ke main tragulus/notula (bukan upstream ICR-1).
+- 11 Des 12.43 WIB: Tuan setuju mockup ("Ok lanjut notula").
+- 11 Des: branch claude/project-thread-nodnzw, PR #1 ke main (https://github.com/tragulus/notula/pull/1). Layar disesuaikan dengan mockup; tempat fitur tahap lanjut bergaris putus-putus dan nonaktif ("Segera").
+- Build gagal karena 3 hal, semua sudah diperbaiki: (1) setup-android memasang paket 'tools' yang sudah dihapus -> packages: ''; (2) paket 'platforms;android-37' tidak ada, namanya sekarang 'platforms;android-37.0' -> dibiarkan diunduh Gradle; (3) gradlew tanpa izin eksekusi -> chmod di git dan di workflow.
+- 11 Des 12.58 WIB: build APK debug BERHASIL (run 48723754606, artifact notula-debug-apk ±22 MB, berlaku sampai 10 Jan 2027).
+
+## Berikutnya
+- Tuan cek tampilan di HP (unduh artifact dari halaman run, ekstrak ZIP, pasang APK).
+- Setelah cek visual oke: Tuan merge PR #1, lalu tahap 2 (kamus istilah + pencarian), mockup dulu.
