@@ -325,6 +325,8 @@ private fun UpdateSection(currentVersion: String) {
                     R.string.settings_update_download_failed,
                     e.message ?: e.javaClass.simpleName,
                 )
+                // Notula 0.2.3: jalan cadangan, buka halaman rilis agar APK bisa diunduh lewat peramban.
+                AppUpdate.openReleasePage(context)
             }
         }
     }

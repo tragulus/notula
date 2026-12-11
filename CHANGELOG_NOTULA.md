@@ -5,6 +5,17 @@ Nousfercorp (rilis 1.3, lisensi Apache-2.0). Lisensi dan atribusi asli dipertaha
 lihat `LICENSE`, `NOTICE`, dan layar Tentang/kredit di dalam aplikasi. Berkas ini mencatat
 perubahan yang dibuat di fork ini, sesuai ketentuan Apache License 2.0.
 
+## 0.2.3 — Pembaruan dari aplikasi lebih andal (11 Desember 2026)
+
+Versi 0.2.3 (versionCode 7).
+
+- **Cek Pembaruan** kini selalu mengunduh APK dari awal, memeriksa ukuran dan tanda tangannya sebelum
+  installer dibuka, dan bila gagal membuka halaman rilis di peramban sebagai jalan cadangan. Ini mencegah
+  galat installer "The parser did not find any certificates in the installation package" akibat unduhan rusak.
+- APK rilis kini juga bertanda tangan skema v1 (selain v2/v3), untuk installer bawaan sebagian merek HP.
+- Berkas yang diubah: `update/AppUpdate.kt`, `ui/settings/SettingsScreen.kt`, `app/build.gradle.kts`
+  (versi 0.2.3, tanda tangan v1).
+
 ## 0.2.2 — Perbaikan Kenali pembicara, kartu Rapikan, tombol lapangan (11 Desember 2026)
 
 Versi 0.2.2 (versionCode 6).
