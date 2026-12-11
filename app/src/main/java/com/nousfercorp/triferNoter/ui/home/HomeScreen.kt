@@ -291,7 +291,7 @@ private fun HomeHeader(count: Int, totalMs: Long, onImportClick: () -> Unit) {
     }
 }
 
-/** Navigasi bawah: Berkas — tombol rekam merah besar — Saya (Tentang). */
+/** Navigasi bawah: Berkas — tombol rekam merah besar — Saya (Pengaturan). */
 @Composable
 private fun HomeBottomBar(isRecording: Boolean, onRecordClick: () -> Unit, onOpenAbout: () -> Unit) {
     val extra = TriferTheme.extra
@@ -299,7 +299,8 @@ private fun HomeBottomBar(isRecording: Boolean, onRecordClick: () -> Unit, onOpe
         initialValue = 1f, targetValue = 0.35f,
         animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "pulseAlpha",
     )
-    Surface(color = MaterialTheme.colorScheme.background) {
+    // Bukan Surface: Surface memotong isinya, sehingga tombol rekam yang dinaikkan terpotong di atas.
+    Box(Modifier.background(MaterialTheme.colorScheme.background)) {
         Column {
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Row(
@@ -317,9 +318,16 @@ private fun HomeBottomBar(isRecording: Boolean, onRecordClick: () -> Unit, onOpe
                     modifier = Modifier.weight(1f),
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
+                    // Cincin warna latar di sekeliling tombol menutup garis pemisah agar lingkaran tampil utuh.
                     Box(
                         modifier = Modifier
                             .offset(y = (-14).dp)
+                            .size(72.dp)
+                            .background(MaterialTheme.colorScheme.background, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                    Box(
+                        modifier = Modifier
                             .size(60.dp)
                             .clip(CircleShape)
                             .background(extra.recording)
@@ -335,6 +343,7 @@ private fun HomeBottomBar(isRecording: Boolean, onRecordClick: () -> Unit, onOpe
                             modifier = Modifier.size(28.dp).alpha(if (isRecording) pulse else 1f),
                         )
                     }
+                    }
                     Text(
                         text = stringResource(if (isRecording) R.string.home_recording_now else R.string.home_record),
                         style = MaterialTheme.typography.labelMedium,
@@ -343,7 +352,7 @@ private fun HomeBottomBar(isRecording: Boolean, onRecordClick: () -> Unit, onOpe
                     )
                 }
                 BottomNavItem(
-                    iconRes = R.drawable.ic_info,
+                    iconRes = R.drawable.ic_pengaturan,
                     label = stringResource(R.string.nav_me),
                     selected = false,
                     onClick = onOpenAbout,

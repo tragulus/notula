@@ -13,7 +13,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.res.stringResource
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -45,6 +50,9 @@ import com.nousfercorp.triferNoter.ui.home.HomeScreen
 import com.nousfercorp.triferNoter.ui.home.HomeViewModel
 import com.nousfercorp.triferNoter.ui.record.RecordScreen
 import com.nousfercorp.triferNoter.ui.theme.TriferNoterTheme
+import com.nousfercorp.triferNoter.settings.ThemeMode
+import com.nousfercorp.triferNoter.ui.settings.ModelEntry
+import com.nousfercorp.triferNoter.ui.settings.SettingsScreen
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -52,15 +60,29 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         val container = (application as NoterApp).container
         setContent {
-            TriferNoterTheme {
+            // Notula: tema mengikuti pilihan di layar Pengaturan.
+            val themeMode by container.settings.theme.collectAsState()
+            val dark = when (themeMode) {
+                ThemeMode.SYSTEM -> isSystemInDarkTheme()
+                ThemeMode.LIGHT -> false
+                ThemeMode.DARK -> true
+            }
+            TriferNoterTheme(darkTheme = dark) {
                 val navController = rememberNavController()
                 val aiPrefs = remember { AiPrefs(applicationContext) }
                 var micDenied by remember { mutableStateOf(false) }
+                var askConsent by remember { mutableStateOf(false) }
+                val consentReminder by container.settings.consentReminder.collectAsState()
                 val modelState by container.modelStore.state.collectAsState()
                 val whisperState by container.whisperModel.state.collectAsState()
 
-                fun startAndOpen() {
+                fun startAndOpen(skipConsent: Boolean = false) {
                     micDenied = false
+                    // Notula: pengingat minta izin sebelum mulai merekam (bisa dimatikan di Pengaturan).
+                    if (!skipConsent && consentReminder && RecordingController.state.value.phase == Phase.IDLE) {
+                        askConsent = true
+                        return
+                    }
                     if (RecordingController.state.value.phase == Phase.IDLE) {
                         RecordingService.send(this@MainActivity, RecordingService.ACTION_START)
                     }
@@ -118,13 +140,8 @@ class MainActivity : ComponentActivity() {
                                     else -> permissionLauncher.launch(requiredPermissions())
                                 }
                             },
-                            onOpenAbout = { navController.navigate(ROUTE_ABOUT) { launchSingleTop = true } },
-                            onOpenSettings = {
-                                startActivity(
-                                    Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
-                                        .setData(Uri.fromParts("package", packageName, null)),
-                                )
-                            },
+                            onOpenAbout = { navController.navigate(ROUTE_SETTINGS) { launchSingleTop = true } },
+                            onOpenSettings = { openAppPermissions() },
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
@@ -163,6 +180,47 @@ class MainActivity : ComponentActivity() {
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
+                    composable(ROUTE_SETTINGS) {
+                        val recPhase by RecordingController.state.collectAsState()
+                        val jobs by ImportController.progress.collectAsState()
+                        SettingsScreen(
+                            theme = themeMode,
+                            onThemeChange = container.settings::setTheme,
+                            models = listOf(
+                                ModelEntry(
+                                    title = stringResource(R.string.settings_model_live),
+                                    approxSize = "±340 MB",
+                                    state = modelState,
+                                    onDownload = { container.appScope.launch { container.modelStore.download() } },
+                                    onDelete = {
+                                        container.appScope.launch {
+                                            container.modelStore.dir.deleteRecursively()
+                                            container.modelStore.refresh()
+                                        }
+                                    },
+                                ),
+                                ModelEntry(
+                                    title = stringResource(R.string.settings_model_whisper),
+                                    approxSize = "±820 MB",
+                                    state = whisperState,
+                                    onDownload = { container.appScope.launch { container.whisperModel.download() } },
+                                    onDelete = {
+                                        container.appScope.launch {
+                                            container.whisperModel.modelFile.parentFile?.deleteRecursively()
+                                            container.whisperModel.refresh()
+                                        }
+                                    },
+                                ),
+                            ),
+                            canDeleteModels = recPhase.phase == Phase.IDLE && jobs.isEmpty(),
+                            consentReminder = consentReminder,
+                            onConsentReminderChange = container.settings::setConsentReminder,
+                            onOpenAbout = { navController.navigate(ROUTE_ABOUT) { launchSingleTop = true } },
+                            onOpenAppPermissions = { openAppPermissions() },
+                            onBack = { navController.popBackStack() },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
                     composable(ROUTE_ABOUT) {
                         AboutScreen(onBack = { navController.popBackStack() }, modifier = Modifier.fillMaxSize())
                     }
@@ -173,8 +231,31 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                 }
+
+                if (askConsent) {
+                    AlertDialog(
+                        onDismissRequest = { askConsent = false },
+                        title = { Text(stringResource(R.string.consent_title)) },
+                        text = { Text(stringResource(R.string.consent_body)) },
+                        confirmButton = {
+                            TextButton(onClick = { askConsent = false; startAndOpen(skipConsent = true) }) {
+                                Text(stringResource(R.string.consent_start))
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { askConsent = false }) { Text(stringResource(R.string.settings_cancel)) }
+                        },
+                    )
+                }
             }
         }
+    }
+
+    private fun openAppPermissions() {
+        startActivity(
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
+                .setData(Uri.fromParts("package", packageName, null)),
+        )
     }
 
     private fun hasMic() =
@@ -193,5 +274,6 @@ class MainActivity : ComponentActivity() {
         const val ROUTE_DETAIL = "detail"
         const val ROUTE_SEND = "send"
         const val ROUTE_ABOUT = "about"
+        const val ROUTE_SETTINGS = "settings"
     }
 }

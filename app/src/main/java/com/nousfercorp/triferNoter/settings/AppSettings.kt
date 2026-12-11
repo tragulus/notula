@@ -1,0 +1,45 @@
+package com.nousfercorp.triferNoter.settings
+
+import android.content.Context
+import androidx.core.content.edit
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+
+/** Pilihan tema aplikasi. */
+enum class ThemeMode(val id: String) {
+    SYSTEM("system"), LIGHT("light"), DARK("dark");
+
+    companion object {
+        fun fromId(id: String?) = entries.firstOrNull { it.id == id } ?: SYSTEM
+    }
+}
+
+/**
+ * Berkas baru di Notula (bukan dari Trifer Noter): preferensi layar Pengaturan.
+ * Disimpan di SharedPreferences dan diekspos sebagai StateFlow agar tampilan ikut berubah langsung.
+ */
+class AppSettings(context: Context) {
+    private val prefs = context.getSharedPreferences("notula_settings", Context.MODE_PRIVATE)
+
+    private val _theme = MutableStateFlow(ThemeMode.fromId(prefs.getString(KEY_THEME, null)))
+    val theme: StateFlow<ThemeMode> = _theme.asStateFlow()
+
+    private val _consentReminder = MutableStateFlow(prefs.getBoolean(KEY_CONSENT, true))
+    val consentReminder: StateFlow<Boolean> = _consentReminder.asStateFlow()
+
+    fun setTheme(mode: ThemeMode) {
+        prefs.edit { putString(KEY_THEME, mode.id) }
+        _theme.value = mode
+    }
+
+    fun setConsentReminder(on: Boolean) {
+        prefs.edit { putBoolean(KEY_CONSENT, on) }
+        _consentReminder.value = on
+    }
+
+    private companion object {
+        const val KEY_THEME = "theme"
+        const val KEY_CONSENT = "consent_reminder"
+    }
+}

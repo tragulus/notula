@@ -6,6 +6,7 @@ import com.nousfercorp.triferNoter.asr.WhisperModelStore
 import com.nousfercorp.triferNoter.data.RecordingRepository
 import com.nousfercorp.triferNoter.data.db.AppDatabase
 import com.nousfercorp.triferNoter.recording.RecordingRecovery
+import com.nousfercorp.triferNoter.settings.AppSettings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -18,6 +19,8 @@ class AppContainer(app: Application) {
     val database: AppDatabase by lazy { AppDatabase.build(app) }
     val recordings: RecordingRepository by lazy { RecordingRepository(database) }
     val modelStore: ModelStore by lazy { ModelStore(app) }
+    /** Notula: preferensi layar Pengaturan (tema, pengingat izin). */
+    val settings: AppSettings by lazy { AppSettings(app) }
     val whisperModel: WhisperModelStore by lazy { WhisperModelStore(app) }
 }
 

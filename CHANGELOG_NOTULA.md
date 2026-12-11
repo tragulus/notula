@@ -5,6 +5,19 @@ Nousfercorp (rilis 1.3, lisensi Apache-2.0). Lisensi dan atribusi asli dipertaha
 lihat `LICENSE`, `NOTICE`, dan layar Tentang/kredit di dalam aplikasi. Berkas ini mencatat
 perubahan yang dibuat di fork ini, sesuai ketentuan Apache License 2.0.
 
+## 0.1.1 — Revisi setelah uji di HP (11 Desember 2026)
+
+- ID aplikasi menjadi `id.tragulus.notula` (namespace kode tetap, karena dipakai JNI).
+  Aplikasi terpasang terpisah dari Trifer Noter.
+- Logo baru "Titik dan baris": titik rekam merah di depan baris catatan, latar putih
+  (ikon adaptif dan ikon monokrom).
+- Tombol rekam di navigasi bawah tidak lagi terpotong garis atas.
+- Layar **Pengaturan** baru, dibuka dari "Saya": tema (Ikuti sistem/Terang/Gelap),
+  model suara (unduh atau hapus), ruang simpan, pengingat minta izin sebelum merekam,
+  izin aplikasi, serta Tentang dan lisensi. Berkas baru: `settings/AppSettings.kt`,
+  `ui/settings/SettingsScreen.kt`. Berkas yang diubah: `MainActivity.kt`, `NoterApp.kt`,
+  `ui/home/HomeScreen.kt`, `res/values/strings.xml`, `res/drawable/ic_launcher_*.xml`.
+
 ## 0.1.0 — Tahap 1: desain ulang tampilan (11 Desember 2026)
 
 Hanya tampilan yang diubah; mesin transkripsi, logika rekaman, dan data tidak disentuh.

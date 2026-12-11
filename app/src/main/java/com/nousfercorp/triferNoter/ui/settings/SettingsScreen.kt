@@ -1,0 +1,314 @@
+package com.nousfercorp.triferNoter.ui.settings
+
+import android.content.Context
+import android.os.StatFs
+import android.text.format.Formatter
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import com.nousfercorp.triferNoter.R
+import com.nousfercorp.triferNoter.asr.ModelState
+import com.nousfercorp.triferNoter.settings.ThemeMode
+import com.nousfercorp.triferNoter.ui.components.SectionTitle
+import com.nousfercorp.triferNoter.ui.theme.TriferTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.io.File
+
+/** Satu model suara yang bisa dipasang atau dihapus dari layar Pengaturan. */
+class ModelEntry(
+    val title: String,
+    val approxSize: String,
+    val state: ModelState,
+    val onDownload: () -> Unit,
+    val onDelete: () -> Unit,
+)
+
+/**
+ * Berkas baru di Notula: layar Pengaturan (dibuka dari "Saya" di navigasi bawah).
+ * Berisi tema, model suara, ruang simpan, privasi, serta tautan ke Tentang dan lisensi.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun SettingsScreen(
+    theme: ThemeMode,
+    onThemeChange: (ThemeMode) -> Unit,
+    models: List<ModelEntry>,
+    canDeleteModels: Boolean,
+    consentReminder: Boolean,
+    onConsentReminderChange: (Boolean) -> Unit,
+    onOpenAbout: () -> Unit,
+    onOpenAppPermissions: () -> Unit,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val version = remember { versionName(context) }
+    var pendingDelete by remember { mutableStateOf<ModelEntry?>(null) }
+    // Hitung ulang ruang simpan setiap kali status model berubah (unduh atau hapus).
+    val storageKey = models.joinToString { it.state::class.simpleName.orEmpty() }
+    var storage by remember { mutableStateOf<StorageInfo?>(null) }
+    LaunchedEffect(storageKey) { storage = withContext(Dispatchers.IO) { readStorage(context) } }
+
+    Scaffold(
+        modifier = modifier,
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.settings_title)) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) {
+                        Icon(painterResource(R.drawable.ic_kembali), contentDescription = stringResource(R.string.detail_back))
+                    }
+                },
+            )
+        },
+    ) { inner ->
+        LazyColumn(
+            modifier = Modifier.fillMaxSize().padding(inner),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            item { SectionTitle(stringResource(R.string.settings_section_display).uppercase()) }
+            item {
+                Text(stringResource(R.string.settings_theme), style = MaterialTheme.typography.bodyLarge)
+                Spacer(Modifier.height(8.dp))
+                val options = listOf(
+                    ThemeMode.SYSTEM to R.string.settings_theme_system,
+                    ThemeMode.LIGHT to R.string.settings_theme_light,
+                    ThemeMode.DARK to R.string.settings_theme_dark,
+                )
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    options.forEachIndexed { i, (mode, label) ->
+                        SegmentedButton(
+                            selected = theme == mode,
+                            onClick = { onThemeChange(mode) },
+                            shape = SegmentedButtonDefaults.itemShape(index = i, count = options.size),
+                            icon = {},
+                            colors = SegmentedButtonDefaults.colors(
+                                activeContainerColor = MaterialTheme.colorScheme.onBackground,
+                                activeContentColor = MaterialTheme.colorScheme.background,
+                            ),
+                        ) { Text(stringResource(label), maxLines = 1) }
+                    }
+                }
+            }
+
+            item { Divider() }
+            item { SectionTitle(stringResource(R.string.settings_section_models).uppercase()) }
+            models.forEach { m ->
+                item { ModelRow(m, canDelete = canDeleteModels, onAskDelete = { pendingDelete = m }) }
+            }
+            if (!canDeleteModels) {
+                item {
+                    Text(
+                        stringResource(R.string.settings_models_busy),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+
+            item { Divider() }
+            item { SectionTitle(stringResource(R.string.settings_section_storage).uppercase()) }
+            item { StorageBlock(storage) }
+
+            item { Divider() }
+            item { SectionTitle(stringResource(R.string.settings_section_privacy).uppercase()) }
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth().clickable { onConsentReminderChange(!consentReminder) },
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.settings_consent), style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            stringResource(R.string.settings_consent_sub),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(checked = consentReminder, onCheckedChange = onConsentReminderChange)
+                }
+            }
+            item {
+                Text(
+                    stringResource(R.string.settings_privacy_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            item {
+                LinkRow(
+                    title = stringResource(R.string.settings_app_permissions),
+                    subtitle = stringResource(R.string.settings_app_permissions_sub),
+                    onClick = onOpenAppPermissions,
+                )
+            }
+
+            item { Divider() }
+            item { SectionTitle(stringResource(R.string.settings_section_about).uppercase()) }
+            item {
+                LinkRow(
+                    title = stringResource(R.string.settings_about),
+                    subtitle = stringResource(R.string.settings_about_sub, version),
+                    onClick = onOpenAbout,
+                )
+            }
+        }
+    }
+
+    pendingDelete?.let { m ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text(stringResource(R.string.settings_delete_model_title, m.title)) },
+            text = { Text(stringResource(R.string.settings_delete_model_body)) },
+            confirmButton = {
+                TextButton(onClick = { m.onDelete(); pendingDelete = null }) {
+                    Text(stringResource(R.string.settings_delete), color = MaterialTheme.colorScheme.error)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDelete = null }) { Text(stringResource(R.string.settings_cancel)) }
+            },
+        )
+    }
+}
+
+@Composable
+private fun Divider() = HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+@Composable
+private fun ModelRow(m: ModelEntry, canDelete: Boolean, onAskDelete: () -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(m.title, style = MaterialTheme.typography.bodyLarge)
+            val status = when (val s = m.state) {
+                ModelState.Ready -> stringResource(R.string.settings_model_installed)
+                ModelState.Missing -> stringResource(R.string.settings_model_missing)
+                is ModelState.Downloading -> stringResource(R.string.settings_model_downloading, (s.fraction * 100).toInt())
+                is ModelState.Failed -> stringResource(R.string.settings_model_failed)
+            }
+            Text(
+                "${m.approxSize} · $status",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        when (m.state) {
+            ModelState.Ready -> OutlinedButton(onClick = onAskDelete, enabled = canDelete) {
+                Text(stringResource(R.string.settings_delete))
+            }
+            ModelState.Missing, is ModelState.Failed -> OutlinedButton(onClick = m.onDownload) {
+                Text(stringResource(R.string.settings_download))
+            }
+            is ModelState.Downloading -> Unit
+        }
+    }
+}
+
+@Composable
+private fun LinkRow(title: String, subtitle: String, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Text("›", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+private class StorageInfo(val recCount: Int, val recBytes: Long, val modelBytes: Long, val freeBytes: Long)
+
+private fun readStorage(context: Context): StorageInfo {
+    val recDir = File(context.filesDir, "recordings")
+    val recFiles = recDir.listFiles()?.filter { it.isFile } ?: emptyList()
+    val modelBytes = File(context.filesDir, "models").walkTopDown().filter { it.isFile }.sumOf { it.length() }
+    val free = runCatching { StatFs(context.filesDir.absolutePath).availableBytes }.getOrDefault(0L)
+    return StorageInfo(recFiles.count { it.extension == "wav" }, recFiles.sumOf { it.length() }, modelBytes, free)
+}
+
+@Composable
+private fun StorageBlock(info: StorageInfo?) {
+    val context = LocalContext.current
+    if (info == null) {
+        Text("…", color = MaterialTheme.colorScheme.onSurfaceVariant)
+        return
+    }
+    val total = (info.recBytes + info.modelBytes + info.freeBytes).coerceAtLeast(1L)
+    val recColor = TriferTheme.extra.recording
+    val modelColor = MaterialTheme.colorScheme.onBackground
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp))
+                .background(MaterialTheme.colorScheme.outlineVariant),
+        ) {
+            val recW = (info.recBytes.toFloat() / total).coerceAtLeast(if (info.recBytes > 0) 0.01f else 0f)
+            val modelW = (info.modelBytes.toFloat() / total).coerceAtLeast(if (info.modelBytes > 0) 0.01f else 0f)
+            if (recW > 0f) Box(Modifier.fillMaxHeight().fillMaxWidth(recW).background(recColor))
+            if (modelW > 0f) Box(Modifier.fillMaxHeight().fillMaxWidth(modelW / (1f - recW).coerceAtLeast(0.01f)).background(modelColor))
+        }
+        StorageRow(recColor, stringResource(R.string.settings_storage_recordings, info.recCount), Formatter.formatShortFileSize(context, info.recBytes))
+        StorageRow(modelColor, stringResource(R.string.settings_storage_models), Formatter.formatShortFileSize(context, info.modelBytes))
+        StorageRow(MaterialTheme.colorScheme.outlineVariant, stringResource(R.string.settings_storage_free), Formatter.formatShortFileSize(context, info.freeBytes))
+    }
+}
+
+@Composable
+private fun StorageRow(color: androidx.compose.ui.graphics.Color, label: String, value: String) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(8.dp).clip(CircleShape).background(color))
+        Spacer(Modifier.width(10.dp))
+        Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+        Text(value, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+private fun versionName(context: Context): String =
+    runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "?"
