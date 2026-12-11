@@ -90,6 +90,8 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
     onOpenGlossary: () -> Unit = {},
     onOpenVoiceProfiles: () -> Unit = {},
+    refineModel: String = "medium",
+    onRefineModelChange: (String) -> Unit = {},
 ) {
     val context = LocalContext.current
     val version = remember { versionName(context) }
@@ -163,6 +165,34 @@ fun SettingsScreen(
 
             item { Divider() }
             item { SectionTitle(stringResource(R.string.settings_section_models).uppercase()) }
+            // Notula 0.2.1: pilih model Rapikan. Memilih tidak langsung mengunduh; unduh lewat tombol di bawah.
+            item {
+                Text(stringResource(R.string.settings_refine_model), style = MaterialTheme.typography.bodyLarge)
+                Text(
+                    stringResource(R.string.settings_refine_model_sub),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(8.dp))
+                val choices = listOf(
+                    "medium" to R.string.settings_refine_medium,
+                    "turbo" to R.string.settings_refine_turbo,
+                )
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    choices.forEachIndexed { i, (id, label) ->
+                        SegmentedButton(
+                            selected = refineModel == id,
+                            onClick = { onRefineModelChange(id) },
+                            shape = SegmentedButtonDefaults.itemShape(index = i, count = choices.size),
+                            icon = {},
+                            colors = SegmentedButtonDefaults.colors(
+                                activeContainerColor = MaterialTheme.colorScheme.onBackground,
+                                activeContentColor = MaterialTheme.colorScheme.background,
+                            ),
+                        ) { Text(stringResource(label), maxLines = 1) }
+                    }
+                }
+            }
             models.forEach { m ->
                 item { ModelRow(m, canDelete = canDeleteModels, onAskDelete = { pendingDelete = m }) }
             }

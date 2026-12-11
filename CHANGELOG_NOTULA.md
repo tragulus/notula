@@ -5,6 +5,19 @@ Nousfercorp (rilis 1.3, lisensi Apache-2.0). Lisensi dan atribusi asli dipertaha
 lihat `LICENSE`, `NOTICE`, dan layar Tentang/kredit di dalam aplikasi. Berkas ini mencatat
 perubahan yang dibuat di fork ini, sesuai ketentuan Apache License 2.0.
 
+## 0.2.1 — Pilih model Rapikan (11 Desember 2026)
+
+Versi 0.2.1 (versionCode 5).
+
+- **Dua model Rapikan**: Whisper medium (±820 MB, bawaan) dan Whisper large-v3-turbo q5_0
+  (±550 MB, biasanya lebih akurat dan lebih cepat). Keduanya bisa terpasang bersamaan.
+- Pilih model bawaan di Pengaturan > Model suara, atau langsung di kartu Rapikan pada halaman
+  rekaman (tanda ✓ = sudah terunduh). Memilih tidak langsung mengunduh; unduh lewat tombolnya.
+  Model yang tidak dipakai boleh dihapus.
+- Berkas yang diubah: `asr/WhisperModelStore.kt` (WhisperVariant), `settings/AppSettings.kt`,
+  `NoterApp.kt`, `MainActivity.kt`, `ui/settings/SettingsScreen.kt`, `ui/detail/DetailScreen.kt`,
+  `res/values/strings.xml`, `app/build.gradle.kts` (versi 0.2.1). Mesin transkripsi tidak diubah.
+
 ## 0.2.0 — Kamus, cari, catatan rapat, ekspor, pembicara, mode lapangan (11 Desember 2026)
 
 Versi 0.2.0 (versionCode 4). Pasang menimpa 0.1.2 tanpa hapus data.

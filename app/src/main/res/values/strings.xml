@@ -219,7 +219,7 @@
     <string name="settings_theme_dark">Gelap</string>
     <string name="settings_section_models">Model suara</string>
     <string name="settings_model_live">Transkripsi live</string>
-    <string name="settings_model_whisper">Rapikan (Whisper)</string>
+    <string name="settings_model_whisper">Rapikan: Whisper medium</string>
     <string name="settings_model_installed">terpasang</string>
     <string name="settings_model_missing">belum dipasang</string>
     <string name="settings_model_downloading">mengunduh %1$d%%</string>
@@ -351,4 +351,11 @@
     <string name="settings_glossary_sub">Betulkan istilah dan nama otomatis</string>
     <string name="settings_profiles_sub">Kelola suara yang dikenali</string>
     <string name="settings_model_speakers">Model pembicara</string>
+
+    <!-- Notula 0.2.1 -->
+    <string name="settings_model_whisper_turbo">Rapikan: Whisper large-v3-turbo</string>
+    <string name="settings_refine_model">Model Rapikan</string>
+    <string name="settings_refine_model_sub">Turbo lebih akurat, lebih cepat, dan lebih kecil. Unduh model yang dipilih di bawah; yang tidak dipakai boleh dihapus.</string>
+    <string name="settings_refine_medium">Medium (±820 MB)</string>
+    <string name="settings_refine_turbo">Turbo (±550 MB)</string>
 </resources>

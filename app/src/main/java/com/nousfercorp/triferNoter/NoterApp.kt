@@ -3,6 +3,7 @@ package com.nousfercorp.triferNoter
 import android.app.Application
 import com.nousfercorp.triferNoter.asr.ModelStore
 import com.nousfercorp.triferNoter.asr.WhisperModelStore
+import com.nousfercorp.triferNoter.asr.WhisperVariant
 import com.nousfercorp.triferNoter.data.NotulaRepository
 import com.nousfercorp.triferNoter.data.RecordingRepository
 import com.nousfercorp.triferNoter.speakers.SpeakerModelStore
@@ -23,7 +24,13 @@ class AppContainer(app: Application) {
     val modelStore: ModelStore by lazy { ModelStore(app) }
     /** Notula: preferensi layar Pengaturan (tema, pengingat izin). */
     val settings: AppSettings by lazy { AppSettings(app) }
-    val whisperModel: WhisperModelStore by lazy { WhisperModelStore(app) }
+    val whisperMedium: WhisperModelStore by lazy { WhisperModelStore(app, WhisperVariant.MEDIUM) }
+    val whisperTurbo: WhisperModelStore by lazy { WhisperModelStore(app, WhisperVariant.TURBO) }
+
+    /** Notula 0.2.1: model Rapikan yang dipilih di Pengaturan. */
+    fun whisperFor(id: String): WhisperModelStore =
+        if (WhisperVariant.fromId(id) == WhisperVariant.TURBO) whisperTurbo else whisperMedium
+    val whisperModel: WhisperModelStore get() = whisperFor(settings.refineModel.value)
     /** Notula 0.2.0: kamus, pencarian, catatan rapat, mode lapangan, pembicara. */
     val notula: NotulaRepository by lazy { NotulaRepository(database) }
     val speakerModels: SpeakerModelStore by lazy { SpeakerModelStore(app) }
