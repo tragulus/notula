@@ -33,6 +33,8 @@ data class RecState(
     /** Audio yang menunggu diproses mesin. Besar berarti mesin tertinggal ("mengejar…"). */
     val liveLagMs: Long = 0,
     val liveError: String? = null,
+    /** Notula 0.2.7: Android membungkam mikrofon kita (dipakai aplikasi lain), suara tidak terekam. */
+    val micSilenced: Boolean = false,
 )
 
 /** Jembatan status antara [RecordingService] dan UI. */

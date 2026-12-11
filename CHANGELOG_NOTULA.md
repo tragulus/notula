@@ -5,6 +5,26 @@ Nousfercorp (rilis 1.3, lisensi Apache-2.0). Lisensi dan atribusi asli dipertaha
 lihat `LICENSE`, `NOTICE`, dan layar Tentang/kredit di dalam aplikasi. Berkas ini mencatat
 perubahan yang dibuat di fork ini, sesuai ketentuan Apache License 2.0.
 
+## 0.2.7 — Rekaman dan transkrip tetap jalan saat layar terkunci (11 Desember 2026)
+
+Versi 0.2.7 (versionCode 11).
+
+- **Pengecualian penghemat baterai**: izin `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` dan `recording/BackgroundRun.kt`.
+  Saat mulai merekam, bila Notula belum dikecualikan, muncul tawaran "Biarkan Notula jalan saat layar terkunci?"
+  (sekali per sesi aplikasi). Pengaturan punya bagian baru **Perekaman di latar** berisi status izin, tombol
+  Izinkan, dan petunjuk untuk HP Huawei, Honor, OPPO, realme, vivo, dan Xiaomi (Baterai > Tanpa batasan,
+  Mulai otomatis, kunci di daftar aplikasi terbaru).
+- **Menyelesaikan transkrip**: setelah Berhenti, wake lock kini tetap dipegang sampai sisa transkrip selesai
+  (sebelumnya dilepas lebih dulu, sehingga HP bisa tidur saat layar mati). Batas tunggu mengikuti panjang antrean
+  (2 menit + 2× audio tertunda, maks. 45 menit), bukan 2 menit tetap, jadi bagian yang direkam saat layar terkunci
+  tidak terbuang. Notifikasi menampilkan sisa audio yang diproses.
+- **Notifikasi rekam** menampilkan kalimat transkrip terakhir (diperbarui tiap 3 detik bila berubah) atau status
+  "mengejar", sehingga transkrip terlihat jalan dari layar kunci.
+- **Mikrofon dibungkam sistem**: dipantau dengan `AudioRecordingCallback`. Bila aplikasi lain (mis. asisten suara
+  yang aktif saat layar mati) mengambil mikrofon, notifikasi dan layar Rekam memberi peringatan.
+- **Layar Rekam** membaca transkrip dari basis data, jadi saat aplikasi dibuka lagi semua kalimat yang ditulis
+  selama layar terkunci langsung tampil (tidak terbatas 300 baris).
+
 ## 0.2.6 — Batal berlaku untuk semua proses, Rapikan diberi batas waktu (11 Desember 2026)
 
 Versi 0.2.6 (versionCode 10).

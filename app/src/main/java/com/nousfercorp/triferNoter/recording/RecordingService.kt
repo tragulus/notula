@@ -15,6 +15,7 @@ import android.media.AudioFocusRequest
 import android.media.AudioFormat
 import android.media.AudioManager
 import android.media.AudioRecord
+import android.media.AudioRecordingConfiguration
 import android.media.MediaRecorder
 import android.os.Build
 import android.os.IBinder
@@ -39,6 +40,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -68,6 +70,11 @@ class RecordingService : Service() {
     private var focusRequest: AudioFocusRequest? = null
     @Volatile private var elapsedMs = 0L
     @Volatile private var paused = false
+    @Volatile private var sessionId = 0
+    @Volatile private var micSilenced = false
+    private var notifText: String? = null
+    private var recordingCallback: AudioManager.AudioRecordingCallback? = null
+    private var tickerJob: kotlinx.coroutines.Job? = null
 
     private val db get() = (application as NoterApp).container.database
 
@@ -142,6 +149,8 @@ class RecordingService : Service() {
             requestFocus()
             acquireWakeLock()
             recorder.startRecording()
+            sessionId = recorder.audioSessionId
+            watchSilencing()
             RecordingController.update {
                 RecState(phase = Phase.RECORDING, recordingId = recordingId)
             }
@@ -153,6 +162,8 @@ class RecordingService : Service() {
             } else {
                 RecordingController.update { it.copy(liveStatus = LiveStatus.OFF_NO_MODEL) }
             }
+            // Notula 0.2.7: teks terakhir dan status transkrip tampil di notifikasi, jadi terlihat dari layar kunci.
+            tickerJob = scope.launch { notificationTicker() }
 
             val buffer = ShortArray(SAMPLE_RATE / 10) // 100 ms
             // Suara lirih (rapat ramai, pembicara jauh) dikuatkan sebelum disimpan dan ditranskripsi.
@@ -253,13 +264,15 @@ class RecordingService : Service() {
             } catch (_: Exception) {
             }
             abandonFocus()
-            releaseWakeLock()
+            unwatchSilencing()
 
             val id = recordingId
             val live = transcriber
             if (live != null && id > 0) {
                 // Selesaikan sisa teks yang masih diproses sebelum menutup catatan.
                 RecordingController.update { it.copy(phase = Phase.FINALIZING, livePartial = "") }
+                // Wake lock tetap dipegang sampai sisa transkrip selesai, supaya tidak tertidur saat layar mati.
+                notify(buildNotification(Phase.FINALIZING, duration, false))
                 db.recordingDao().getById(id)?.let {
                     db.recordingDao().update(it.copy(durationMs = duration, status = RecordingStatus.FINALISASI.name))
                 }
@@ -272,6 +285,9 @@ class RecordingService : Service() {
                     db.recordingDao().update(rec.copy(durationMs = duration, status = status.name, error = error))
                 }
             }
+            tickerJob?.cancelAndJoin()
+            tickerJob = null
+            releaseWakeLock()
             RecordingController.reset(finishedId = id.takeIf { it > 0 && duration > 0 }, error = error)
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf()
@@ -331,14 +347,25 @@ class RecordingService : Service() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val recording = phase == Phase.RECORDING
+        val title = when (phase) {
+            Phase.RECORDING -> R.string.rec_notif_recording
+            Phase.FINALIZING -> R.string.rec_notif_finalizing
+            else -> R.string.rec_notif_paused
+        }
         val b = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_recording)
-            .setContentTitle(getString(if (recording) R.string.rec_notif_recording else R.string.rec_notif_paused))
+            .setContentTitle(getString(title))
             .setContentIntent(open)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+        if (phase == Phase.FINALIZING) {
+            val left = (transcriber?.pendingMs() ?: 0L) / 1000
+            b.setUsesChronometer(false).setShowWhen(false)
+            if (left > 0) b.setContentText(getString(R.string.rec_notif_finalizing_left, left))
+            return b.build()
+        }
         if (recording) {
             b.setUsesChronometer(true).setWhen(System.currentTimeMillis() - elapsed)
             b.addAction(0, getString(R.string.rec_pause), action(1, ACTION_PAUSE))
@@ -347,10 +374,82 @@ class RecordingService : Service() {
             b.addAction(0, getString(R.string.rec_resume), action(2, ACTION_RESUME))
         }
         b.addAction(0, getString(R.string.rec_stop), action(3, ACTION_STOP))
-        if (nearLimit) {
-            b.setContentText(getString(R.string.rec_notif_near_limit, RecordingLimits.remainingMs(elapsed) / 60_000))
+        val text = when {
+            nearLimit -> getString(R.string.rec_notif_near_limit, RecordingLimits.remainingMs(elapsed) / 60_000)
+            else -> liveNotificationText()
+        }
+        notifText = text
+        if (text != null) {
+            b.setContentText(text)
+            b.setStyle(NotificationCompat.BigTextStyle().bigText(text))
         }
         return b.build()
+    }
+
+    /** Teks isi notifikasi saat merekam: peringatan mikrofon, status mengejar, atau kalimat terakhir. */
+    private fun liveNotificationText(): String? {
+        if (micSilenced) return getString(R.string.rec_notif_mic_silenced)
+        val s = RecordingController.state.value
+        if (s.liveLagMs > NOTIF_LAG_MS) return getString(R.string.rec_notif_catching_up, (s.liveLagMs / 1000).toInt())
+        return s.liveLines.lastOrNull()?.takeLast(NOTIF_TEXT_CHARS)
+    }
+
+    /** Perbarui notifikasi berkala (hanya bila isinya berubah) agar transkrip terlihat dari layar kunci. */
+    private suspend fun notificationTicker() {
+        while (scope.isActive) {
+            delay(NOTIF_TICK_MS)
+            val s = RecordingController.state.value
+            when (s.phase) {
+                Phase.RECORDING -> {
+                    val text = if (s.nearLimit) notifText else liveNotificationText()
+                    if (text != notifText) notify(buildNotification(Phase.RECORDING, elapsedMs, s.nearLimit))
+                }
+                // Tampilkan sisa transkrip yang masih dikejar setelah tombol Berhenti.
+                Phase.FINALIZING -> notify(buildNotification(Phase.FINALIZING, elapsedMs, false))
+                else -> Unit
+            }
+        }
+    }
+
+    // ---------------------------------------------------------------- mikrofon dibungkam sistem
+
+    /**
+     * Notula 0.2.7: sejak Android 10, bila aplikasi lain (mis. asisten suara yang aktif saat layar mati) memakai
+     * mikrofon, rekaman kita bisa "dibungkam" (diisi senyap) tanpa galat. Pantau dan beri tahu pengguna.
+     */
+    private fun watchSilencing() {
+        val am = getSystemService(AudioManager::class.java) ?: return
+        val cb = object : AudioManager.AudioRecordingCallback() {
+            override fun onRecordingConfigChanged(configs: MutableList<AudioRecordingConfiguration>) {
+                checkSilenced(configs)
+            }
+        }
+        recordingCallback = cb
+        runCatching {
+            am.registerAudioRecordingCallback(cb, null)
+            checkSilenced(am.activeRecordingConfigurations)
+        }
+    }
+
+    private fun checkSilenced(configs: List<AudioRecordingConfiguration>) {
+        val sid = sessionId
+        if (sid == 0) return
+        val mine = configs.firstOrNull { it.clientAudioSessionId == sid } ?: return
+        val silenced = mine.isClientSilenced
+        if (silenced == micSilenced) return
+        micSilenced = silenced
+        RecordingController.update { it.copy(micSilenced = silenced) }
+        val s = RecordingController.state.value
+        if (s.phase == Phase.RECORDING) notify(buildNotification(Phase.RECORDING, elapsedMs, s.nearLimit))
+    }
+
+    private fun unwatchSilencing() {
+        recordingCallback?.let { cb ->
+            runCatching { getSystemService(AudioManager::class.java)?.unregisterAudioRecordingCallback(cb) }
+        }
+        recordingCallback = null
+        sessionId = 0
+        micSilenced = false
     }
 
     private fun vibrate() {
@@ -392,8 +491,10 @@ class RecordingService : Service() {
 
     private fun acquireWakeLock() {
         val pm = getSystemService(PowerManager::class.java)
-        wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "trifer:recording").apply {
-            acquire(RecordingLimits.MAX_MS + 15 * 60_000L)
+        wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "notula:recording").apply {
+            setReferenceCounted(false)
+            // Cukup untuk rekaman terpanjang ditambah waktu menyelesaikan transkrip.
+            acquire(RecordingLimits.MAX_MS + 60 * 60_000L)
         }
     }
 
@@ -403,6 +504,8 @@ class RecordingService : Service() {
     }
 
     override fun onDestroy() {
+        unwatchSilencing()
+        releaseWakeLock()
         scope.cancel()
         super.onDestroy()
     }
@@ -413,6 +516,9 @@ class RecordingService : Service() {
         private const val NOTIF_ID = 1001
         private const val UI_UPDATE_MS = 200L
         private const val HEADER_PATCH_MS = 10_000L
+        private const val NOTIF_TICK_MS = 3_000L
+        private const val NOTIF_LAG_MS = 10_000L
+        private const val NOTIF_TEXT_CHARS = 160
 
         const val ACTION_START = "com.nousfercorp.triferNoter.action.START"
         const val ACTION_PAUSE = "com.nousfercorp.triferNoter.action.PAUSE"
