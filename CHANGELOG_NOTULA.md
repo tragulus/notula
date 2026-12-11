@@ -5,6 +5,16 @@ Nousfercorp (rilis 1.3, lisensi Apache-2.0). Lisensi dan atribusi asli dipertaha
 lihat `LICENSE`, `NOTICE`, dan layar Tentang/kredit di dalam aplikasi. Berkas ini mencatat
 perubahan yang dibuat di fork ini, sesuai ketentuan Apache License 2.0.
 
+## 0.2.9 — Kenali pembicara lebih cepat untuk rekaman panjang (12 Desember 2026)
+
+Versi 0.2.9 (versionCode 13).
+
+- **Kenali pembicara**: rekaman lebih dari 20 menit memakai geser jendela segmentasi 0,5 (separuh jumlah potongan
+  dan sidik suara, sekitar 2× lebih cepat); rekaman pendek tetap 0,25.
+- **Notifikasi** Rapikan dan Kenali pembicara menampilkan persen di judul ("Mengenali pembicara · 12%").
+- **Label status** di halaman catatan mengikuti proses yang sedang berjalan (Mengenali pembicara, Merapikan,
+  Mentranskrip), tidak lagi "Selesai".
+
 ## 0.2.8 — Pilihan model lebih jelas, Rapikan lebih cepat, proses jalan di latar (12 Desember 2026)
 
 Versi 0.2.8 (versionCode 12).

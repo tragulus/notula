@@ -349,6 +349,8 @@
     <string name="speakers_download">Unduh model pembicara (±45 MB)</string>
     <string name="speakers_progress">Mengenali pembicara… %1$d%%</string>
     <string name="speakers_notif_title">Mengenali pembicara</string>
+    <string name="notif_title_percent">%1$s · %2$d%%</string>
+    <string name="status_speakers">Mengenali pembicara</string>
     <string name="speakers_notif_preparing">Menyiapkan…</string>
     <string name="speakers_channel_name">Pengenalan pembicara</string>
     <string name="speakers_error_no_model">Model pembicara belum diunduh</string>

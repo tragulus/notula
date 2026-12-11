@@ -761,8 +761,16 @@ private fun DetailHeader(rec: Recording) {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        // Notula 0.2.9: label status mengikuti proses yang sedang berjalan (mis. Mengenali pembicara), bukan "Selesai".
+        val jobs by ImportController.progress.collectAsState()
+        val running = jobs[rec.id]?.kind
         Pill(
-            text = statusText(rec.status),
+            text = when (running) {
+                JobKind.SPEAKERS -> stringResource(R.string.status_speakers)
+                JobKind.REFINE -> stringResource(R.string.status_refining)
+                JobKind.TRANSCRIBE -> stringResource(R.string.status_transcribing)
+                null -> statusText(rec.status)
+            },
             container = MaterialTheme.colorScheme.surface,
             content = if (recordingNow) TriferTheme.extra.recording
             else MaterialTheme.colorScheme.onSurfaceVariant,
