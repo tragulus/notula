@@ -137,6 +137,9 @@ class SpeakerService : Service() {
                         store.segmentationFile,
                         store.embeddingFile,
                         threads = Runtime.getRuntime().availableProcessors().coerceIn(2, 4),
+                        // Notula 0.2.9: rekaman panjang memakai geser jendela 0,5 (separuh jumlah potongan dan sidik
+                        // suara, ±2× lebih cepat); rekaman pendek tetap 0,25 yang lebih teliti di pergantian pembicara.
+                        windowShiftRatio = SpeakerLabeler.shiftFor(audio),
                     )
                     lastProgressAt.set(SystemClock.elapsedRealtime())
                     labeler!!.run(audio) { p ->
@@ -228,7 +231,10 @@ class SpeakerService : Service() {
         )
         val b = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_transcribing)
-            .setContentTitle(getString(R.string.speakers_notif_title))
+            .setContentTitle(
+                if (percent >= 0) getString(R.string.notif_title_percent, getString(R.string.speakers_notif_title), percent)
+                else getString(R.string.speakers_notif_title),
+            )
             .setContentText(title)
             .setContentIntent(open)
             .setOngoing(true)

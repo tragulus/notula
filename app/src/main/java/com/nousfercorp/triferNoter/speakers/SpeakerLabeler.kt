@@ -171,6 +171,12 @@ class SpeakerLabeler(
         private const val WINDOW_SAMPLES = 10L * 60 * SAMPLE_RATE
         /** Geser jendela segmentasi (×10 dtk). Notula 0.2.5: 0.25 (2,5 dtk), ±4× lebih sedikit potongan dari 0.1. */
         const val WINDOW_SHIFT_RATIO = 0.25f
+        private const val LONG_SHIFT_RATIO = 0.5f
+        private const val LONG_AUDIO_SAMPLES = 20L * 60 * SAMPLE_RATE
+
+        /** Notula 0.2.9: geser jendela segmentasi menurut panjang rekaman (lihat SpeakerService). */
+        fun shiftFor(wav: File): Float =
+            if ((wav.length() - HEADER) / 2 > LONG_AUDIO_SAMPLES) LONG_SHIFT_RATIO else WINDOW_SHIFT_RATIO
         private const val MIN_SEGMENTATION_BYTES = 5_000_000L
         private const val MIN_EMBEDDING_BYTES = 30_000_000L
         private const val MAX_EMBED_SAMPLES = 20 * SAMPLE_RATE

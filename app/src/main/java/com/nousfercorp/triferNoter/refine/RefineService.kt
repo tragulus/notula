@@ -346,7 +346,10 @@ class RefineService : Service() {
         )
         val b = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_transcribing)
-            .setContentTitle(getString(R.string.refine_notif_title))
+            .setContentTitle(
+                if (percent >= 0) getString(R.string.notif_title_percent, getString(R.string.refine_notif_title), percent)
+                else getString(R.string.refine_notif_title),
+            )
             .setContentText(title)
             .setContentIntent(open)
             .setOngoing(true)
