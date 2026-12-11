@@ -4,8 +4,9 @@ name: Terbitkan rilis
 # rilis GitHub, seperti Lokakala: tag v<versi>, berkas notula-<versi>.apk, SHA-256 di catatan rilis.
 # Rilis inilah yang dibaca menu Cek Pembaruan (update/AppUpdate.kt).
 # APK ditandatangani dengan kunci tetap dari secret repo, supaya update bisa terpasang menimpa versi lama:
-#   NOTULA_KEYSTORE_B64       isi berkas .jks dalam base64
-#   NOTULA_KEYSTORE_PASSWORD  kata sandi keystore (sama dengan kata sandi kunci, alias "notula")
+#   NOTULA_KEYSTORE_BASE64       isi berkas .jks dalam base64
+#   NOTULA_KEYSTORE_PASSWORD  kata sandi keystore (dipakai juga sebagai kata sandi kunci, PKCS12)
+#   NOTULA_KEY_ALIAS          alias kunci (notula)
 
 on:
   push:
@@ -43,12 +44,13 @@ jobs:
         id: kunci
         if: steps.versi.outputs.ada != '1'
         env:
-          KS: ${{ secrets.NOTULA_KEYSTORE_B64 }}
+          KS: ${{ secrets.NOTULA_KEYSTORE_BASE64 }}
           PW: ${{ secrets.NOTULA_KEYSTORE_PASSWORD }}
+          ALIAS: ${{ secrets.NOTULA_KEY_ALIAS }}
         run: |
           if [ -z "$KS" ] || [ -z "$PW" ]; then
             # Tanpa kunci tetap, update tidak bisa terpasang menimpa versi lama, jadi rilis tidak diterbitkan.
-            echo "::warning::Secret NOTULA_KEYSTORE_B64 dan NOTULA_KEYSTORE_PASSWORD belum diisi; rilis dilewati."
+            echo "::warning::Secret NOTULA_KEYSTORE_BASE64 dan NOTULA_KEYSTORE_PASSWORD belum diisi; rilis dilewati."
             echo "lewati=1" >> "$GITHUB_OUTPUT"
             exit 0
           fi
@@ -57,7 +59,7 @@ jobs:
           {
             echo "storeFile=keystore/notula-release.jks"
             echo "storePassword=$PW"
-            echo "keyAlias=notula"
+            echo "keyAlias=${ALIAS:-notula}"
             echo "keyPassword=$PW"
           } > keystore.properties
 
