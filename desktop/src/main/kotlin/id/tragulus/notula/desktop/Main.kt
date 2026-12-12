@@ -39,6 +39,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.VerticalDivider
@@ -64,7 +66,9 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogWindow
 import androidx.compose.ui.window.MenuBar
+import androidx.compose.ui.window.Tray
 import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberDialogState
 import androidx.compose.ui.window.rememberWindowState
@@ -83,6 +87,7 @@ import id.tragulus.notula.desktop.engine.MacModel
 import id.tragulus.notula.desktop.engine.Notes
 import id.tragulus.notula.desktop.engine.Paths
 import id.tragulus.notula.desktop.engine.Player
+import id.tragulus.notula.desktop.engine.Recorder
 import id.tragulus.notula.desktop.engine.Recording
 import id.tragulus.notula.desktop.engine.SelfTest
 import id.tragulus.notula.desktop.engine.Settings
@@ -103,14 +108,15 @@ import javax.swing.SwingUtilities
 import kotlin.concurrent.thread
 
 /**
- * Notula Mac: jendela tiga kolom (daftar berkas | transkrip + pemutar | catatan rapat).
+ * Notula Mac. Sejak 0.2.16 berbentuk ala Claude Duet (sidebar, tab, bilah bawah melayang), dengan pil perekam dan ikon di
+ * bilah menu (lihat Shell.kt), dan dua bahasa antarmuka (I18n.kt).
  * Rekaman disimpan di pustaka (~/Library/Application Support/Notula), jadi tetap ada saat app dibuka lagi.
  * Transkrip, Rapikan, dan Kenali pembicara berjalan di Mac sendiri (whisper.cpp + Metal, sherpa-onnx).
  * Notula Mac 0.2.15: tema, huruf, bentuk, ikon, dan label sama dengan HP (tema disalin dari :app saat build); merah hanya
  * untuk rekam. Catatan rapat (Pembahasan, Keputusan, Tindak lanjut) bisa dibuat offline dan disunting seperti di HP.
  */
 
-private val idLocale = Locale.forLanguageTag("id-ID")
+internal val idLocale: Locale get() = Lang.locale
 
 fun main(args: Array<String>) {
     // Uji asap di CI: pustaka native termuat dan konversi audio jalan di app yang sudah dipaketkan.
@@ -121,7 +127,7 @@ fun main(args: Array<String>) {
 private fun notulaApp() = application {
     var theme by remember { mutableStateOf(Settings.theme) }
     val recordings = remember { mutableStateListOf<Recording>() }
-    var selectedId by remember { mutableStateOf<String?>(null) }
+    var openRequest by remember { mutableStateOf<String?>(null) }
     var message by remember { mutableStateOf("") }
     var notice by remember { mutableStateOf("") }
     var exportRec by remember { mutableStateOf<Recording?>(null) }
@@ -134,7 +140,6 @@ private fun notulaApp() = application {
     remember {
         Log.write("app", "Notula Mac ${Paths.version} dibuka; ${System.getProperty("os.name")} ${System.getProperty("os.version")} ${System.getProperty("os.arch")}")
         recordings.addAll(Library.loadAll())
-        selectedId = recordings.firstOrNull()?.id
         Jobs.onChanged = { SwingUtilities.invokeLater { docTick++ } }
         Jobs.resumeAfterStart(recordings.toList())
         // Periksa Apple Intelligence sekali di latar, agar tombol catatan tahu mesin yang akan dipakai.
@@ -159,7 +164,7 @@ private fun notulaApp() = application {
                     .onSuccess { rec ->
                         SwingUtilities.invokeLater {
                             recordings.add(0, rec)
-                            selectedId = rec.id
+                            openRequest = rec.id
                             message = ""
                         }
                     }
@@ -219,47 +224,182 @@ private fun notulaApp() = application {
     val appIcon = remember {
         runCatching { BitmapPainter(ImageIO.read(SelfTest::class.java.getResourceAsStream("/notula-icon.png")).toComposeImageBitmap()) }.getOrNull()
     }
-    TriferNoterTheme(darkTheme = dark) {
-        Window(
-            onCloseRequest = ::exitApplication,
-            title = "Notula ${Paths.version}",
-            icon = appIcon,
-            state = rememberWindowState(width = 1320.dp, height = 840.dp),
-        ) {
-            val selected = recordings.firstOrNull { it.id == selectedId }
-            MenuBar {
-                Menu("Berkas") {
-                    Item("Impor audio…", onClick = { openImportDialog(window) })
-                    Item("Ekspor…", enabled = selected != null, onClick = { exportRec = selected })
-                    Item("Ekspor .notula…", enabled = selected != null, onClick = {
-                        val rec = selected ?: return@Item
-                        val dialog = FileDialog(window, "Ekspor rekaman", FileDialog.SAVE)
-                        dialog.file = rec.doc.meta.title + ".notula"
-                        dialog.isVisible = true
-                        val name = dialog.file ?: return@Item
-                        val out = File(dialog.directory, if (name.endsWith(".notula")) name else "$name.notula")
-                        thread { runCatching { rec.export(out) }.onFailure { e -> SwingUtilities.invokeLater { message = "Ekspor gagal: ${e.message}" } } }
-                    })
-                    Item("Hapus rekaman", enabled = selected != null && !Jobs.isBusy(selected.id), onClick = {
-                        val rec = selected ?: return@Item
-                        Library.delete(rec)
-                        recordings.remove(rec)
-                        selectedId = recordings.firstOrNull()?.id
-                    })
-                    Separator()
-                    Item("Keluar", onClick = ::exitApplication)
-                }
-                Menu("Notula") {
-                    Item("Pengaturan…", onClick = { showSettings = true })
-                    Item("Cek Pembaruan…", onClick = { showSettings = true; checkUpdate() })
-                }
-                Menu("Tampilan") {
-                    Item("Tema: Ikuti sistem", onClick = { theme = "system"; Settings.theme = "system" })
-                    Item("Tema: Terang", onClick = { theme = "light"; Settings.theme = "light" })
-                    Item("Tema: Gelap", onClick = { theme = "dark"; Settings.theme = "dark" })
+    // 0.2.16: perekam mikrofon Mac (pil melayang + ikon bilah menu), kerangka ala Duet, dan bahasa antarmuka.
+    var page by remember { mutableStateOf<Page>(if (recordings.isEmpty()) Page.All else Page.Rec(recordings.first().id)) }
+    val backStack = remember { mutableStateListOf<Page>() }
+    val fwdStack = remember { mutableStateListOf<Page>() }
+    fun go(p: Page) { if (p != page) { backStack.add(page); fwdStack.clear(); page = p } }
+    fun goBack() { backStack.removeLastOrNull()?.let { fwdStack.add(page); page = it } }
+    fun goForward() { fwdStack.removeLastOrNull()?.let { backStack.add(page); page = it } }
+    var tab by remember { mutableStateOf(0) }
+    LaunchedEffect(openRequest) { openRequest?.let { go(Page.Rec(it)); tab = 0; openRequest = null } }
+    var sidebarOpen by remember { mutableStateOf(true) }
+    var mainVisible by remember { mutableStateOf(true) }
+    var pillVisible by remember { mutableStateOf(false) }
+    var recState by remember { mutableStateOf(Recorder.State.IDLE) }
+    var recMs by remember { mutableStateOf(0L) }
+    var recLevels by remember { mutableStateOf(FloatArray(40)) }
+    var recWarning by remember { mutableStateOf<String?>(null) }
+    val traySupported = remember { runCatching { androidx.compose.ui.window.isTraySupported }.getOrDefault(false) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            recState = Recorder.state
+            recMs = Recorder.elapsedMs
+            recWarning = Recorder.warning
+            if (recState != Recorder.State.IDLE) recLevels = Recorder.levels()
+            delay(if (recState == Recorder.State.IDLE) 400 else 80)
+        }
+    }
+    // Rekaman yang tertinggal (Notula tertutup saat merekam) diimpor saat dibuka.
+    remember {
+        thread(name = "notula-rekam-sisa", isDaemon = true) {
+            val left = runCatching { Recorder.recoverLeftovers() }.getOrDefault(emptyList())
+            for (wav in left) {
+                runCatching { Library.import(wav) }.onSuccess { rec ->
+                    wav.delete()
+                    SwingUtilities.invokeLater {
+                        recordings.add(0, rec)
+                        notice = tr("Rekaman yang belum tersimpan dipulihkan: ${rec.doc.meta.title}", "Recovered an unsaved recording: ${rec.doc.meta.title}")
+                    }
                 }
             }
+        }
+        true
+    }
+
+    fun startRecording() {
+        runCatching { Recorder.start() }
+            .onSuccess { pillVisible = true; recState = Recorder.state }
+            .onFailure { e ->
+                Log.write("rekam", "gagal mulai: ${e.message}")
+                message = tr(
+                    "Mikrofon tidak bisa dibuka: ${e.message}. Izinkan Notula di Pengaturan Sistem > Privasi & Keamanan > Mikrofon.",
+                    "Couldn't open the microphone: ${e.message}. Allow Notula in System Settings > Privacy & Security > Microphone.",
+                )
+            }
+    }
+
+    fun stopRecording() {
+        val wav = runCatching { Recorder.stop() }.onFailure { e -> message = tr("Rekaman gagal disimpan: ${e.message}", "Couldn't save the recording: ${e.message}") }.getOrNull()
+        recState = Recorder.State.IDLE
+        pillVisible = false
+        if (wav == null) return
+        notice = tr("Menyimpan rekaman…", "Saving the recording…")
+        thread(name = "notula-rekam-simpan") {
+            runCatching { Library.import(wav) }
+                .onSuccess { rec ->
+                    wav.delete()
+                    SwingUtilities.invokeLater {
+                        recordings.add(0, rec)
+                        go(Page.Rec(rec.id)); tab = 0
+                        mainVisible = true
+                        notice = tr("Rekaman tersimpan. Transkrip dimulai.", "Recording saved. Transcription started.")
+                        Jobs.enqueue(rec, JobKind.TRANSCRIBE)
+                    }
+                }
+                .onFailure { e -> SwingUtilities.invokeLater { notice = ""; message = tr("Rekaman gagal diimpor: ${e.message}", "Couldn't import the recording: ${e.message}") } }
+        }
+    }
+
+    fun pauseOrResume() {
+        when (Recorder.state) {
+            Recorder.State.IDLE -> startRecording()
+            else -> runCatching { Recorder.toggle() }
+        }
+        recState = Recorder.state
+    }
+
+    fun quit() {
+        runCatching { Recorder.closeForExit() }
+        exitApplication()
+    }
+
+    TriferNoterTheme(darkTheme = dark) {
+        val selectedId = (page as? Page.Rec)?.id
+        val selected = recordings.firstOrNull { it.id == selectedId }
+        var mainWindow by remember { mutableStateOf<ComposeWindow?>(null) }
+
+        // Ikon di bilah menu macOS.
+        if (traySupported) {
+            val ink = if (dark) Color.White else Color.Black
+            Tray(
+                icon = remember(recState, dark) { TrayLogo(recState == Recorder.State.RECORDING, ink) },
+                tooltip = if (recState != Recorder.State.IDLE) tr("Notula merekam ${formatTimestamp(recMs)}", "Notula recording ${formatTimestamp(recMs)}") else "Notula",
+                onAction = { mainVisible = true; mainWindow?.toFront() },
+                menu = {
+                    if (recState == Recorder.State.IDLE) {
+                        Item(tr("Mulai merekam", "Start recording"), onClick = ::startRecording)
+                    } else {
+                        Item(tr("Merekam ${formatTimestamp(recMs)}", "Recording ${formatTimestamp(recMs)}"), enabled = false, onClick = {})
+                        Item(if (recState == Recorder.State.RECORDING) tr("Jeda", "Pause") else tr("Lanjutkan merekam", "Resume recording"), onClick = ::pauseOrResume)
+                        Item(tr("Berhenti dan simpan", "Stop and save"), onClick = ::stopRecording)
+                    }
+                    Item(if (pillVisible) tr("Sembunyikan pil perekam", "Hide recorder pill") else tr("Tampilkan pil perekam", "Show recorder pill"), onClick = { pillVisible = !pillVisible })
+                    Separator()
+                    job?.let { j ->
+                        Item("${statusLabel(j.kind)} ${(j.fraction * 100).toInt()}%: " + (recordings.firstOrNull { it.id == j.recordingId }?.doc?.meta?.title ?: ""), enabled = false, onClick = {})
+                    }
+                    if (Jobs.pending.isNotEmpty()) Item(tr("${Jobs.pending.size} proses menunggu", "${Jobs.pending.size} jobs waiting"), enabled = false, onClick = {})
+                    if (recordings.isNotEmpty()) Menu(tr("Rekaman terakhir", "Recent recordings")) {
+                        recordings.take(8).forEach { r ->
+                            Item(r.doc.meta.title, onClick = { go(Page.Rec(r.id)); mainVisible = true; mainWindow?.toFront() })
+                        }
+                    }
+                    Separator()
+                    Item(tr("Buka Notula", "Open Notula"), onClick = { mainVisible = true; mainWindow?.toFront() })
+                    Item(tr("Impor audio…", "Import audio…"), onClick = { mainVisible = true; mainWindow?.let { openImportDialog(it) } })
+                    Item(tr("Pengaturan…", "Settings…"), onClick = { showSettings = true })
+                    Separator()
+                    Item(tr("Keluar Notula", "Quit Notula"), onClick = ::quit)
+                },
+            )
+        }
+
+        // Pil perekam melayang: kecil, selalu di atas, bisa digeser.
+        if (pillVisible) {
+            val screen = remember { java.awt.Toolkit.getDefaultToolkit().screenSize }
+            val pillState = rememberWindowState(
+                width = 380.dp, height = 64.dp,
+                position = WindowPosition((screen.width - 420).dp, 44.dp),
+            )
+            Window(
+                onCloseRequest = { pillVisible = false },
+                state = pillState,
+                title = tr("Perekam Notula", "Notula recorder"),
+                undecorated = true,
+                transparent = true,
+                alwaysOnTop = true,
+                resizable = false,
+                focusable = true,
+            ) {
+                RecorderPill(
+                    state = recState, elapsedMs = recMs, levels = recLevels, warning = recWarning,
+                    onToggle = ::pauseOrResume,
+                    onStop = ::stopRecording,
+                    onOpenMain = { mainVisible = true; mainWindow?.toFront() },
+                    onHide = { pillVisible = false },
+                )
+            }
+        }
+
+        Window(
+            onCloseRequest = { if (traySupported) mainVisible = false else quit() },
+            visible = mainVisible,
+            title = "Notula",
+            icon = appIcon,
+            state = rememberWindowState(width = 1240.dp, height = 820.dp),
+        ) {
             remember {
+                mainWindow = window
+                window.minimumSize = java.awt.Dimension(720, 520)
+                // Bilah judul transparan: isi jendela sampai ke atas, seperti Claude Duet.
+                window.rootPane.putClientProperty("apple.awt.fullWindowContent", true)
+                window.rootPane.putClientProperty("apple.awt.transparentTitleBar", true)
+                window.rootPane.putClientProperty("apple.awt.windowTitleVisible", false)
+                // Klik ikon di Dock menampilkan jendela lagi setelah ditutup.
+                runCatching {
+                    java.awt.Desktop.getDesktop().addAppEventListener(java.awt.desktop.AppReopenedListener { SwingUtilities.invokeLater { mainVisible = true } })
+                }
                 window.dropTarget = DropTarget(window, object : DropTargetAdapter() {
                     override fun drop(event: DropTargetDropEvent) {
                         event.acceptDrop(DnDConstants.ACTION_COPY)
@@ -273,34 +413,147 @@ private fun notulaApp() = application {
                 })
                 true
             }
+            fun deleteSelected() {
+                val rec = selected ?: return
+                if (Jobs.isBusy(rec.id)) return
+                Library.delete(rec)
+                recordings.remove(rec)
+                backStack.removeAll { it == Page.Rec(rec.id) }
+                fwdStack.removeAll { it == Page.Rec(rec.id) }
+                page = Page.All
+            }
+            fun exportNotula() {
+                val rec = selected ?: return
+                val dialog = FileDialog(window, tr("Ekspor rekaman", "Export recording"), FileDialog.SAVE)
+                dialog.file = rec.doc.meta.title + ".notula"
+                dialog.isVisible = true
+                val name = dialog.file ?: return
+                val out = File(dialog.directory, if (name.endsWith(".notula")) name else "$name.notula")
+                thread { runCatching { rec.export(out) }.onFailure { e -> SwingUtilities.invokeLater { message = tr("Ekspor gagal: ${e.message}", "Export failed: ${e.message}") } } }
+            }
+            MenuBar {
+                Menu(tr("Berkas", "File")) {
+                    Item(tr("Rekam baru", "New recording"), enabled = recState == Recorder.State.IDLE, onClick = ::startRecording)
+                    Item(tr("Impor audio…", "Import audio…"), onClick = { openImportDialog(window) })
+                    Item(tr("Ekspor…", "Export…"), enabled = selected != null, onClick = { exportRec = selected })
+                    Item(tr("Ekspor .notula…", "Export .notula…"), enabled = selected != null, onClick = ::exportNotula)
+                    Item(tr("Hapus rekaman", "Delete recording"), enabled = selected != null && !Jobs.isBusy(selected.id), onClick = ::deleteSelected)
+                    Separator()
+                    Item(tr("Keluar", "Quit"), onClick = ::quit)
+                }
+                Menu("Notula") {
+                    Item(tr("Pengaturan…", "Settings…"), onClick = { showSettings = true })
+                    Item(tr("Cek Pembaruan…", "Check for Updates…"), onClick = { showSettings = true; checkUpdate() })
+                }
+                Menu(tr("Tampilan", "View")) {
+                    Item(if (sidebarOpen) tr("Sembunyikan sidebar", "Hide sidebar") else tr("Tampilkan sidebar", "Show sidebar"), onClick = { sidebarOpen = !sidebarOpen })
+                    Item(if (pillVisible) tr("Sembunyikan pil perekam", "Hide recorder pill") else tr("Tampilkan pil perekam", "Show recorder pill"), onClick = { pillVisible = !pillVisible })
+                    Separator()
+                    Item(tr("Tema: Ikuti sistem", "Theme: System"), onClick = { theme = "system"; Settings.theme = "system" })
+                    Item(tr("Tema: Terang", "Theme: Light"), onClick = { theme = "light"; Settings.theme = "light" })
+                    Item(tr("Tema: Gelap", "Theme: Dark"), onClick = { theme = "dark"; Settings.theme = "dark" })
+                }
+            }
+
+            // Pemutar audio untuk rekaman yang dibuka, dipakai bersama oleh transkrip dan bilah bawah.
+            val player = remember(selected?.id) { selected?.takeIf { it.wav.exists() }?.let { Player(it.wav) } }
+            DisposableEffect(selected?.id) { onDispose { player?.close() } }
+            var posMs by remember(selected?.id) { mutableStateOf(0L) }
+            LaunchedEffect(selected?.id) { while (true) { posMs = player?.positionMs ?: 0L; delay(200) } }
+            val listState = remember(selected?.id) { androidx.compose.foundation.lazy.LazyListState() }
+            val req = seekRequest
+            LaunchedEffect(req) {
+                if (req != null && selected != null && req.first == selected.id) {
+                    tab = 0
+                    player?.seek(req.second)
+                    if (player != null && !player.playing) player.play()
+                    posMs = req.second
+                    val idx = selected.doc.segments.indexOfLast { it.startMs <= req.second }.coerceAtLeast(0)
+                    if (selected.doc.segments.isNotEmpty()) runCatching { listState.animateScrollToItem(idx) }
+                    seekRequest = null
+                }
+            }
+
             Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-                Column {
-                    Row(Modifier.weight(1f).fillMaxWidth()) {
-                        FileListColumn(
-                            recordings, selectedId, job, docTick,
-                            onSelect = { selectedId = it.id },
-                            onImport = { openImportDialog(window) },
-                            onSettings = { showSettings = true },
-                            modifier = Modifier.width(320.dp).fillMaxHeight(),
-                        )
-                        VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        TranscriptColumn(selected, job, docTick, onExport = { exportRec = selected }, modifier = Modifier.weight(1f).fillMaxHeight())
-                        VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        NotesColumn(selected, job, docTick, onSaved = { docTick++ }, modifier = Modifier.width(380.dp).fillMaxHeight())
-                    }
-                    if (notice.isNotBlank()) {
-                        Surface(color = MaterialTheme.colorScheme.surfaceVariant) {
-                            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text(notice, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-                                TextButton(onClick = { notice = "" }) { Text("Tutup") }
-                            }
+                androidx.compose.foundation.layout.BoxWithConstraints(Modifier.fillMaxSize()) {
+                    val narrow = maxWidth < 880.dp
+                    val showSidebar = sidebarOpen && !(narrow && page is Page.Rec && maxWidth < 760.dp)
+                    Row(Modifier.fillMaxSize()) {
+                        if (showSidebar) {
+                            Sidebar(
+                                recordings = recordings, page = page, job = job, docTick = docTick,
+                                canBack = backStack.isNotEmpty(), canForward = fwdStack.isNotEmpty(),
+                                onGo = { go(it); if (it is Page.Rec) tab = 0 },
+                                onBack = ::goBack, onForward = ::goForward,
+                                onHide = { sidebarOpen = false },
+                                onSettings = { showSettings = true },
+                                modifier = Modifier.width(if (narrow) 230.dp else 272.dp).fillMaxHeight(),
+                            )
+                            VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         }
-                    }
-                    if (message.isNotBlank()) {
-                        Surface(color = MaterialTheme.colorScheme.errorContainer) {
-                            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.weight(1f))
-                                TextButton(onClick = { message = "" }) { Text("Tutup") }
+                        Column(Modifier.weight(1f).fillMaxHeight()) {
+                            val doc = remember(selected?.id, docTick) { selected?.doc }
+                            val actions = if (selected != null && doc != null) {
+                                val busy = Jobs.isBusy(selected.id)
+                                val audio = selected.wav.exists()
+                                listOf(
+                                    MenuAction(if (doc.segments.isEmpty()) tr("Transkrip", "Transcribe") else tr("Transkrip ulang", "Transcribe again"), audio && !busy) { Jobs.enqueue(selected, JobKind.TRANSCRIBE) },
+                                    MenuAction(tr("Rapikan", "Refine"), audio && !busy) { Jobs.enqueue(selected, JobKind.REFINE) },
+                                    MenuAction(tr("Kenali pembicara", "Identify speakers"), audio && !busy && doc.segments.isNotEmpty()) { Jobs.enqueue(selected, JobKind.SPEAKERS) },
+                                    MenuAction(tr("Buat catatan rapat", "Create meeting notes"), !busy && doc.segments.isNotEmpty()) { tab = 1; Jobs.enqueue(selected, JobKind.NOTES) },
+                                    MenuAction(tr("Ekspor…", "Export…")) { exportRec = selected },
+                                    MenuAction(tr("Ekspor .notula…", "Export .notula…")) { exportNotula() },
+                                    MenuAction(tr("Hapus rekaman", "Delete recording"), !busy) { deleteSelected() },
+                                )
+                            } else emptyList()
+                            TopBar(
+                                title = when (page) {
+                                    Page.All -> tr("Semua berkas", "All files")
+                                    Page.Jobs -> tr("Proses", "Jobs")
+                                    is Page.Rec -> doc?.meta?.title ?: ""
+                                },
+                                sidebarOpen = showSidebar,
+                                actions = actions,
+                                job = job?.takeIf { it.recordingId == selected?.id },
+                                canBack = backStack.isNotEmpty(), canForward = fwdStack.isNotEmpty(),
+                                onShowSidebar = { sidebarOpen = true },
+                                onBack = ::goBack, onForward = ::goForward,
+                                accent = selected?.let { recColor(it.id) },
+                            )
+                            Box(Modifier.weight(1f).fillMaxWidth()) {
+                                when (val p = page) {
+                                    Page.All -> AllFilesPage(recordings, job, docTick) { go(Page.Rec(it.id)); tab = 0 }
+                                    Page.Jobs -> JobsPage(recordings, job) { go(Page.Rec(it.id)); tab = 0 }
+                                    is Page.Rec -> if (selected == null || doc == null) {
+                                        CenteredColumn { Text(tr("Rekaman tidak ditemukan.", "Recording not found."), modifier = Modifier.padding(top = 12.dp)) }
+                                    } else {
+                                        RecordingPage(selected, doc, job, docTick, tab, { tab = it }, player, posMs, { posMs = it }, listState, onExport = { exportRec = selected }, onSaved = { docTick++ })
+                                    }
+                                }
+                            }
+                            BottomBar(
+                                player = player, posMs = posMs, onSeek = { posMs = it },
+                                recState = recState, recMs = recMs,
+                                onImport = { openImportDialog(window) },
+                                onRecord = ::startRecording,
+                                onPauseRecord = ::pauseOrResume,
+                                onStopRecord = ::stopRecording,
+                            )
+                            if (notice.isNotBlank()) {
+                                Surface(color = MaterialTheme.colorScheme.surfaceVariant) {
+                                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Text(notice, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                                        TextButton(onClick = { notice = "" }) { Text(tr("Tutup", "Close")) }
+                                    }
+                                }
+                            }
+                            if (message.isNotBlank()) {
+                                Surface(color = MaterialTheme.colorScheme.errorContainer) {
+                                    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Text(message, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onErrorContainer, modifier = Modifier.weight(1f))
+                                        TextButton(onClick = { message = "" }) { Text(tr("Tutup", "Close")) }
+                                    }
+                                }
                             }
                         }
                     }
@@ -312,142 +565,143 @@ private fun notulaApp() = application {
                     onDismiss = { exportRec = null },
                     onExport = { format, withTranscript ->
                         exportRec = null
-                        val dialog = FileDialog(window, "Ekspor", FileDialog.SAVE)
+                        val dialog = FileDialog(window, tr("Ekspor", "Export"), FileDialog.SAVE)
                         dialog.file = Export.fileName(rec.doc.meta.title, format.ext)
                         dialog.isVisible = true
                         val name = dialog.file
                         if (name != null) {
                             val out = File(dialog.directory, if (name.endsWith(".${format.ext}", ignoreCase = true)) name else "$name.${format.ext}")
-                            notice = "Mengekspor ${out.name}…"
+                            notice = tr("Mengekspor ${out.name}…", "Exporting ${out.name}…")
                             thread {
                                 runCatching { Export.write(rec, format, withTranscript, out) }
-                                    .onSuccess { SwingUtilities.invokeLater { notice = "Tersimpan: ${out.name} (di ${out.parentFile.name})" } }
+                                    .onSuccess { SwingUtilities.invokeLater { notice = tr("Tersimpan: ${out.name} (di ${out.parentFile.name})", "Saved: ${out.name} (in ${out.parentFile.name})") } }
                                     .onFailure { e ->
                                         Log.write("ekspor", "gagal ${format.name}: ${e.message}")
-                                        SwingUtilities.invokeLater { notice = ""; message = "Ekspor gagal: ${e.message}" }
+                                        SwingUtilities.invokeLater { notice = ""; message = tr("Ekspor gagal: ${e.message}", "Export failed: ${e.message}") }
                                     }
                             }
                         }
                     },
                 )
             }
-            if (showSettings) {
-                SettingsWindow(
-                    theme = theme,
-                    onTheme = { theme = it; Settings.theme = it },
-                    updateState = updateState,
-                    updateAvailable = updateAvailable,
-                    onCheckUpdate = ::checkUpdate,
-                    onInstallUpdate = ::installUpdate,
-                    onClose = { showSettings = false; docTick++ },
-                )
+        }
+        if (showSettings) {
+            SettingsWindow(
+                theme = theme,
+                onTheme = { theme = it; Settings.theme = it },
+                updateState = updateState,
+                updateAvailable = updateAvailable,
+                onCheckUpdate = ::checkUpdate,
+                onInstallUpdate = ::installUpdate,
+                onClose = { showSettings = false; docTick++ },
+            )
+        }
+    }
+}
+
+/** Halaman satu rekaman: info, tab Transkrip | Catatan rapat | Ringkasan, isi dalam kartu membulat. */
+@Composable
+private fun RecordingPage(
+    rec: Recording,
+    doc: NotulaDocument,
+    job: JobStatus?,
+    docTick: Int,
+    tab: Int,
+    onTab: (Int) -> Unit,
+    player: Player?,
+    posMs: Long,
+    onPos: (Long) -> Unit,
+    listState: androidx.compose.foundation.lazy.LazyListState,
+    onExport: () -> Unit,
+    onSaved: () -> Unit,
+) {
+    CenteredColumn {
+        Column(Modifier.fillMaxSize()) {
+            Text(
+                SimpleDateFormat(tr("d MMMM yyyy, HH.mm", "MMMM d, yyyy, h:mm a"), idLocale).format(Date(doc.meta.createdAtEpochMs)) + " · " + formatDuration(doc.meta.durationMs) +
+                    (if (doc.segments.isNotEmpty()) tr(" · ${doc.segments.size} segmen", " · ${doc.segments.size} segments") else ""),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                modifier = Modifier.padding(start = 6.dp, bottom = 6.dp),
+            )
+            TabRow(
+                selectedTabIndex = tab,
+                containerColor = Color.Transparent,
+                contentColor = MaterialTheme.colorScheme.onBackground,
+                divider = { HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant) },
+            ) {
+                listOf(tr("Transkrip", "Transcript"), tr("Catatan rapat", "Meeting notes"), tr("Ringkasan", "Overview")).forEachIndexed { i, label ->
+                    Tab(selected = tab == i, onClick = { onTab(i) }, text = { Text(label, maxLines = 1, softWrap = false) })
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            val running = job?.takeIf { it.recordingId == rec.id }
+            val queued = Jobs.pending.filter { it.first == rec.id }.map { it.second }
+            if (running != null || queued.isNotEmpty()) {
+                ProgressCard(running, queued, onCancel = { Jobs.cancel(rec.id) })
+                Spacer(Modifier.height(10.dp))
+            }
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                when (tab) {
+                    0 -> Column(Modifier.fillMaxSize()) {
+                        TranscriptActions(rec, doc, busy = running != null || queued.isNotEmpty(), onExport = onExport)
+                        Spacer(Modifier.height(8.dp))
+                        Box(Modifier.weight(1f)) { TranscriptPanel(rec, doc, player, posMs, listState, onPos) }
+                    }
+                    1 -> NotesColumn(rec, job, docTick, onSaved = onSaved, modifier = Modifier.fillMaxSize())
+                    else -> OverviewPanel(rec, doc, onOpenNotes = { onTab(1) })
+                }
             }
         }
     }
 }
 
+/** Tombol kecil di atas transkrip; membungkus ke baris baru bila jendela sempit (tidak ada teks tegak). */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun TranscriptActions(rec: Recording, doc: NotulaDocument, busy: Boolean, onExport: () -> Unit) {
+    val hasAudio = rec.wav.exists()
+    fun label(kind: JobKind, base: String): String {
+        val f = Jobs.savedFraction(rec, kind)
+        return if (f > 0f) tr("Lanjutkan ${kind.label.lowercase()} (${(f * 100).toInt()}%)", "Resume ${jobName(kind).lowercase()} (${(f * 100).toInt()}%)") else base
+    }
+    androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(onClick = { Jobs.enqueue(rec, JobKind.TRANSCRIBE) }, enabled = hasAudio && !busy, shape = PillShape, modifier = Modifier.height(38.dp)) {
+            Text(label(JobKind.TRANSCRIBE, if (doc.segments.isEmpty()) tr("Transkrip", "Transcribe") else tr("Transkrip ulang", "Transcribe again")), maxLines = 1, softWrap = false)
+        }
+        OutlinedButton(onClick = { Jobs.enqueue(rec, JobKind.REFINE) }, enabled = hasAudio && !busy, shape = PillShape, modifier = Modifier.height(38.dp)) {
+            Text(label(JobKind.REFINE, tr("Rapikan", "Refine")), maxLines = 1, softWrap = false)
+        }
+        OutlinedButton(onClick = { Jobs.enqueue(rec, JobKind.SPEAKERS) }, enabled = hasAudio && !busy && doc.segments.isNotEmpty(), shape = PillShape, modifier = Modifier.height(38.dp)) {
+            Text(label(JobKind.SPEAKERS, tr("Kenali pembicara", "Identify speakers")), maxLines = 1, softWrap = false)
+        }
+        OutlinedButton(onClick = onExport, shape = PillShape, modifier = Modifier.height(38.dp)) {
+            AppIcon("ic_ekspor", size = 16.dp, tint = LocalContentColor.current)
+            Spacer(Modifier.width(6.dp))
+            Text(tr("Ekspor", "Export"), maxLines = 1, softWrap = false)
+        }
+    }
+}
+
+/** Nama proses dalam bahasa antarmuka. */
+internal fun jobName(kind: JobKind): String = when (kind) {
+    JobKind.TRANSCRIBE -> tr("Transkrip", "Transcription")
+    JobKind.REFINE -> tr("Rapikan", "Refine")
+    JobKind.SPEAKERS -> tr("Kenali pembicara", "Speaker identification")
+    JobKind.NOTES -> tr("Catatan rapat", "Meeting notes")
+}
+
 /** Logo HP di petak putih (titik merah dan baris hitam tetap terbaca di mode gelap). */
 @Composable
-private fun LogoTile(size: androidx.compose.ui.unit.Dp) {
+internal fun LogoTile(size: androidx.compose.ui.unit.Dp) {
     Surface(shape = RoundedCornerShape(size * 0.22f), color = Color.White, modifier = Modifier.size(size)) {
         Box(contentAlignment = Alignment.Center) { AppLogo(size * 1.5f) }
     }
 }
 
-@Composable
-private fun FileListColumn(
-    recordings: List<Recording>,
-    selectedId: String?,
-    job: JobStatus?,
-    docTick: Int,
-    onSelect: (Recording) -> Unit,
-    onImport: () -> Unit,
-    onSettings: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(modifier.padding(start = 20.dp, end = 20.dp, top = 16.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            LogoTile(26.dp)
-            Spacer(Modifier.width(10.dp))
-            Text("Notula", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
-            IconButton(onClick = onSettings, modifier = Modifier.size(36.dp)) {
-                AppIcon("ic_pengaturan", 19.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-        Spacer(Modifier.height(12.dp))
-        Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Semua berkas", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onBackground)
-                if (recordings.isNotEmpty()) {
-                    val total = remember(recordings.size, docTick) { recordings.sumOf { it.doc.meta.durationMs } }
-                    Text(
-                        "${recordings.size} rekaman · ${formatDuration(total)}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 2.dp),
-                    )
-                }
-            }
-            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant) {
-                IconButton(onClick = onImport) { AppIcon("ic_impor", 20.dp) }
-            }
-        }
-        Spacer(Modifier.height(8.dp))
-        if (recordings.isEmpty()) {
-            Text(
-                "Seret berkas M4A, MP3, WAV, atau .notula ke jendela ini, atau tekan tombol impor.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 8.dp),
-            )
-        }
-        val dayFormat = remember { SimpleDateFormat("EEEE, d MMMM yyyy", idLocale) }
-        val rowDate = remember { SimpleDateFormat("d MMM, HH.mm", idLocale) }
-        val grouped = recordings.groupBy { dayFormat.format(Date(it.doc.meta.createdAtEpochMs)) }
-        LazyColumn {
-            grouped.forEach { (day, itemsOfDay) ->
-                item(key = "h-$day") { SectionTitle(day, Modifier.padding(top = 10.dp)) }
-                items(itemsOfDay, key = { it.id }) { rec ->
-                    val doc = remember(rec.id, docTick) { rec.doc }
-                    val running = job?.takeIf { it.recordingId == rec.id }
-                    val isSel = rec.id == selectedId
-                    Column(
-                        Modifier.fillMaxWidth()
-                            .background(if (isSel) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent, RoundedCornerShape(10.dp))
-                            .clickable { onSelect(rec) }
-                            .padding(horizontal = 10.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(5.dp),
-                    ) {
-                        Text(doc.meta.title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(
-                                "${rowDate.format(Date(doc.meta.createdAtEpochMs))} · ${formatDuration(doc.meta.durationMs)}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Pill(
-                                text = when {
-                                    running != null -> statusLabel(running.kind)
-                                    Jobs.pending.any { it.first == rec.id } -> "Menunggu"
-                                    doc.segments.isEmpty() -> "Belum ditranskrip"
-                                    else -> "Selesai"
-                                },
-                                content = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        if (running != null) {
-                            Text("${running.kind.label} ${(running.fraction * 100).toInt()}%", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            ThinProgress(running.fraction)
-                        }
-                    }
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                }
-            }
-        }
-    }
-}
-
-private fun statusLabel(kind: JobKind) = when (kind) {
+internal fun statusLabel(kind: JobKind) = when (kind) {
     JobKind.TRANSCRIBE -> "Mentranskrip"
     JobKind.REFINE -> "Merapikan"
     JobKind.SPEAKERS -> "Mengenali pembicara"
@@ -455,133 +709,13 @@ private fun statusLabel(kind: JobKind) = when (kind) {
 }
 
 @Composable
-private fun ThinProgress(fraction: Float) {
+internal fun ThinProgress(fraction: Float) {
     LinearProgressIndicator(
         progress = { fraction },
         modifier = Modifier.fillMaxWidth().height(4.dp),
         color = MaterialTheme.colorScheme.onBackground,
         trackColor = MaterialTheme.colorScheme.surfaceVariant,
     )
-}
-
-@Composable
-private fun TranscriptColumn(rec: Recording?, job: JobStatus?, docTick: Int, onExport: () -> Unit, modifier: Modifier = Modifier) {
-    Column(modifier.padding(horizontal = 28.dp, vertical = 20.dp)) {
-        if (rec == null) {
-            Text("Pilih berkas di sebelah kiri.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            return@Column
-        }
-        val doc = remember(rec.id, docTick) { rec.doc }
-        Text(doc.meta.title, style = MaterialTheme.typography.headlineSmall)
-        Text(
-            SimpleDateFormat("d MMMM yyyy, HH.mm", idLocale).format(Date(doc.meta.createdAtEpochMs)) + " · " + formatDuration(doc.meta.durationMs) +
-                (if (doc.segments.isNotEmpty()) " · ${doc.segments.size} segmen" else ""),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 2.dp),
-        )
-        Spacer(Modifier.height(14.dp))
-
-        val running = job?.takeIf { it.recordingId == rec.id }
-        val queued = Jobs.pending.filter { it.first == rec.id }.map { it.second }
-        if (running != null || queued.isNotEmpty()) {
-            ProgressCard(running, queued, onCancel = { Jobs.cancel(rec.id) })
-            Spacer(Modifier.height(12.dp))
-        }
-        val busy = running != null || queued.isNotEmpty()
-        val hasAudio = rec.wav.exists()
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            fun label(kind: JobKind, base: String): String {
-                val f = Jobs.savedFraction(rec, kind)
-                return if (f > 0f) "Lanjutkan ${kind.label.lowercase()} (${(f * 100).toInt()}%)" else base
-            }
-            Button(onClick = { Jobs.enqueue(rec, JobKind.TRANSCRIBE) }, enabled = hasAudio && !busy, shape = PillShape, modifier = Modifier.height(44.dp)) {
-                Text(label(JobKind.TRANSCRIBE, if (doc.segments.isEmpty()) "Transkrip" else "Transkrip ulang"))
-            }
-            OutlinedButton(onClick = { Jobs.enqueue(rec, JobKind.REFINE) }, enabled = hasAudio && !busy, shape = PillShape, modifier = Modifier.height(44.dp)) {
-                Text(label(JobKind.REFINE, "Rapikan"))
-            }
-            OutlinedButton(
-                onClick = { Jobs.enqueue(rec, JobKind.SPEAKERS) },
-                enabled = hasAudio && !busy && doc.segments.isNotEmpty(),
-                shape = PillShape,
-                modifier = Modifier.height(44.dp),
-            ) { Text(label(JobKind.SPEAKERS, "Kenali pembicara")) }
-            OutlinedButton(onClick = onExport, shape = PillShape, modifier = Modifier.height(44.dp)) {
-                AppIcon("ic_ekspor", size = 18.dp, tint = LocalContentColor.current)
-                Spacer(Modifier.width(6.dp))
-                Text("Ekspor")
-            }
-        }
-        if (!busy && doc.segments.isEmpty() && hasAudio) {
-            Text(
-                "Transkrip memakai Whisper medium di GPU Mac. Model (±${MacModel.FAST.approxBytes / 1_000_000} MB) diunduh saat pertama dipakai.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 8.dp),
-            )
-        }
-        if (!hasAudio) {
-            Text("Berkas audio tidak ditemukan.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 8.dp))
-        }
-        Spacer(Modifier.height(10.dp))
-        SectionTitle("Transkrip")
-
-        val player = remember(rec.id) { if (hasAudio) Player(rec.wav) else null }
-        DisposableEffect(rec.id) { onDispose { player?.close() } }
-        var posMs by remember(rec.id) { mutableStateOf(0L) }
-        LaunchedEffect(rec.id) {
-            while (true) {
-                posMs = player?.positionMs ?: 0L
-                delay(200)
-            }
-        }
-
-        val names = doc.speakers.associate { it.id to it.name }
-        val listState = rememberLazyListState()
-        // 0.2.16: menit asal di catatan rapat memutar audio dari titik itu dan menggulir transkrip ke sana.
-        val req = seekRequest
-        LaunchedEffect(req) {
-            if (req != null && req.first == rec.id) {
-                player?.seek(req.second)
-                if (player != null && !player.playing) player.play()
-                posMs = req.second
-                val idx = doc.segments.indexOfLast { it.startMs <= req.second }.coerceAtLeast(0)
-                if (doc.segments.isNotEmpty()) listState.animateScrollToItem(idx)
-                seekRequest = null
-            }
-        }
-        if (doc.segments.isEmpty()) {
-            Text(
-                "Belum ada transkrip untuk rekaman ini.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f).padding(top = 6.dp),
-            )
-        } else {
-            LazyColumn(Modifier.weight(1f), state = listState) {
-                items(doc.segments) { seg ->
-                    val active = posMs in seg.startMs until seg.endMs && player?.playing == true
-                    Column(
-                        Modifier.fillMaxWidth()
-                            .background(if (active) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent, RoundedCornerShape(8.dp))
-                            .clickable { player?.seek(seg.startMs); posMs = seg.startMs }
-                            .padding(vertical = 8.dp, horizontal = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(seg.speakerId?.let { names[it] } ?: "Pembicara", style = MaterialTheme.typography.labelLarge)
-                            Spacer(Modifier.width(8.dp))
-                            Text(formatTimestamp(seg.startMs), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        Text(seg.text, style = MaterialTheme.typography.bodyLarge)
-                    }
-                }
-            }
-        }
-        Spacer(Modifier.height(12.dp))
-        PlayerBar(player, posMs) { posMs = it }
-    }
 }
 
 @Composable
@@ -607,43 +741,6 @@ private fun ProgressCard(running: JobStatus?, queued: List<JobKind>, onCancel: (
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-    }
-}
-
-@Composable
-private fun PlayerBar(player: Player?, posMs: Long, onSeek: (Long) -> Unit) {
-    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-    var dragging by remember(player) { mutableStateOf<Float?>(null) }
-    var playing by remember(player) { mutableStateOf(false) }
-    LaunchedEffect(player) {
-        while (true) { playing = player?.playing == true; delay(250) }
-    }
-    Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Surface(
-            shape = CircleShape,
-            color = if (player != null) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
-            modifier = Modifier.size(44.dp),
-        ) {
-            IconButton(onClick = { player?.toggle(); playing = player?.playing == true }, enabled = player != null) {
-                AppIcon(if (playing) "ic_jeda" else "ic_putar", 20.dp, tint = MaterialTheme.colorScheme.onPrimary)
-            }
-        }
-        val dur = player?.durationMs ?: 0L
-        Text(formatTimestamp(dragging?.toLong() ?: posMs), style = MaterialTheme.typography.labelMedium)
-        Slider(
-            value = (dragging ?: posMs.toFloat()).coerceIn(0f, dur.toFloat().coerceAtLeast(1f)),
-            onValueChange = { dragging = it },
-            onValueChangeFinished = { dragging?.let { player?.seek(it.toLong()); onSeek(it.toLong()) }; dragging = null },
-            valueRange = 0f..dur.toFloat().coerceAtLeast(1f),
-            enabled = player != null,
-            colors = SliderDefaults.colors(
-                thumbColor = MaterialTheme.colorScheme.onBackground,
-                activeTrackColor = MaterialTheme.colorScheme.onBackground,
-                inactiveTrackColor = MaterialTheme.colorScheme.surfaceVariant,
-            ),
-            modifier = Modifier.weight(1f),
-        )
-        Text(if (player == null) "Tidak ada audio" else formatTimestamp(dur), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
@@ -1044,12 +1141,12 @@ private fun Hint(text: String) {
     Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
-private fun formatTimestamp(ms: Long): String {
+internal fun formatTimestamp(ms: Long): String {
     val s = ms / 1000
     return if (s >= 3600) "%d:%02d:%02d".format(s / 3600, s / 60 % 60, s % 60) else "%d:%02d".format(s / 60, s % 60)
 }
 
-private fun formatDuration(ms: Long): String {
+internal fun formatDuration(ms: Long): String {
     val min = (ms + 30_000) / 60_000
     return if (min >= 60) "${min / 60} jam ${min % 60} menit" else if (min >= 1) "$min menit" else "${ms / 1000} detik"
 }

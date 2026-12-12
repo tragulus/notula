@@ -99,6 +99,13 @@ compose.desktop {
                 bundleID = "id.tragulus.notula"
                 // Notula Mac 0.2.15: ikon app = logo HP "Titik dan baris" (desktop/icons/make_icon.py).
                 iconFile.set(project.layout.projectDirectory.file("icons/notula.icns"))
+                // 0.2.16: rekam rapat dari mikrofon Mac; macOS menanyakan izin sekali dengan teks ini.
+                infoPlist {
+                    extraKeysRawXml = """
+                        <key>NSMicrophoneUsageDescription</key>
+                        <string>Notula merekam rapat dari mikrofon Mac. Audio disimpan dan diproses di Mac ini. / Notula records meetings from the Mac microphone. Audio stays on this Mac.</string>
+                    """.trimIndent()
+                }
                 // Tanpa akun Apple Developer: tanda tangan ad-hoc dilakukan di CI
                 // (codesign --sign -) agar app bisa jalan di Apple Silicon.
             }
