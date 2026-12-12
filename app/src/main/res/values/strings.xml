@@ -371,7 +371,7 @@
     <string name="settings_model_speakers">Model pembicara</string>
 
     <string name="speakers_failed">Kenali pembicara gagal: %1$s</string>
-    <string name="speakers_error_stalled">proses berhenti karena tidak ada kemajuan selama %1$d menit. Coba lagi.</string>
+    <string name="speakers_error_stalled">proses berhenti karena tidak ada kemajuan selama %1$d menit. Kemajuan disimpan; jalankan lagi untuk melanjutkan.</string>
 
     <!-- Notula 0.2.1 -->
     <string name="settings_model_whisper_turbo">Rapikan Paling teliti: Whisper large-v3-turbo</string>
@@ -385,7 +385,7 @@
     <string name="refine_model_hint_slow">Whisper large-v3-turbo. Sedikit lebih teliti, tetapi di HP sekitar 8 kali lebih lama.</string>
     <!-- Notula 0.2.6 -->
     <string name="job_elapsed">Berjalan %1$d:%2$02d</string>
-    <string name="refine_error_stalled">Rapikan dihentikan: satu potongan tidak selesai dalam %1$d menit. Coba model Medium, atau Rapikan sambil mengisi daya.</string>
+    <string name="refine_error_stalled">Rapikan dihentikan: satu potongan tidak selesai dalam %1$d menit. Kemajuan disimpan; tekan Rapikan lagi untuk melanjutkan dari titik itu.</string>
     <string name="settings_section_jobs">Proses</string>
     <string name="settings_stop_jobs">Hentikan semua proses</string>
     <string name="settings_stop_jobs_sub_running">%1$d proses berjalan. Pakai ini bila kartu kemajuan tidak hilang setelah Batal.</string>
@@ -402,4 +402,15 @@
     <string name="settings_send_log_sub">Catatan kapan proses berjalan, berhenti, dan keadaan daya HP. Kirim bila proses berhenti sendiri.</string>
     <string name="settings_send_log_button">Kirim log</string>
     <string name="settings_send_log_failed">Log belum bisa dibuat</string>
+    <!-- Notula 0.2.13: melanjutkan proses yang terputus. -->
+    <string name="job_resumed_from">Melanjutkan dari %1$d%%, bukan dari awal</string>
+    <string name="cancel_job_title">Hentikan proses?</string>
+    <string name="cancel_job_text">Kemajuan %1$d%% bisa disimpan. Bila disimpan, menjalankan proses ini lagi akan melanjutkan dari titik itu, bukan dari 0.</string>
+    <string name="cancel_job_text_transcribe">Teks yang sudah jadi tetap disimpan. Transkripsi bisa dilanjutkan nanti dari titik ini.</string>
+    <string name="cancel_job_keep">Simpan kemajuan</string>
+    <string name="cancel_job_discard">Buang</string>
+    <string name="cancel_job_back">Kembali</string>
+    <string name="cancel_job_stop">Hentikan</string>
+    <string name="transcript_continue_text">Transkripsi berhenti di %1$d%%. Sisanya bisa dilanjutkan dari titik itu.</string>
+    <string name="transcript_continue_button">Lanjutkan transkripsi</string>
 </resources>

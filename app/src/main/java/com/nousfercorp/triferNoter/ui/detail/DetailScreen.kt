@@ -119,6 +119,7 @@ fun DetailScreen(
     refineModel: String = "medium",
     installedRefineModels: Set<String> = emptySet(),
     onRefineModelChange: (String) -> Unit = {},
+    onContinueTranscript: () -> Unit = {},
 ) {
     val rec by viewModel.recording.collectAsState()
     val segments by viewModel.segments.collectAsState()
@@ -215,6 +216,31 @@ fun DetailScreen(
         ) {
             item { DetailHeader(current) }
 
+            // Notula 0.2.13: transkripsi pertama yang terhenti (rekaman atau impor) bisa dilanjutkan dari titik terakhir.
+            if (importProgress[current.id] == null && current.audioPath != null &&
+                (current.status == RecordingStatus.TERHENTI.name || current.status == RecordingStatus.GAGAL.name)
+            ) {
+                val doneMs = segments.maxOfOrNull { it.endMs } ?: 0L
+                val pct = if (current.durationMs > 0) (doneMs * 100 / current.durationMs).toInt().coerceIn(0, 99) else 0
+                item {
+                    Surface(
+                        shape = MaterialTheme.shapes.medium,
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(
+                                stringResource(R.string.transcript_continue_text, pct),
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                            FilledTonalButton(onClick = onContinueTranscript) {
+                                Text(stringResource(R.string.transcript_continue_button))
+                            }
+                        }
+                    }
+                }
+            }
+
             importProgress[current.id]?.let { job ->
                 val p = job.fraction
                 item {
@@ -235,6 +261,14 @@ fun DetailScreen(
                                 ),
                                 style = MaterialTheme.typography.titleSmall,
                             )
+                            // Notula 0.2.13: proses yang melanjutkan titik simpan, bukan mulai dari 0.
+                            if (job.resumedFrom > 0f) {
+                                Text(
+                                    stringResource(R.string.job_resumed_from, (job.resumedFrom * 100).toInt()),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                             LinearProgressIndicator(
                                 progress = { p },
                                 modifier = Modifier.fillMaxWidth(),
@@ -258,8 +292,25 @@ fun DetailScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
+                            // Notula 0.2.13: Batal menanyakan apakah kemajuan disimpan.
+                            var askCancel by remember { mutableStateOf(false) }
+                            if (askCancel) {
+                                CancelJobDialog(
+                                    kind = job.kind,
+                                    percent = (p * 100).toInt(),
+                                    onKeep = {
+                                        askCancel = false
+                                        Jobs.cancel(context, current.id, job.kind, keepProgress = true)
+                                    },
+                                    onDiscard = {
+                                        askCancel = false
+                                        Jobs.cancel(context, current.id, job.kind, keepProgress = false)
+                                    },
+                                    onBack = { askCancel = false },
+                                )
+                            }
                             androidx.compose.foundation.layout.Row {
-                                TextButton(onClick = { Jobs.cancel(context, current.id, job.kind) }) {
+                                TextButton(onClick = { askCancel = true }) {
                                     Text(stringResource(R.string.import_cancel))
                                 }
                                 // Notula 0.2.12: layar gelap yang tetap menyala, agar HP tidak menghentikan proses.
@@ -799,3 +850,38 @@ private fun statusText(status: String): String = stringResource(
         RecordingStatus.GAGAL, null -> R.string.status_failed
     },
 )
+
+/** Notula 0.2.13: konfirmasi Batal. Rapikan/Kenali pembicara: simpan atau buang kemajuan. Transkripsi: teks tetap. */
+@Composable
+private fun CancelJobDialog(
+    kind: JobKind,
+    percent: Int,
+    onKeep: () -> Unit,
+    onDiscard: () -> Unit,
+    onBack: () -> Unit,
+) {
+    val transcribe = kind == JobKind.TRANSCRIBE
+    AlertDialog(
+        onDismissRequest = onBack,
+        title = { Text(stringResource(R.string.cancel_job_title)) },
+        text = {
+            Text(
+                if (transcribe) stringResource(R.string.cancel_job_text_transcribe)
+                else stringResource(R.string.cancel_job_text, percent),
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onKeep) {
+                Text(stringResource(if (transcribe) R.string.cancel_job_stop else R.string.cancel_job_keep))
+            }
+        },
+        dismissButton = {
+            Row {
+                if (!transcribe) {
+                    TextButton(onClick = onDiscard) { Text(stringResource(R.string.cancel_job_discard)) }
+                }
+                TextButton(onClick = onBack) { Text(stringResource(R.string.cancel_job_back)) }
+            }
+        },
+    )
+}

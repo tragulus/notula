@@ -26,7 +26,7 @@ class LabelerState(
 )
 
 /**
- * Notula: label pembicara untuk satu berkas WAV 16 kHz mono. Audio diproses per jendela 10 menit agar hemat memori;
+ * Notula: label pembicara untuk satu berkas WAV 16 kHz mono. Audio diproses per jendela 3 menit (0.2.13; sebelumnya 10) agar hemat memori dan titik simpannya rapat;
  * pembicara antar jendela disatukan lewat kemiripan sidik suara.
  */
 class SpeakerLabeler(
@@ -247,7 +247,8 @@ class SpeakerLabeler(
     companion object {
         const val SAMPLE_RATE = 16_000
         private const val HEADER = 44L
-        private const val WINDOW_SAMPLES = 10L * 60 * SAMPLE_RATE
+        /** Notula 0.2.13: 10 → 3 menit, agar titik simpan lebih rapat (paling banyak ±3 menit audio diulang). */
+        private const val WINDOW_SAMPLES = 3L * 60 * SAMPLE_RATE
         /** Geser jendela segmentasi (×10 dtk). Notula 0.2.5: 0.25 (2,5 dtk), ±4× lebih sedikit potongan dari 0.1. */
         const val WINDOW_SHIFT_RATIO = 0.25f
         private const val LONG_SHIFT_RATIO = 0.5f

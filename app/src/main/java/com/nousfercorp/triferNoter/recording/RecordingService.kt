@@ -268,6 +268,7 @@ class RecordingService : Service() {
 
             val id = recordingId
             val live = transcriber
+            var needContinue = false
             if (live != null && id > 0) {
                 // Selesaikan sisa teks yang masih diproses sebelum menutup catatan.
                 RecordingController.update { it.copy(phase = Phase.FINALIZING, livePartial = "") }
@@ -276,13 +277,26 @@ class RecordingService : Service() {
                 db.recordingDao().getById(id)?.let {
                     db.recordingDao().update(it.copy(durationMs = duration, status = RecordingStatus.FINALISASI.name))
                 }
-                live.finish()
+                val complete = live.finish()
                 transcriber = null
+                needContinue = !complete && duration > 0
             }
             if (id > 0) {
                 db.recordingDao().getById(id)?.let { rec ->
                     val status = if (error != null && duration == 0L) RecordingStatus.GAGAL else RecordingStatus.SELESAI
                     db.recordingDao().update(rec.copy(durationMs = duration, status = status.name, error = error))
+                }
+            }
+            // Notula 0.2.13: transkrip tertinggal (mis. HP melambat saat layar terkunci): lanjutkan dari WAV.
+            if (needContinue) {
+                com.nousfercorp.triferNoter.util.ProcessLog.log("rekam", "id=$id transkrip belum lengkap, dilanjutkan dari audio")
+                runCatching {
+                    com.nousfercorp.triferNoter.importer.ImportService.continueTranscript(this@RecordingService, id)
+                }.onFailure {
+                    // Bila layanan tidak boleh dimulai dari sini, tetap tercatat dan dilanjutkan saat Notula dibuka.
+                    com.nousfercorp.triferNoter.importer.PendingJobs.add(
+                        this@RecordingService, id, com.nousfercorp.triferNoter.importer.JobKind.TRANSCRIBE,
+                    )
                 }
             }
             tickerJob?.cancelAndJoin()

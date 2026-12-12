@@ -18,8 +18,16 @@ enum class JobKind {
     SPEAKERS,
 }
 
-/** [startedAt] = waktu mulai (elapsedRealtime) agar kartu bisa menampilkan lama berjalan. */
-data class JobState(val kind: JobKind, val fraction: Float, val startedAt: Long = SystemClock.elapsedRealtime())
+/**
+ * [startedAt] = waktu mulai (elapsedRealtime) agar kartu bisa menampilkan lama berjalan.
+ * Notula 0.2.13: [resumedFrom] > 0 berarti proses melanjutkan titik simpan dari persen itu.
+ */
+data class JobState(
+    val kind: JobKind,
+    val fraction: Float,
+    val startedAt: Long = SystemClock.elapsedRealtime(),
+    val resumedFrom: Float = 0f,
+)
 
 /**
  * Jembatan status antara layanan latar (impor, rapikan, pembicara) dan UI: kemajuan per rekaman.
@@ -40,16 +48,30 @@ object ImportController {
     fun isCancelled(id: Long): Boolean = id in cancelledIds
 
     /** Proses baru untuk [id] dimulai (atau diantrekan). */
-    fun begin(id: Long, kind: JobKind) {
+    fun begin(id: Long, kind: JobKind, from: Float = 0f) {
         cancelledIds.remove(id)
-        _progress.update { it + (id to JobState(kind, 0f)) }
+        val f = from.coerceIn(0f, 1f)
+        _progress.update { it + (id to JobState(kind, f, resumedFrom = f)) }
+    }
+
+    /** Notula 0.2.13: titik lanjut baru diketahui setelah layanan membaca data (mis. transkripsi pertama). */
+    fun resumed(id: Long, kind: JobKind, from: Float) {
+        if (id in cancelledIds) return
+        val f = from.coerceIn(0f, 1f)
+        _progress.update { m ->
+            val started = m[id]?.startedAt ?: SystemClock.elapsedRealtime()
+            m + (id to JobState(kind, f, started, f))
+        }
     }
 
     fun set(id: Long, fraction: Float, kind: JobKind = JobKind.TRANSCRIBE) {
         if (id in cancelledIds) return
         _progress.update { m ->
-            val started = m[id]?.startedAt ?: SystemClock.elapsedRealtime()
-            m + (id to JobState(kind, fraction.coerceIn(0f, 1f), started))
+            val old = m[id]
+            val started = old?.startedAt ?: SystemClock.elapsedRealtime()
+            // Kemajuan tidak pernah mundur di bawah titik lanjut.
+            val f = maxOf(fraction.coerceIn(0f, 1f), old?.resumedFrom ?: 0f)
+            m + (id to JobState(kind, f, started, old?.resumedFrom ?: 0f))
         }
     }
 

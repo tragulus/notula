@@ -13,9 +13,19 @@ import kotlinx.coroutines.launch
  * (mis. masih memuat model atau sudah dihentikan sistem).
  */
 object Jobs {
-    fun cancel(context: Context, id: Long, kind: JobKind) {
+    /**
+     * Notula 0.2.13: [keepProgress] = simpan kemajuan (menjalankan proses yang sama lagi melanjutkan dari situ).
+     * Hanya pilihan "buang kemajuan" milik pengguna yang menghapus titik simpan.
+     */
+    fun cancel(context: Context, id: Long, kind: JobKind, keepProgress: Boolean = true) {
         ImportController.cancel(id)
-        PendingJobs.remove(context, id, kind)
+        if (keepProgress) {
+            PendingJobs.remove(context, id, kind)
+        } else {
+            PendingJobs.requestDiscard(context, id, kind)
+            PendingJobs.discard(context, id, kind)
+        }
+        com.nousfercorp.triferNoter.util.ProcessLog.log("app", "Batal $kind id=$id, kemajuan ${if (keepProgress) "disimpan" else "dibuang"}")
         restore(context, id, kind)
         runCatching {
             when (kind) {
@@ -65,7 +75,7 @@ object Jobs {
                         p.extra.takeIf { it.isNotBlank() }?.let { m -> runCatching { com.nousfercorp.triferNoter.refine.PromptMode.valueOf(m) }.getOrNull() },
                     )
                     JobKind.SPEAKERS -> SpeakerService.enqueue(context, p.id)
-                    JobKind.TRANSCRIBE -> PendingJobs.remove(context, p.id, p.kind)
+                    JobKind.TRANSCRIBE -> ImportService.continueTranscript(context, p.id)
                 }
             }
         }

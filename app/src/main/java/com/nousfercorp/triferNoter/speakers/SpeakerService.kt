@@ -24,6 +24,8 @@ import com.nousfercorp.triferNoter.importer.JobKind
 import com.nousfercorp.triferNoter.importer.PendingJobs
 import com.nousfercorp.triferNoter.util.WorkPower
 import com.nousfercorp.triferNoter.util.ProcessLog
+import com.nousfercorp.triferNoter.importer.Checkpoints
+import com.nousfercorp.triferNoter.importer.JobEnd
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
@@ -92,7 +94,10 @@ class SpeakerService : Service() {
                 }
                 pending.incrementAndGet()
                 acquireWakeLock()
-                ImportController.begin(id, JobKind.SPEAKERS)
+                // Kartu kemajuan dimulai dari titik simpan (pemetaan sama dengan laporan kemajuan di bawah).
+                val saved = PendingJobs.savedFraction(this, id, JobKind.SPEAKERS)
+                if (saved > 0f) ProcessLog.log("pembicara", "id=$id ada titik simpan ${(saved * 100).toInt()}%")
+                ImportController.begin(id, JobKind.SPEAKERS, if (saved > 0f) 0.01f + saved * 0.94f else 0f)
                 queue.trySend(id)
                 startWorker()
                 return START_REDELIVER_INTENT
@@ -142,6 +147,7 @@ class SpeakerService : Service() {
         ImportController.set(id, 0.01f, JobKind.SPEAKERS)
         var keepForResume = false
         var heldHeavy = false
+        var success = false
         try {
             // Notula 0.2.11: tunggu giliran bila Rapikan sedang berjalan.
             heldHeavy = WorkPower.acquireHeavy(
@@ -252,6 +258,7 @@ class SpeakerService : Service() {
                 db.speakerDao().clearNames(id)
                 names.forEach { db.speakerDao().upsertName(it) }
             }
+            success = true
         } catch (e: CancellationException) {
             // Dihentikan sistem (bukan Batal): simpan untuk dilanjutkan.
             keepForResume = !(id in cancelled || ImportController.isCancelled(id))
@@ -260,7 +267,18 @@ class SpeakerService : Service() {
         } finally {
             ProcessLog.log("pembicara", "proses id=$id selesai: lanjutNanti=$keepForResume galat=${error ?: "-"}")
             if (heldHeavy) WorkPower.releaseHeavy()
-            if (!keepForResume) PendingJobs.remove(this@SpeakerService, id, JobKind.SPEAKERS)
+            // Notula 0.2.13: titik simpan hanya dihapus bila berhasil atau pengguna memilih buang kemajuan.
+            val end = JobEnd.of(
+                success = success,
+                userCancelled = id in cancelled || ImportController.isCancelled(id),
+                discardRequested = PendingJobs.takeDiscardRequest(this@SpeakerService, id, JobKind.SPEAKERS),
+                failed = error != null,
+            )
+            when {
+                !end.keepCheckpoint -> PendingJobs.discard(this@SpeakerService, id, JobKind.SPEAKERS)
+                !end.autoResume -> PendingJobs.remove(this@SpeakerService, id, JobKind.SPEAKERS)
+            }
+            ProcessLog.log("pembicara", "id=$id berakhir: $end, titik simpan ${if (end.keepCheckpoint) "disimpan" else "dihapus"}")
             withContext(NonCancellable + Dispatchers.IO) {
                 error?.let { msg ->
                     db.recordingDao().getById(id)?.let { r ->
@@ -273,47 +291,24 @@ class SpeakerService : Service() {
         }
     }
 
-    /** Notula 0.2.11: titik simpan Kenali pembicara per jendela 10 menit. */
+    /** Notula 0.2.11: titik simpan Kenali pembicara per jendela (0.2.13: jendela 3 menit). */
     private fun saveCheckpoint(id: Long, audio: File, shift: Float, st: LabelerState) {
         runCatching {
-            val bos = ByteArrayOutputStream()
-            DataOutputStream(bos).use { o ->
-                o.writeInt(CHECKPOINT_MAGIC)
-                o.writeLong(audio.length())
-                o.writeFloat(shift)
-                o.writeLong(st.offset)
-                o.writeInt(st.spans.size)
-                for (sp in st.spans) {
-                    o.writeLong(sp.startMs)
-                    o.writeLong(sp.endMs)
-                    o.writeInt(sp.speaker)
-                }
-                o.writeInt(st.centroids.size)
-                for ((i, c) in st.centroids.withIndex()) {
-                    o.writeInt(st.weights.getOrElse(i) { 1 })
-                    o.writeInt(c.size)
-                    for (x in c) o.writeFloat(x)
-                }
-            }
-            PendingJobs.writeCheckpoint(this, id, JobKind.SPEAKERS, bos.toByteArray())
+            PendingJobs.writeCheckpoint(
+                this, id, JobKind.SPEAKERS, Checkpoints.encodeSpeakers(Checkpoints.Speakers(audio.length(), shift, st)),
+            )
         }
     }
 
-    private fun loadCheckpoint(id: Long, audio: File, shift: Float): LabelerState? = runCatching {
-        val f = PendingJobs.checkpoint(this, id, JobKind.SPEAKERS)
-        if (!f.exists()) return null
-        DataInputStream(ByteArrayInputStream(f.readBytes())).use { i ->
-            if (i.readInt() != CHECKPOINT_MAGIC || i.readLong() != audio.length() || i.readFloat() != shift) return null
-            val offset = i.readLong()
-            val spans = List(i.readInt()) { SpeakerSpan(i.readLong(), i.readLong(), i.readInt()) }
-            val weights = ArrayList<Int>()
-            val centroids = List(i.readInt()) {
-                weights += i.readInt()
-                FloatArray(i.readInt()) { i.readFloat() }
-            }
-            LabelerState(offset, spans, centroids, weights)
+    private fun loadCheckpoint(id: Long, audio: File, shift: Float): LabelerState? {
+        val c = PendingJobs.readCheckpoint(this, id, JobKind.SPEAKERS)?.let(Checkpoints::decodeSpeakers) ?: return null
+        if (c.wavLength != audio.length() || c.shift != shift) {
+            ProcessLog.log("pembicara", "id=$id titik simpan tidak cocok dengan audio, mulai dari awal")
+            return null
         }
-    }.getOrNull()
+        ProcessLog.log("pembicara", "id=$id melanjutkan dari ${(c.fraction * 100).toInt()}% (${c.state.spans.size} rentang bicara)")
+        return c.state
+    }
 
     private fun createChannel() {
         val nm = getSystemService(NotificationManager::class.java)
@@ -387,7 +382,6 @@ class SpeakerService : Service() {
         private const val NOTIF_ID = 1004
         /** Proses dianggap macet bila tidak ada kemajuan selama ini. */
         private const val STALL_TIMEOUT_MS = 15L * 60 * 1000
-        private const val CHECKPOINT_MAGIC = 0x4E535031 // "NSP1"
         const val ACTION_LABEL = "com.nousfercorp.triferNoter.action.SPEAKERS"
         const val ACTION_CANCEL = "com.nousfercorp.triferNoter.action.SPEAKERS_CANCEL"
         const val EXTRA_ID = "recording_id"
