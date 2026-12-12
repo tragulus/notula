@@ -48,11 +48,17 @@ class LiveTranscriber(
      * Batas tunggu kini mengikuti panjang antrean (bukan 2 menit tetap) supaya bagian yang direkam saat layar
      * terkunci tidak terbuang ketika rekaman dihentikan.
      */
-    suspend fun finish(timeoutMs: Long = finishTimeoutMs()) {
+    suspend fun finish(timeoutMs: Long = finishTimeoutMs()): Boolean {
         queue.close()
         val done = withTimeoutOrNull(timeoutMs) { job?.join() }
         if (done == null) job?.cancel()
+        // Notula 0.2.13: false = transkrip belum mencakup seluruh audio (batas tunggu habis atau mesin gagal);
+        // sisanya dilanjutkan dari berkas WAV oleh ImportService.
+        return done != null && completed
     }
+
+    @Volatile
+    private var completed = false
 
     private fun finishTimeoutMs(): Long =
         (MIN_FINISH_MS + pendingMs() * 2).coerceAtMost(MAX_FINISH_MS)
@@ -84,6 +90,7 @@ class LiveTranscriber(
                 }
             }
             handle(asr.finish())
+            completed = true
         } catch (t: Throwable) {
             RecordingController.update {
                 it.copy(liveStatus = LiveStatus.ERROR, liveError = t.message ?: t.javaClass.simpleName)

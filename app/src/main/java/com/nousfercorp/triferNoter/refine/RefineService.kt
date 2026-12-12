@@ -33,6 +33,8 @@ import com.nousfercorp.triferNoter.importer.JobKind
 import com.nousfercorp.triferNoter.importer.PendingJobs
 import com.nousfercorp.triferNoter.util.WorkPower
 import com.nousfercorp.triferNoter.util.ProcessLog
+import com.nousfercorp.triferNoter.importer.Checkpoints
+import com.nousfercorp.triferNoter.importer.JobEnd
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
@@ -114,7 +116,9 @@ class RefineService : Service() {
                 }
                 pending.incrementAndGet()
                 acquireWakeLock()
-                ImportController.begin(id, JobKind.REFINE)
+                val saved = PendingJobs.savedFraction(this, id, JobKind.REFINE)
+                if (saved > 0f) ProcessLog.log("rapikan", "id=$id ada titik simpan ${(saved * 100).toInt()}%")
+                ImportController.begin(id, JobKind.REFINE, saved)
                 queue.trySend(id)
                 startWorker()
                 return START_REDELIVER_INTENT
@@ -321,7 +325,20 @@ class RefineService : Service() {
                     "macet=${stalled.get()} galat=${error ?: "-"}",
             )
             if (heldHeavy) WorkPower.releaseHeavy()
-            if (!keepForResume) PendingJobs.remove(this@RefineService, id, JobKind.REFINE)
+            // Notula 0.2.13: titik simpan hanya dihapus bila berhasil atau pengguna memilih buang kemajuan. Penjaga
+            // macet, galat, dan Batal biasa menyimpannya; menjalankan Rapikan lagi melanjutkan dari situ.
+            val userCancelled = (id in cancelled || ImportController.isCancelled(id)) && !stalled.get()
+            val end = JobEnd.of(
+                success = replaced,
+                userCancelled = userCancelled,
+                discardRequested = PendingJobs.takeDiscardRequest(this@RefineService, id, JobKind.REFINE),
+                failed = error != null || stalled.get(),
+            )
+            when {
+                !end.keepCheckpoint -> PendingJobs.discard(this@RefineService, id, JobKind.REFINE)
+                !end.autoResume -> PendingJobs.remove(this@RefineService, id, JobKind.REFINE)
+            }
+            ProcessLog.log("rapikan", "id=$id berakhir: $end, titik simpan ${if (end.keepCheckpoint) "disimpan" else "dihapus"}")
             if (stalled.get()) error = getString(R.string.refine_error_stalled, STALL_TIMEOUT_MS / 60_000)
             withContext(NonCancellable + Dispatchers.IO) {
                 engine?.let { runCatching { it.close() } }
@@ -393,36 +410,24 @@ class RefineService : Service() {
     /** Notula 0.2.11: titik simpan Rapikan = potongan berikutnya + segmen yang sudah jadi. */
     private fun saveCheckpoint(id: Long, chunkCount: Int, next: Int, fresh: List<Segment>) {
         runCatching {
-            val bos = ByteArrayOutputStream()
-            DataOutputStream(bos).use { o ->
-                o.writeInt(CHECKPOINT_MAGIC)
-                o.writeInt(chunkCount)
-                o.writeInt(next)
-                o.writeInt(fresh.size)
-                for (f in fresh) {
-                    o.writeLong(f.startMs)
-                    o.writeLong(f.endMs)
-                    o.writeUTF(f.text.take(MAX_UTF_CHARS))
-                }
-            }
-            PendingJobs.writeCheckpoint(this, id, JobKind.REFINE, bos.toByteArray())
+            val bytes = Checkpoints.encodeRefine(
+                Checkpoints.Refine(chunkCount, next, fresh.map { Checkpoints.RefineSeg(it.startMs, it.endMs, it.text) }),
+            )
+            PendingJobs.writeCheckpoint(this, id, JobKind.REFINE, bytes)
         }.onFailure { Log.w(TAG, "titik simpan gagal: ${it.message}") }
     }
 
-    /** Mengembalikan indeks potongan untuk mulai (0 bila tidak ada titik simpan yang cocok). */
-    private fun loadCheckpoint(id: Long, chunkCount: Int, into: MutableList<Segment>): Int = runCatching {
-        val f = PendingJobs.checkpoint(this, id, JobKind.REFINE)
-        if (!f.exists()) return 0
-        DataInputStream(ByteArrayInputStream(f.readBytes())).use { i ->
-            if (i.readInt() != CHECKPOINT_MAGIC || i.readInt() != chunkCount) return 0
-            val next = i.readInt()
-            val n = i.readInt()
-            val segs = ArrayList<Segment>(n)
-            repeat(n) { segs += Segment(recordingId = id, startMs = i.readLong(), endMs = i.readLong(), text = i.readUTF()) }
-            into += segs
-            next.coerceIn(0, chunkCount)
+    /** Mengembalikan potongan pertama yang belum diproses; segmen yang sudah jadi ditambahkan ke [into]. */
+    private fun loadCheckpoint(id: Long, chunkCount: Int, into: MutableList<Segment>): Int {
+        val c = PendingJobs.readCheckpoint(this, id, JobKind.REFINE)?.let(Checkpoints::decodeRefine) ?: return 0
+        if (c.chunkCount != chunkCount) {
+            ProcessLog.log("rapikan", "id=$id titik simpan tidak cocok (${c.chunkCount} vs $chunkCount potongan), mulai dari awal")
+            return 0
         }
-    }.getOrDefault(0)
+        c.segments.forEach { into += Segment(recordingId = id, startMs = it.startMs, endMs = it.endMs, text = it.text) }
+        ProcessLog.log("rapikan", "id=$id melanjutkan dari potongan ${c.next}/$chunkCount (${(c.fraction * 100).toInt()}%), ${c.segments.size} segmen")
+        return c.next
+    }
 
     private fun readFloat(raf: RandomAccessFile, startSample: Int, n: Int): FloatArray {
         val bytes = ByteArray(n * 2)
@@ -519,10 +524,8 @@ class RefineService : Service() {
         /** Segmen dengan kurang dari 0,2 dtk suara di rentang waktunya dibuang. */
 
         private const val TAG = "Refine"
-        private const val CHECKPOINT_MAGIC = 0x4E525031 // "NRP1"
         private const val CHECKPOINT_EVERY_MS = 15_000L
         private const val PROGRESS_LOG_MS = 60_000L
-        private const val MAX_UTF_CHARS = 10_000
 
         const val ACTION_REFINE = "com.nousfercorp.triferNoter.action.REFINE"
         const val ACTION_CANCEL = "com.nousfercorp.triferNoter.action.REFINE_CANCEL"

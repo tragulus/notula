@@ -30,6 +30,7 @@ import com.nousfercorp.triferNoter.data.db.Recording
 import com.nousfercorp.triferNoter.data.db.RecordingStatus
 import com.nousfercorp.triferNoter.data.db.Segment
 import com.nousfercorp.triferNoter.recording.RecordingLimits
+import com.nousfercorp.triferNoter.util.ProcessLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -52,10 +53,9 @@ import java.util.concurrent.atomic.AtomicInteger
  */
 class ImportService : Service() {
 
-    private data class ImportJob(val uri: Uri, val recordingId: Long)
-
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-    private val jobs = Channel<ImportJob>(Channel.UNLIMITED)
+    private val jobs = Channel<Long>(Channel.UNLIMITED)
+    private val queued = ConcurrentHashMap.newKeySet<Long>()
     private val pending = AtomicInteger(0)
     private val cancelled = ConcurrentHashMap.newKeySet<Long>()
     private var workerStarted = false
@@ -70,38 +70,73 @@ class ImportService : Service() {
         when (intent?.action) {
             ACTION_IMPORT -> {
                 val uri = intent.data ?: run { stopIfIdle(); return START_NOT_STICKY }
+                if (!startFg()) { stopIfIdle(); return START_NOT_STICKY }
                 pending.incrementAndGet()
-                createChannel()
-                ServiceCompat.startForeground(
-                    this, NOTIF_ID, buildNotification(getString(R.string.import_notif_preparing), -1, 0L),
-                    com.nousfercorp.triferNoter.util.WorkPower.processingServiceType(),
-                )
                 acquireWakeLock()
-                com.nousfercorp.triferNoter.util.ProcessLog.log("impor", "mulai impor; ${com.nousfercorp.triferNoter.util.ProcessLog.briefState(this)}")
+                ProcessLog.log("impor", "mulai impor; ${ProcessLog.briefState(this)}")
                 scope.launch(Dispatchers.IO) {
                     val id = createRow(uri)
-                    jobs.send(ImportJob(uri, id))
+                    // Notula 0.2.13: dicatat dulu, agar impor yang terputus bisa diulang/dilanjutkan.
+                    PendingJobs.setImportSource(this@ImportService, id, uri.toString())
+                    PendingJobs.add(this@ImportService, id, JobKind.TRANSCRIBE)
+                    queued.add(id)
+                    jobs.send(id)
                 }
                 startWorker()
             }
-            ACTION_CANCEL -> cancelled.add(intent.getLongExtra(EXTRA_ID, 0L))
+            ACTION_CONTINUE -> {
+                // Notula 0.2.13: lanjutkan transkripsi pertama (impor atau rekaman) dari segmen terakhir yang tersimpan.
+                val id = intent.getLongExtra(EXTRA_ID, 0L)
+                val started = startFg()
+                val stale = (flags and START_FLAG_REDELIVERY) != 0 && !PendingJobs.contains(this, id, JobKind.TRANSCRIBE)
+                ProcessLog.log("impor", "lanjutkan id=$id fg=$started basi=$stale ganda=${id in queued}")
+                if (id <= 0 || !started || stale || !queued.add(id)) {
+                    stopIfIdle()
+                    return START_NOT_STICKY
+                }
+                pending.incrementAndGet()
+                acquireWakeLock()
+                ImportController.begin(id, JobKind.TRANSCRIBE)
+                jobs.trySend(id)
+                startWorker()
+                return START_REDELIVER_INTENT
+            }
+            ACTION_CANCEL -> {
+                val id = intent.getLongExtra(EXTRA_ID, 0L)
+                ProcessLog.log("impor", "Batal id=$id")
+                cancelled.add(id)
+            }
             else -> stopIfIdle()
         }
         return START_NOT_STICKY
     }
 
+    private fun startFg(): Boolean {
+        createChannel()
+        return runCatching {
+            ServiceCompat.startForeground(
+                this, NOTIF_ID, buildNotification(getString(R.string.import_notif_preparing), -1, 0L),
+                com.nousfercorp.triferNoter.util.WorkPower.processingServiceType(),
+            )
+        }.isSuccess
+    }
+
     private fun stopIfIdle() {
-        if (pending.get() == 0) stopSelf()
+        if (pending.get() == 0) {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+        }
     }
 
     private fun startWorker() {
         if (workerStarted) return
         workerStarted = true
         scope.launch {
-            for (job in jobs) {
+            for (id in jobs) {
                 try {
-                    process(job)
+                    process(id)
                 } finally {
+                    queued.remove(id)
                     if (pending.decrementAndGet() <= 0) {
                         releaseWakeLock()
                         stopForeground(STOP_FOREGROUND_REMOVE)
@@ -121,7 +156,7 @@ class ImportService : Service() {
                 createdAt = System.currentTimeMillis(),
                 status = RecordingStatus.MENTRANSKRIP.name,
             ),
-        ).also { ImportController.set(it, 0f) }
+        ).also { ImportController.begin(it, JobKind.TRANSCRIBE) }
     }
 
     private fun displayName(uri: Uri): String? = runCatching {
@@ -130,120 +165,183 @@ class ImportService : Service() {
         }
     }.getOrNull() ?: uri.lastPathSegment
 
-    // ---------------------------------------------------------------- proses satu berkas
+    // ---------------------------------------------------------------- proses satu rekaman
 
-    private suspend fun process(job: ImportJob) {
-        val id = job.recordingId
+    private fun isCancelled(id: Long) = id in cancelled || ImportController.isCancelled(id)
+
+    /**
+     * Notula 0.2.13: dua tahap. (1) Bila berkas impor belum selesai didekode, dekode utuh ke WAV (cepat).
+     * (2) Transkripsi dari WAV, mulai dari akhir segmen terakhir yang sudah tersimpan. Segmen disimpan satu per
+     * satu, jadi bila HP menghentikan Notula di tengah jalan, proses berikutnya melanjutkan dari situ, bukan dari 0.
+     */
+    private suspend fun process(id: Long) {
         val dao = db.recordingDao()
-        val rec = dao.getById(id) ?: run { ImportController.clear(id); return }
-        if (id in cancelled || ImportController.isCancelled(id)) { // dibatalkan sebelum sempat mulai
-            dao.delete(rec)
-            cancelled.remove(id)
-            ImportController.clear(id)
-            return
-        }
-
+        val rec = dao.getById(id) ?: run { ImportController.clear(id); PendingJobs.discard(this, id, JobKind.TRANSCRIBE); return }
         val ctx = currentCoroutineContext()
-        var writer: WavWriter? = null
         var asr: StreamingAsr? = null
         var error: String? = null
-        var segmentCount = 0
+        var success = false
+        var newSegments = 0
         var lastNotify = 0L
-        var samplesSincePatch = 0L
-
-        val glossary = Glossary.load(db)
-
-        suspend fun save(e: AsrEvent) {
-            if (e is AsrEvent.Final) {
-                db.segmentDao().insert(Segment(recordingId = id, startMs = e.startMs, endMs = e.endMs, text = glossary.apply(e.text)))
-                segmentCount++
-            }
-        }
 
         try {
             val store = container.modelStore
             if (!store.isInstalled()) throw IllegalStateException(getString(R.string.import_error_no_model))
+            dao.update(rec.copy(status = RecordingStatus.MENTRANSKRIP.name, error = null))
 
-            val decoder = AudioFileDecoder(this)
-            val info = decoder.probe(job.uri)
-            if (info.durationMs > 0) {
-                val need = info.durationMs * BYTES_PER_MS + RecordingLimits.MIN_FREE_BYTES
-                if (StatFs(filesDir.absolutePath).availableBytes < need) {
-                    throw IllegalStateException(getString(R.string.import_error_storage))
+            // ---- tahap 1: dekode berkas impor ke WAV
+            val source = PendingJobs.importSource(this, id)
+            var wav = rec.audioPath?.let(::File)
+            if (source != null) {
+                wav = decodeToWav(id, Uri.parse(source), rec.title)
+                PendingJobs.setImportSource(this, id, null)
+                ProcessLog.log("impor", "id=$id dekode selesai")
+            }
+            val audio = wav?.takeIf { it.exists() } ?: throw IllegalStateException(getString(R.string.refine_error_no_audio))
+            if (isCancelled(id)) return
+
+            // ---- tahap 2: transkripsi dari WAV
+            val totalSamples = ((audio.length() - WAV_HEADER) / 2).coerceAtLeast(0L)
+            val existing = db.segmentDao().getAll(id)
+            val startSample = Checkpoints.transcriptResumeSample(existing.map { it.endMs }, totalSamples)
+            if (startSample > 0) {
+                val f = startSample.toFloat() / totalSamples.coerceAtLeast(1L)
+                ImportController.resumed(id, JobKind.TRANSCRIBE, overall(f))
+                ProcessLog.log("impor", "id=$id melanjutkan transkripsi dari ${(f * 100).toInt()}% (${existing.size} segmen tersimpan)")
+            }
+            val glossary = Glossary.load(db)
+            val baseMs = startSample * 1000L / SAMPLE_RATE
+            asr = withContext(Dispatchers.IO) { StreamingAsr(store.dir) }
+            val engine = asr
+
+            suspend fun save(events: List<AsrEvent>) {
+                for (e in events) {
+                    if (e is AsrEvent.Final) {
+                        db.segmentDao().insert(
+                            Segment(recordingId = id, startMs = baseMs + e.startMs, endMs = baseMs + e.endMs, text = glossary.apply(e.text)),
+                        )
+                        newSegments++
+                    }
                 }
-                dao.getById(id)?.let { dao.update(it.copy(durationMs = info.durationMs)) }
             }
 
-            val file = File(File(filesDir, "recordings").apply { mkdirs() }, "$id.wav")
-            writer = WavWriter(file)
-            dao.getById(id)?.let { dao.update(it.copy(audioPath = file.absolutePath)) }
-            asr = withContext(Dispatchers.IO) { StreamingAsr(store.dir) }
-
-            val w = writer
-            val engine = asr
-            decoder.decode(
-                uri = job.uri,
-                isActive = { ctx.isActive && id !in cancelled && !ImportController.isCancelled(id) },
-                onProgress = { p ->
-                    ImportController.set(id, p)
-                    val now = System.nanoTime() / 1_000_000
+            var lastLog = android.os.SystemClock.elapsedRealtime()
+            java.io.RandomAccessFile(audio, "r").use { raf ->
+                val buf = ShortArray(ASR_BLOCK_SAMPLES)
+                val bytes = ByteArray(ASR_BLOCK_SAMPLES * 2)
+                var pos = startSample
+                raf.seek(WAV_HEADER + pos * 2)
+                while (pos < totalSamples) {
+                    if (!ctx.isActive || isCancelled(id)) break
+                    val n = minOf(ASR_BLOCK_SAMPLES.toLong(), totalSamples - pos).toInt()
+                    raf.readFully(bytes, 0, n * 2)
+                    java.nio.ByteBuffer.wrap(bytes, 0, n * 2).order(java.nio.ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(buf, 0, n)
+                    save(engine.accept(buf, n))
+                    pos += n
+                    val f = pos.toFloat() / totalSamples
+                    ImportController.set(id, overall(f), JobKind.TRANSCRIBE)
+                    val now = android.os.SystemClock.elapsedRealtime()
                     if (now - lastNotify >= 1_000) {
                         lastNotify = now
-                        notify(buildNotification(rec.title, (p * 100).toInt(), id))
+                        notify(buildNotification(rec.title, (overall(f) * 100).toInt(), id))
                     }
-                },
-            ) { buf, n ->
-                w.write(buf, n)
-                samplesSincePatch += n
-                if (samplesSincePatch >= PATCH_EVERY_SAMPLES) {
-                    w.patchHeader()
-                    samplesSincePatch = 0
+                    if (now - lastLog >= 60_000) {
+                        lastLog = now
+                        ProcessLog.log("impor", "id=$id ${(f * 100).toInt()}%; ${ProcessLog.briefState(this)}")
+                    }
                 }
-                // Umpankan per 100 ms seperti rekaman langsung. Blok yang lebih besar membuat deteksi jeda pendek
-                // terlewat (terukur: WER 10,7% vs 6,7%).
-                var o = 0
-                while (o < n) {
-                    val m = minOf(ASR_BLOCK_SAMPLES, n - o)
-                    val sub = if (o == 0 && m == n) buf else buf.copyOfRange(o, o + m)
-                    for (e in engine.accept(sub, m)) save(e)
-                    o += m
+                if (pos >= totalSamples && ctx.isActive && !isCancelled(id)) {
+                    save(engine.finish())
+                    success = true
                 }
             }
-
-            if (id !in cancelled && !ImportController.isCancelled(id)) for (e in engine.finish()) save(e)
+            if (!success && !isCancelled(id)) throw CancellationException("dihentikan sistem")
         } catch (e: CancellationException) {
-            cancelled.add(id)
+            // Dihentikan sistem (bukan Batal): tetap tercatat untuk dilanjutkan.
         } catch (e: UnsupportedAudioException) {
             error = e.message
         } catch (t: Throwable) {
             error = t.message ?: t.javaClass.simpleName
         } finally {
+            val userCancelled = isCancelled(id)
+            val end = JobEnd.of(success = success, userCancelled = userCancelled, discardRequested = false, failed = error != null)
+            when {
+                end == JobEnd.SUCCESS -> PendingJobs.discard(this, id, JobKind.TRANSCRIBE)
+                !end.autoResume -> PendingJobs.remove(this, id, JobKind.TRANSCRIBE)
+            }
+            ProcessLog.log("impor", "id=$id berakhir: $end, segmen baru=$newSegments, galat=${error ?: "-"}")
             withContext(NonCancellable + Dispatchers.IO) {
-                val duration = writer?.durationMs ?: 0L
                 runCatching { asr?.close() }
-                runCatching { writer?.close() }
-                val wasCancelled = id in cancelled || ImportController.isCancelled(id)
+                val total = db.segmentDao().getAll(id).size
                 db.recordingDao().getById(id)?.let { r ->
                     val status = when {
-                        wasCancelled -> RecordingStatus.TERHENTI
-                        error != null && segmentCount == 0 -> RecordingStatus.GAGAL
-                        error != null -> RecordingStatus.TERHENTI
-                        else -> RecordingStatus.SELESAI
+                        success -> RecordingStatus.SELESAI
+                        error != null && total == 0 -> RecordingStatus.GAGAL
+                        else -> RecordingStatus.TERHENTI
                     }
                     val note = when {
                         error != null -> error
-                        !wasCancelled && segmentCount == 0 -> getString(R.string.import_no_speech)
+                        success && total == 0 -> getString(R.string.import_no_speech)
                         else -> null
                     }
-                    db.recordingDao().update(
-                        r.copy(durationMs = if (duration > 0) duration else r.durationMs, status = status.name, error = note),
-                    )
+                    db.recordingDao().update(r.copy(status = status.name, error = note))
                 }
                 cancelled.remove(id)
                 ImportController.clear(id)
             }
         }
     }
+
+    /** Dekode utuh berkas impor ke files/recordings/<id>.wav. Kemajuan dekode = 0..5% kartu. */
+    private suspend fun decodeToWav(id: Long, uri: Uri, title: String): File {
+        val ctx = currentCoroutineContext()
+        val dao = db.recordingDao()
+        val decoder = AudioFileDecoder(this)
+        val info = decoder.probe(uri)
+        if (info.durationMs > 0) {
+            val need = info.durationMs * BYTES_PER_MS + RecordingLimits.MIN_FREE_BYTES
+            if (StatFs(filesDir.absolutePath).availableBytes < need) {
+                throw IllegalStateException(getString(R.string.import_error_storage))
+            }
+            dao.getById(id)?.let { dao.update(it.copy(durationMs = info.durationMs)) }
+        }
+        val file = File(File(filesDir, "recordings").apply { mkdirs() }, "$id.wav")
+        // Dekode ulang selalu dari awal; audionya sama, jadi segmen yang sudah tersimpan tetap berlaku.
+        dao.getById(id)?.let { dao.update(it.copy(audioPath = file.absolutePath)) }
+        var lastNotify = 0L
+        var sincePatch = 0L
+        val w = WavWriter(file)
+        try {
+            decoder.decode(
+                uri = uri,
+                isActive = { ctx.isActive && !isCancelled(id) },
+                onProgress = { p ->
+                    ImportController.set(id, p * DECODE_SHARE, JobKind.TRANSCRIBE)
+                    val now = System.nanoTime() / 1_000_000
+                    if (now - lastNotify >= 1_000) {
+                        lastNotify = now
+                        notify(buildNotification(title, (p * DECODE_SHARE * 100).toInt(), id))
+                    }
+                },
+            ) { buf, n ->
+                w.write(buf, n)
+                sincePatch += n
+                if (sincePatch >= PATCH_EVERY_SAMPLES) {
+                    w.patchHeader()
+                    sincePatch = 0
+                }
+            }
+        } finally {
+            val d = w.durationMs
+            runCatching { w.close() }
+            dao.getById(id)?.let { dao.update(it.copy(durationMs = if (d > 0) d else it.durationMs)) }
+        }
+        if (!ctx.isActive || isCancelled(id)) throw CancellationException("dekode dihentikan")
+        return file
+    }
+
+    /** Kemajuan transkripsi (0..1) → kemajuan kartu (setelah 5% dekode). */
+    private fun overall(f: Float) = DECODE_SHARE + (1f - DECODE_SHARE) * f.coerceIn(0f, 1f)
 
     // ---------------------------------------------------------------- notifikasi & wake lock
 
@@ -298,7 +396,7 @@ class ImportService : Service() {
     }
 
     override fun onDestroy() {
-        com.nousfercorp.triferNoter.util.ProcessLog.log("impor", "layanan berhenti (onDestroy), antrean=${pending.get()}")
+        ProcessLog.log("impor", "layanan berhenti (onDestroy), antrean=${pending.get()}")
         releaseWakeLock()
         scope.cancel()
         super.onDestroy()
@@ -310,9 +408,13 @@ class ImportService : Service() {
         private const val BYTES_PER_MS = 32L // 16 kHz x 2 byte
         private const val ASR_BLOCK_SAMPLES = 1_600 // 100 ms
         private const val PATCH_EVERY_SAMPLES = 16_000L * 30
+        private const val WAV_HEADER = 44L
+        private const val SAMPLE_RATE = 16_000
+        private const val DECODE_SHARE = 0.05f
 
         const val ACTION_IMPORT = "com.nousfercorp.triferNoter.action.IMPORT"
         const val ACTION_CANCEL = "com.nousfercorp.triferNoter.action.IMPORT_CANCEL"
+        const val ACTION_CONTINUE = "com.nousfercorp.triferNoter.action.IMPORT_CONTINUE"
         const val EXTRA_ID = "recording_id"
 
         fun enqueue(context: Context, uri: Uri) {
@@ -322,6 +424,15 @@ class ImportService : Service() {
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             i.clipData = ClipData.newRawUri("", uri)
             ContextCompat.startForegroundService(context, i)
+        }
+
+        /** Notula 0.2.13: lanjutkan transkripsi pertama dari segmen terakhir yang tersimpan. */
+        fun continueTranscript(context: Context, recordingId: Long) {
+            PendingJobs.add(context, recordingId, JobKind.TRANSCRIBE)
+            ContextCompat.startForegroundService(
+                context,
+                Intent(context, ImportService::class.java).setAction(ACTION_CONTINUE).putExtra(EXTRA_ID, recordingId),
+            )
         }
 
         fun cancel(context: Context, recordingId: Long) {

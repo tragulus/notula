@@ -5,6 +5,29 @@ Nousfercorp (rilis 1.3, lisensi Apache-2.0). Lisensi dan atribusi asli dipertaha
 lihat `LICENSE`, `NOTICE`, dan layar Tentang/kredit di dalam aplikasi. Berkas ini mencatat
 perubahan yang dibuat di fork ini, sesuai ketentuan Apache License 2.0.
 
+## 0.2.13 — Proses yang terhenti dilanjutkan, tidak mulai dari 0 (12 Desember 2026)
+
+Versi 0.2.13 (versionCode 17).
+
+- **Yang rusak di 0.2.11–0.2.12**: titik simpan Rapikan dan Kenali pembicara dihapus setiap kali proses berakhir tanpa
+  hasil, kecuali saat proses mati mendadak. Jadi bila penjaga macet menghentikan proses (di 0.2.11 hal ini terjadi
+  begitu layar dinyalakan lagi setelah CPU tertidur), bila ada galat, atau bila Batal ditekan, kemajuan hilang dan
+  proses berikutnya mulai dari 0. Kini titik simpan hanya dihapus bila proses berhasil, atau bila pengguna memilih
+  **Buang** di dialog Batal (`importer/Checkpoints.kt`, `JobEnd`).
+- **Batal** menanyakan: Simpan kemajuan / Buang / Kembali. Tombol Batal di notifikasi dan "Hentikan semua proses"
+  selalu menyimpan kemajuan.
+- **Kartu kemajuan** mulai dari titik simpan, dengan tulisan "Melanjutkan dari X%, bukan dari awal".
+- **Kenali pembicara**: jendela 10 → 3 menit, sehingga paling banyak ±3 menit audio yang diulang setelah terputus.
+- **Transkripsi pertama** (impor dan rekaman langsung) kini bisa dilanjutkan: impor didekode utuh ke WAV dulu, lalu
+  ditranskripsi dari WAV mulai dari akhir segmen terakhir yang tersimpan. Rekaman yang terputus (proses dimatikan saat
+  merekam atau saat menyelesaikan sisa teks) dan rekaman yang transkrip langsungnya tertinggal saat dihentikan
+  dilanjutkan otomatis; rekaman yang berstatus Terhenti mendapat tombol **Lanjutkan transkripsi**.
+- Status Finalisasi yang terputus kini dipulihkan juga saat aplikasi dibuka.
+- Uji JVM `ResumeTest` (dijalankan di CI Build APK): proses "dimatikan" di tengah lalu dijalankan lagi, untuk Rapikan,
+  Kenali pembicara, dan transkripsi pertama; hasilnya harus sama dengan proses yang tidak terputus.
+- Log proses mencatat titik simpan yang ditemukan, titik lanjut, dan apakah kemajuan disimpan atau dihapus.
+- Versi Mac ikut 0.2.13.
+
 ## 0.2.12 — Log proses, Mode proses, dan penjaga macet yang keliru (12 Desember 2026)
 
 Versi 0.2.12 (versionCode 16).

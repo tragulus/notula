@@ -51,6 +51,10 @@ jobs:
       - name: Build debug APK
         run: chmod +x gradlew && ./gradlew :app:assembleDebug --stacktrace
 
+      # Notula 0.2.13: uji lanjut-dari-titik-simpan (proses dimatikan di tengah lalu dijalankan lagi).
+      - name: Uji lanjut proses
+        run: ./gradlew :app:testDebugUnitTest --tests "com.nousfercorp.triferNoter.ResumeTest" --stacktrace
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:

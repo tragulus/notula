@@ -47,7 +47,7 @@ class NoterApp : Application() {
         container = AppContainer(this)
         com.nousfercorp.triferNoter.util.ProcessLog.init(this)
         // Pulihkan rekaman yang terputus bila proses sebelumnya dimatikan sistem.
-        appScope.launch { RecordingRecovery.run(container.database) }
+        appScope.launch { RecordingRecovery.run(this@NoterApp, container.database) }
     }
 
     // Notula 0.2.12: catat tekanan memori; sistem bisa menghentikan proses tak lama setelahnya.

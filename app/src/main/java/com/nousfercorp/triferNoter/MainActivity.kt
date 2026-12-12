@@ -227,6 +227,7 @@ class MainActivity : ComponentActivity() {
                                 if (turboState is ModelState.Ready) add("turbo")
                             },
                             onRefineModelChange = container.settings::setRefineModel,
+                            onContinueTranscript = { ImportService.continueTranscript(this@MainActivity, id) },
                         )
                     }
                     composable(
