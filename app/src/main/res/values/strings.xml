@@ -16,7 +16,7 @@
     <string name="spec_cpu_k">Prosesor</string>
     <string name="spec_cpu_v">ARM 64-bit (arm64-v8a)</string>
     <string name="spec_lang_k">Bahasa</string>
-    <string name="spec_lang_v">Indonesia</string>
+    <string name="spec_lang_v">Transkripsi bahasa Indonesia; antarmuka Indonesia atau Inggris</string>
     <string name="spec_limit_k">Batas rekam</string>
     <string name="spec_limit_v">3 jam per rekaman</string>
     <string name="spec_audio_k">Format audio</string>
@@ -427,4 +427,8 @@
     <string name="job_eta">Perkiraan sisa ±%1$s</string>
     <string name="duration_minutes">%1$d menit</string>
     <string name="duration_hours_minutes">%1$d jam %2$d menit</string>
+    <string name="settings_language">Bahasa</string>
+    <string name="settings_language_system">Ikuti HP</string>
+    <string name="settings_language_id">Indonesia</string>
+    <string name="settings_language_en">English</string>
 </resources>
