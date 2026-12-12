@@ -17,6 +17,14 @@ data class SpeakerSpan(val startMs: Long, val endMs: Long, val speaker: Int)
 
 data class LabelResult(val spans: List<SpeakerSpan>, val centroids: List<FloatArray>)
 
+/** Notula 0.2.11: keadaan setelah satu jendela selesai, untuk melanjutkan proses yang terputus. */
+class LabelerState(
+    val offset: Long,
+    val spans: List<SpeakerSpan>,
+    val centroids: List<FloatArray>,
+    val weights: List<Int>,
+)
+
 /**
  * Notula: label pembicara untuk satu berkas WAV 16 kHz mono. Audio diproses per jendela 10 menit agar hemat memori;
  * pembicara antar jendela disatukan lewat kemiripan sidik suara.
@@ -56,15 +64,20 @@ class SpeakerLabeler(
     }
 
     /** [onProgress] menerima 0..1; kembalikan false untuk membatalkan. */
-    fun run(wav: File, onProgress: (Float) -> Boolean): LabelResult? {
+    fun run(
+        wav: File,
+        resume: LabelerState? = null,
+        onWindow: ((LabelerState) -> Unit)? = null,
+        onProgress: (Float) -> Boolean,
+    ): LabelResult? {
         val totalSamples = ((wav.length() - HEADER) / 2).coerceAtLeast(0L)
         if (totalSamples < SAMPLE_RATE) return LabelResult(emptyList(), emptyList())
-        val spans = ArrayList<SpeakerSpan>()
-        val centroids = ArrayList<FloatArray>()
-        val weights = ArrayList<Int>()
+        val spans = ArrayList<SpeakerSpan>(resume?.spans.orEmpty())
+        val centroids = ArrayList<FloatArray>(resume?.centroids.orEmpty())
+        val weights = ArrayList<Int>(resume?.weights.orEmpty())
 
         RandomAccessFile(wav, "r").use { raf ->
-            var offset = 0L
+            var offset = resume?.offset?.coerceIn(0L, totalSamples) ?: 0L
             while (offset < totalSamples) {
                 if (!onProgress(offset.toFloat() / totalSamples)) return null
                 val n = minOf(WINDOW_SAMPLES, totalSamples - offset).toInt()
@@ -121,6 +134,7 @@ class SpeakerLabeler(
                     spans += SpeakerSpan(baseMs + (seg.start * 1000).toLong(), baseMs + (seg.end * 1000).toLong(), g)
                 }
                 offset += n
+                onWindow?.invoke(LabelerState(offset, spans.toList(), centroids.map { it.copyOf() }, weights.toList()))
             }
         }
         onProgress(1f)

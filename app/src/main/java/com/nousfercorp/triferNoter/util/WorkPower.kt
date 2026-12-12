@@ -1,12 +1,16 @@
 package com.nousfercorp.triferNoter.util
 
 import android.content.Context
+import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.PowerManager
 import android.os.Process
 import kotlinx.coroutines.ExecutorCoroutineDispatcher
 import kotlinx.coroutines.asCoroutineDispatcher
+import java.io.File
 import java.util.concurrent.Executors
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.sync.Mutex
 
 /**
  * Notula 0.2.8: menjaga pemrosesan panjang (Rekam, Rapikan, Kenali pembicara, Impor) tetap jalan saat layar mati
@@ -38,4 +42,52 @@ object WorkPower {
         Executors.newSingleThreadExecutor { r ->
             Thread({ boostCurrentThread(); r.run() }, name).apply { isDaemon = true }
         }.asCoroutineDispatcher()
+
+    /**
+     * Notula 0.2.11: jenis layanan latar depan untuk proses panjang. Sejak Android 15 jenis dataSync dibatasi 6 jam
+     * per 24 jam lalu dihentikan sistem; specialUse (Android 14+) tidak punya batas itu.
+     */
+    fun processingServiceType(): Int =
+        if (Build.VERSION.SDK_INT >= 34) ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+        else ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+
+    /**
+     * Notula 0.2.11: jumlah utas untuk mesin berat = jumlah inti di luar gugus paling lambat (maks. 4). Bila satu utas
+     * jatuh ke inti lambat, utas lain di whisper.cpp ikut menunggunya di setiap langkah.
+     */
+    val heavyThreads: Int by lazy {
+        val fallback = Runtime.getRuntime().availableProcessors().coerceIn(2, 4)
+        runCatching {
+            val freqs = File("/sys/devices/system/cpu").listFiles { f -> f.name.matches(Regex("cpu\\d+")) }.orEmpty()
+                .mapNotNull { File(it, "cpufreq/cpuinfo_max_freq").takeIf(File::canRead)?.readText()?.trim()?.toLongOrNull() }
+            if (freqs.size < 2) return@runCatching fallback
+            val slowest = freqs.min()
+            val fast = freqs.count { it > slowest }
+            if (fast == 0) fallback else fast.coerceIn(2, 4)
+        }.getOrDefault(fallback)
+    }
+
+    /**
+     * Notula 0.2.11: Rapikan dan Kenali pembicara bergiliran, tidak berjalan bersamaan. Keduanya memakai semua inti
+     * cepat; bila bersamaan masing-masing melambat dan HP cepat panas (throttling).
+     */
+    private val heavyLock = Mutex()
+
+    /** Tunggu giliran. Mengembalikan false bila [cancelled] menjadi true selama menunggu. */
+    suspend fun acquireHeavy(onWaiting: () -> Unit, cancelled: () -> Boolean): Boolean {
+        var told = false
+        while (!heavyLock.tryLock()) {
+            if (cancelled()) return false
+            if (!told) {
+                told = true
+                onWaiting()
+            }
+            delay(500)
+        }
+        return true
+    }
+
+    fun releaseHeavy() {
+        runCatching { heavyLock.unlock() }
+    }
 }

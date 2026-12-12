@@ -15,6 +15,7 @@ import kotlinx.coroutines.launch
 object Jobs {
     fun cancel(context: Context, id: Long, kind: JobKind) {
         ImportController.cancel(id)
+        PendingJobs.remove(context, id, kind)
         restore(context, id, kind)
         runCatching {
             when (kind) {
@@ -27,6 +28,7 @@ object Jobs {
 
     /** "Hentikan semua proses" di Pengaturan: semua kartu dibersihkan, status macet di basis data dipulihkan. */
     fun cancelAll(context: Context) {
+        PendingJobs.clearAll(context)
         ImportController.cancelAll().forEach { (id, job) ->
             runCatching {
                 when (job.kind) {
@@ -44,6 +46,26 @@ object Jobs {
             }
             dao.getByStatus(RecordingStatus.MENTRANSKRIP.name).forEach {
                 dao.update(it.copy(status = RecordingStatus.TERHENTI.name))
+            }
+        }
+    }
+
+    /**
+     * Notula 0.2.11: dipanggil saat aplikasi dibuka. Rapikan/Kenali pembicara yang terputus karena aplikasi dimatikan
+     * sistem dijalankan lagi dan melanjutkan dari titik simpan.
+     */
+    fun resumePending(context: Context) {
+        for (p in PendingJobs.all(context)) {
+            if (ImportController.isActive(p.id)) continue
+            runCatching {
+                when (p.kind) {
+                    JobKind.REFINE -> RefineService.enqueue(
+                        context, p.id,
+                        p.extra.takeIf { it.isNotBlank() }?.let { m -> runCatching { com.nousfercorp.triferNoter.refine.PromptMode.valueOf(m) }.getOrNull() },
+                    )
+                    JobKind.SPEAKERS -> SpeakerService.enqueue(context, p.id)
+                    JobKind.TRANSCRIBE -> PendingJobs.remove(context, p.id, p.kind)
+                }
             }
         }
     }

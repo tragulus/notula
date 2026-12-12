@@ -379,7 +379,8 @@
     <string name="settings_refine_model_sub">Cepat (Whisper medium) disarankan. Paling teliti (Whisper large-v3-turbo) sedikit lebih akurat, tetapi di HP sekitar 8 kali lebih lama. Unduh model yang dipilih di bawah; yang tidak dipakai boleh dihapus.</string>
     <string name="settings_refine_medium">Cepat</string>
     <string name="settings_refine_turbo">Paling teliti</string>
-    <string name="job_keep_open">Selama proses berjalan dan Notula terbuka, layar dibiarkan menyala agar HP tidak menghentikannya.</string>
+    <string name="job_keep_open">Selama proses berjalan dan Notula terbuka, layar dibiarkan menyala agar HP tidak menghentikannya. Bila HP tetap menghentikan Notula, proses dilanjutkan dari titik terakhir saat Notula dibuka lagi.</string>
+    <string name="job_waiting_other">Menunggu proses lain selesai</string>
     <string name="refine_model_hint_fast">Whisper medium. Disarankan: akurat dan cukup cepat.</string>
     <string name="refine_model_hint_slow">Whisper large-v3-turbo. Sedikit lebih teliti, tetapi di HP sekitar 8 kali lebih lama.</string>
     <!-- Notula 0.2.6 -->
