@@ -37,6 +37,11 @@ data class MeetingData(
     fun speakerName(speaker: Int?): String? =
         speaker?.let { s -> speakerNames.firstOrNull { it.speaker == s }?.name ?: "Pembicara ${s + 1}" }
 
+    /** Notula 0.2.10: nama pembicara yang benar-benar muncul di transkrip, urut pertama kali bicara. */
+    val activeSpeakerNames: List<String>
+        get() = segments.filter { it.text.isNotBlank() }.sortedBy { it.startMs }.mapNotNull { it.speaker }.distinct()
+            .mapNotNull { speakerName(it) }.distinct()
+
     val dateText: String get() = DATE.format(Instant.ofEpochMilli(recording.createdAt).atZone(ZoneId.systemDefault()))
     val durationText: String get() = formatDurationShort(recording.durationMs)
 
@@ -66,7 +71,7 @@ object ExportDocument {
         out += Block.Field("Durasi", d.durationText)
         if (!n?.place.isNullOrBlank()) out += Block.Field("Tempat", n!!.place.trim())
         val participants = n?.participants?.takeIf { it.isNotBlank() }
-            ?: d.speakerNames.map { it.name }.distinct().joinToString(", ").takeIf { it.isNotBlank() }
+            ?: d.activeSpeakerNames.joinToString(", ").takeIf { it.isNotBlank() }
         if (participants != null) out += Block.Field("Peserta", participants.trim())
 
         fun section(title: String, body: String?) {
