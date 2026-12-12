@@ -5,6 +5,83 @@ Nousfercorp (rilis 1.3, lisensi Apache-2.0). Lisensi dan atribusi asli dipertaha
 lihat `LICENSE`, `NOTICE`, dan layar Tentang/kredit di dalam aplikasi. Berkas ini mencatat
 perubahan yang dibuat di fork ini, sesuai ketentuan Apache License 2.0.
 
+## 0.2.16 — Catatan rapat rapi, tampilan Mac baru, dan dua bahasa (12 Desember 2026)
+
+Versi 0.2.16 (versionCode 20). Catatan rapat di Mac kini tersusun seperti dokumen Markdown yang rapi, dan susunan yang
+sama ikut ke ekspor dan ke HP. Jendela Mac dirombak ala Claude Duet, dengan pil perekam melayang dan ikon di bilah menu.
+Antarmuka Mac dan HP bisa berbahasa Indonesia atau Inggris.
+
+### Tampilan Mac baru (ala Claude Duet)
+- Satu jendela: **sidebar kiri** yang bisa disembunyikan (tombol sidebar, cari judul/isi transkrip, mundur/maju),
+  navigasi **Semua berkas** dan **Proses**, lalu rekaman dikelompokkan per hari dengan ikon gelombang berwarna.
+- **Panel kanan satu kolom**: judul rekaman dengan menu tarik-turun (Transkrip, Rapikan, Kenali pembicara, Buat catatan
+  rapat, Ekspor, Hapus), tab **Transkrip | Catatan rapat | Ringkasan**, isi dalam kartu membulat. Transkrip tampil
+  sebagai gelembung per pembicara; tab Ringkasan berisi durasi, jumlah keputusan/tindak lanjut, lama bicara tiap
+  peserta, dan ringkasan.
+- **Bilah bawah melayang** (mirip kolom pesan Duet): tombol + untuk impor, pemutar audio, dan tombol rekam merah.
+- Bilah judul transparan; ukuran jendela paling kecil 720×520, tombol membungkus ke baris baru, sidebar menyempit atau
+  tersembunyi di jendela sempit. Memperbaiki teks yang jadi tegak satu huruf per baris dan tombol "Ekspo" terpotong.
+- **Pil perekam melayang**: jendela kecil berbentuk kapsul, selalu di atas, bisa digeser; berisi rekam/jeda, waktu,
+  gelombang suara, berhenti, buka Notula, dan tutup. Muncul sendiri saat merekam.
+- **Ikon di bilah menu macOS** (logo titik dan baris; titik merah saat merekam): mulai/jeda/berhenti, tampilkan pil,
+  kemajuan proses, rekaman terakhir, buka Notula, impor, Pengaturan, keluar. Menutup jendela utama tidak menutup app;
+  klik ikon Dock atau bilah menu untuk membukanya lagi.
+- **Rekam dari mikrofon Mac** (`engine/Recorder.kt`): PCM 16-bit mono, disimpan bertahap ke disk lalu jadi WAV saat
+  berhenti, diimpor ke pustaka dan langsung ditranskrip. Rekaman yang tertinggal (app tertutup saat merekam) dipulihkan
+  saat Notula dibuka. Info.plist memuat `NSMicrophoneUsageDescription`; bila 3 detik pertama sunyi total, app
+  mengingatkan untuk memeriksa izin mikrofon.
+
+### Dua bahasa
+- **Antarmuka Mac** Indonesia/Inggris (`I18n.kt`, `tr("…", "…")`), pilihan di Pengaturan: Ikuti sistem (bawaan),
+  Indonesia, English.
+- **Catatan rapat** bisa dibuat dalam bahasa Indonesia atau Inggris (pilihan di Pengaturan dan di sebelah tombol Buat
+  catatan rapat). Kunci JSON dan tata bahasa tetap sama; hanya isinya yang berganti bahasa. Bahasa catatan disimpan di
+  `MeetingNotes.language`, dan judul bagian ekspor (Word, PDF, .md) mengikutinya.
+- **Transkrip rapat campuran (Mac)**: pilihan Bahasa rapat Otomatis (bawaan), Indonesia, atau English. Otomatis menebak
+  bahasa tiap potongan ±20 detik lewat deteksi bahasa Whisper, hanya Indonesia atau Inggris (Melayu, Jawa, Sunda dihitung
+  Indonesia; Inggris dipilih hanya bila jelas lebih kuat).
+- **Antarmuka HP** dalam bahasa Inggris (`values-en/strings.xml`, semua 396 teks) dan pilihan Bahasa di Pengaturan
+  (Ikuti HP, Indonesia, English). Android 13+ memakai bahasa per aplikasi (`locales_config.xml`); Android 10–12 lewat
+  `AppLanguage.wrap`. Beberapa teks yang masih ditulis langsung di kode (mis. isi ekspor HP) tetap berbahasa Indonesia.
+- Transkripsi di HP tetap bahasa Indonesia (mesin transkripsi HP tidak diubah).
+
+### Susunan catatan rapat
+- Bagian tetap: judul dan info rapat (tanggal, durasi, peserta), **Ringkasan** singkat, **Pembahasan** per topik
+  (subjudul dan butir), **Keputusan** bernomor, dan **Tindak lanjut** sebagai tabel (Apa, Siapa, Tenggat, Menit).
+- Tiap butir menyebut menit asalnya (misalnya `[12:34]`). Di Mac menit itu bisa ditekan: audio diputar dari titik itu
+  dan transkrip bergulir ke sana.
+- Kolom catatan punya dua mode: **Lihat** (tampilan rapi, bawaan) dan **Sunting** (Ringkasan, Pembahasan bergaya
+  `### Topik` / `- poin`, Keputusan per baris, kartu Tindak lanjut).
+- Logika bersama di `core/NotesFormat.kt` (dipakai Mac dan HP). Penyimpanan tetap di `MeetingNotes` .notula:
+  ringkasan dan topik sebagai Markdown di `summary`, menit `[mm:ss]` di akhir butir, dan kolom baru
+  `ActionItem.dueText` untuk tenggat seperti diucapkan. Catatan 0.2.15 (`[menit N]`, `(tenggat: X)`) tetap terbaca.
+
+### Keluaran model terstruktur
+- Model tidak lagi menulis teks bebas. Tiap bagian transkrip dijawab sebagai satu objek JSON
+  (`ringkasan`, `topik[{judul, poin[{teks, waktu}]}]`, `keputusan`, `tindak_lanjut[{tugas, siapa, tenggat, waktu}]`),
+  lalu app yang menyusun catatan.
+- Qwen3/Gemma (llama.cpp): `notula-llm -g tata.gbnf` memaksa jawaban mengikuti tata bahasa GBNF, jadi selalu bisa dibaca.
+  `notula-llm --info -g` memeriksa tata bahasa itu (dijalankan di uji asap CI).
+- Apple Intelligence: perintah baru `notula-ai generate-notes` memakai guided generation dengan skema
+  (`DynamicGenerationSchema`); bila skema ditolak, jawaban biasa tetap diurai.
+- Topik bernama sama dari beberapa bagian digabung; butir kembar dibuang. Jawaban yang terpotong batas token tetap
+  dibaca sampai unsur utuh terakhir. Jawaban lama berformat baris tetap terbaca sebagai cadangan.
+
+### Ekspor
+- Word, PDF, dan Paket AI memakai susunan baru (subjudul topik, keputusan bernomor, tabel 5 kolom dengan Menit).
+- Format baru **Catatan rapat (.md)**: dokumen Markdown rapi (enak dibuka di Obsidian, Notion, GitHub), transkrip
+  opsional sebagai lampiran.
+- `Block.Heading` mendapat `level` (2 untuk subjudul); penulis DOCX HP ikut merendernya lebih kecil.
+
+### HP
+- Impor .notula dari Mac: Pembahasan jadi teks polos berbutir per topik, tenggat dari `dueText`, menit tetap di tugas.
+
+### Uji
+- `NotesFormatTest` (core, 7 uji: menit, JSON model, jawaban terpotong, simpan dan baca ulang, catatan lama, teks HP).
+- `NotesParseTest` dan `ExportTest` diperbarui (susunan baru, Markdown catatan, catatan lama tetap rapi).
+- Uji asap Mac: tata bahasa GBNF diperiksa pengurai llama.cpp yang dibundel; ekspor .md dan .notula membawa tenggat
+  dan topik.
+
 ## 0.2.15 — Catatan rapat offline, tampilan, dan ekspor di Mac (12 Desember 2026)
 
 Versi 0.2.15 (versionCode 19). Perubahan terbesar di Mac (DMG di rilis yang sama). Di HP: tombol Impor kini juga bisa

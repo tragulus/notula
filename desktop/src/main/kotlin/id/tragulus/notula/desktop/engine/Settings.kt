@@ -20,4 +20,19 @@ object Settings {
     var notesEngine: String
         get() = prefs.get("notes_engine", "auto")
         set(v) { prefs.put("notes_engine", v); prefs.flush() }
+
+    /** 0.2.16: bahasa antarmuka: "system" (ikut macOS), "id", atau "en". */
+    var uiLanguage: String
+        get() = prefs.get("ui_language", "system")
+        set(v) { prefs.put("ui_language", v); prefs.flush() }
+
+    /** 0.2.16: bahasa catatan rapat: "id" atau "en". */
+    var notesLanguage: String
+        get() = prefs.get("notes_language", "id")
+        set(v) { prefs.put("notes_language", v); prefs.flush() }
+
+    /** 0.2.16: bahasa transkrip: "auto" (Indonesia/Inggris per potongan), "id", atau "en". */
+    var transcriptLanguage: String
+        get() = prefs.get("transcript_language", "auto")
+        set(v) { prefs.put("transcript_language", v); prefs.flush() }
 }

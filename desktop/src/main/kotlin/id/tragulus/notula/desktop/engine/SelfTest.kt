@@ -37,9 +37,12 @@ object SelfTest {
         step("notula-llm (llama.cpp Metal)") {
             val exe = Notes.helper("notula-llm") ?: error("tidak ada di bundel")
             check(exe.canExecute()) { "tidak bisa dijalankan" }
-            val p = ProcessBuilder(exe.path, "--info").redirectErrorStream(true).start()
+            // 0.2.16: sekaligus memeriksa tata bahasa GBNF catatan rapat dengan pengurai llama.cpp yang dibundel.
+            val gbnf = File.createTempFile("tata", ".gbnf").apply { writeText(Notes.GRAMMAR) }
+            val p = ProcessBuilder(exe.path, "--info", "-g", gbnf.path).redirectErrorStream(true).start()
             val out = p.inputStream.bufferedReader().readText().trim()
-            check(p.waitFor() == 0 && out.contains("siap")) { "keluar ${p.exitValue()}: ${out.take(300)}" }
+            gbnf.delete()
+            check(p.waitFor() == 0 && out.contains("siap") && out.contains("tata bahasa catatan ok")) { "keluar ${p.exitValue()}: ${out.take(300)}" }
             out.take(300)
         }
         step("notula-ai (Apple Intelligence)") {
@@ -48,7 +51,7 @@ object SelfTest {
             Notes.appleStatus(refresh = true).also { check(it.startsWith("tersedia") || it.startsWith("tidak")) { "jawaban aneh: $it" } }
         }
         step("perbandingan versi") {
-            check(Update.compare("0.2.15", "0.2.14") > 0 && Update.compare("0.2.9", "0.2.10") < 0 && Update.compare("v1.0", "1.0.0") == 0)
+            check(Update.compare("0.2.16", "0.2.15") > 0 && Update.compare("0.2.9", "0.2.10") < 0 && Update.compare("v1.0", "1.0.0") == 0)
             "benar"
         }
         args.firstOrNull()?.let { path ->
@@ -63,7 +66,7 @@ object SelfTest {
             }
         }
         // 0.2.15: ekspor dari app hasil paket (menangkap modul Java yang lupa dimasukkan ke paket, mis. untuk PDFBox).
-        step("ekspor Word/PDF/Paket AI/.notula") {
+        step("ekspor Word/PDF/Catatan .md/Paket AI/.notula") {
             val tmp = File(System.getProperty("java.io.tmpdir"), "notula-selftest-ekspor").apply { deleteRecursively(); mkdirs() }
             val dir = File(tmp, "rek").apply { mkdirs() }
             File(System.getProperty("java.io.tmpdir"), "notula-selftest.wav").takeIf { it.exists() }?.copyTo(File(dir, "audio.wav"))
@@ -75,9 +78,9 @@ object SelfTest {
                 ),
                 speakers = listOf(Speaker(0, "Bu Ika"), Speaker(1, "Pak Agil")),
                 notes = MeetingNotes(
-                    summary = "Membahas monev dan RAB. [menit 0]",
-                    decisions = listOf("Laporan dikirim Jumat. [menit 0]"),
-                    actionItems = listOf(ActionItem("Kirim laporan monev (tenggat: Jumat) [menit 0]", owner = "Pak Agil")),
+                    summary = "Membahas monev dan RAB.\n\n### Monev\n- Laporan hampir selesai [00:04]",
+                    decisions = listOf("Laporan dikirim Jumat. [00:04]"),
+                    actionItems = listOf(ActionItem("Kirim laporan monev [00:04]", owner = "Pak Agil", dueText = "Jumat")),
                 ),
             )
             val rec = Recording("uji", dir, doc)
@@ -88,6 +91,7 @@ object SelfTest {
                 if (f == Export.Format.NOTULA) {
                     val back = out.inputStream().use { NotulaFile.read(it) }
                     check(back.notes.actionItems.size == 1 && back.speakers.size == 2) { ".notula tidak utuh" }
+                    check(back.notes.actionItems[0].dueText == "Jumat" && back.notes.summary.contains("### Monev")) { ".notula kehilangan tenggat atau topik" }
                 }
                 "${f.ext} ${out.length() / 1024} KB"
             }

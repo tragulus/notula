@@ -1,7 +1,9 @@
 package id.tragulus.notula.desktop.engine
 
+import id.tragulus.notula.desktop.tr
 import id.tragulus.notula.core.ActionItem
 import id.tragulus.notula.core.MeetingNotes
+import id.tragulus.notula.core.NotesFormat
 import id.tragulus.notula.core.NotulaDocument
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -19,6 +21,10 @@ import java.util.concurrent.TimeUnit
  * Transkrip panjang dipotong per bagian; tiap bagian diringkas sendiri (map), lalu ringkasan bagian digabung jadi satu
  * (reduce). Keputusan dan tindak lanjut dari semua bagian disatukan dan yang kembar dibuang. Tiap butir menyebut menit
  * transkrip asalnya. Hasilnya ditandai draf sampai Tuan menyuntingnya.
+ *
+ * 0.2.16: model menjawab dalam JSON berskema (llama.cpp dipaksa tata bahasa GBNF, Apple memakai skema guided generation),
+ * lalu app menyusun catatan rapi: ringkasan singkat, Pembahasan per topik, Keputusan bernomor, dan tabel Tindak lanjut,
+ * masing-masing dengan menit asal. Jawaban lama berformat baris tetap terbaca sebagai cadangan.
  * Kedua pembantu berjalan sebagai proses terpisah: bila model macet atau mogok, app tidak ikut tertutup, dan Batal
  * cukup menghentikan proses itu.
  */
@@ -88,20 +94,27 @@ object Notes {
      * Jalankan satu permintaan ke model. [onTokens] menerima jumlah token yang sudah ditulis (hanya llama.cpp).
      * Mengembalikan null bila dibatalkan.
      */
-    private fun generate(engine: Engine, system: String, user: String, maxTokens: Int, cancelled: () -> Boolean, onTokens: (Int) -> Unit): String? {
+    private fun generate(
+        engine: Engine, system: String, user: String, maxTokens: Int, cancelled: () -> Boolean,
+        structured: Boolean = false, onTokens: (Int) -> Unit,
+    ): String? {
         val tmp = File(Paths.root, "tmp").apply { mkdirs() }
         val sys = File.createTempFile("sistem", ".txt", tmp).apply { writeText(system) }
         val usr = File.createTempFile("pengguna", ".txt", tmp).apply { writeText(user) }
+        val gram = if (structured && engine != Engine.APPLE) File.createTempFile("tata", ".gbnf", tmp).apply { writeText(GRAMMAR) } else null
         try {
             val cmd = when (engine) {
-                Engine.APPLE -> listOf((helper("notula-ai") ?: error("Pembantu Apple Intelligence tidak ada")).path, "generate", sys.path, usr.path)
+                Engine.APPLE -> listOf(
+                    (helper("notula-ai") ?: error("Pembantu Apple Intelligence tidak ada")).path,
+                    if (structured) "generate-notes" else "generate", sys.path, usr.path,
+                )
                 else -> {
                     val m = engine.model!!
                     listOf(
                         (helper("notula-llm") ?: error("Mesin llama.cpp tidak ada di app ini")).path,
                         "-m", m.file().path, "-s", sys.path, "-u", usr.path,
                         "-c", "8192", "-n", maxTokens.toString(), "-t", "0.2",
-                    )
+                    ) + (gram?.let { listOf("-g", it.path) } ?: emptyList())
                 }
             }
             val p = ProcessBuilder(cmd).start()
@@ -131,7 +144,7 @@ object Notes {
             }
         } finally {
             running = null
-            sys.delete(); usr.delete()
+            sys.delete(); usr.delete(); gram?.delete()
         }
     }
 
@@ -162,18 +175,56 @@ object Notes {
         return out
     }
 
+    /** 0.2.16: jawaban per bagian berupa satu objek JSON; app yang menyusunnya jadi catatan. */
     val SYSTEM_PART = """
-        Anda notulis rapat yang teliti. Dari potongan transkrip rapat berbahasa Indonesia, tulis catatan singkat.
-        Jawab HANYA dengan baris-baris berformat berikut, tanpa kalimat pembuka atau penutup:
-        RINGKASAN: <2 sampai 4 kalimat tentang apa yang dibahas>
-        KEPUTUSAN: [mm:ss] <hal yang disepakati atau diputuskan>
-        TINDAK: [mm:ss] <tugas yang harus dikerjakan> | <siapa, atau -> | <tenggat, atau ->
+        Anda notulis rapat yang teliti. Dari potongan transkrip rapat (bahasa Indonesia, Inggris, atau campuran), susun catatan rapat.
+        Jawab HANYA dengan satu objek JSON, tanpa teks lain dan tanpa Markdown, dengan bentuk:
+        {"ringkasan": "...", "topik": [{"judul": "...", "poin": [{"teks": "...", "waktu": "mm:ss"}]}],
+         "keputusan": [{"teks": "...", "waktu": "mm:ss"}],
+         "tindak_lanjut": [{"tugas": "...", "siapa": "...", "tenggat": "...", "waktu": "mm:ss"}]}
         Aturan:
+        - ringkasan: 2 sampai 3 kalimat tentang inti bagian rapat ini.
+        - topik: 1 sampai 5 pokok bahasan, urut sesuai jalannya rapat. judul singkat (2 sampai 6 kata).
+          Tiap topik 1 sampai 5 poin; tiap poin satu kalimat pendek berisi fakta, angka, atau pendapat penting.
+        - keputusan: hanya hal yang benar-benar disepakati atau diputuskan. Bila tidak ada, tulis [].
+        - tindak_lanjut: tugas yang harus dikerjakan setelah rapat. Bila tidak ada, tulis [].
+          siapa: nama atau sebutan orang seperti di transkrip (misalnya Pembicara 2); "" bila tidak jelas.
+          tenggat: seperti diucapkan (misalnya "Jumat" atau "akhir Desember"); "" bila tidak disebut.
+        - waktu: salin waktu di awal baris transkrip yang menjadi dasar butir itu, misalnya "12:34"; "" bila tidak jelas.
         - Tulis hanya yang benar-benar diucapkan di transkrip. Jangan mengarang nama, tanggal, angka, atau tugas.
-        - [mm:ss] adalah waktu baris transkrip yang menjadi dasar butir itu, disalin dari transkrip.
-        - Satu butir per baris. Bila tidak ada keputusan atau tugas, jangan tulis baris KEPUTUSAN atau TINDAK.
-        - Siapa diisi nama atau sebutan orang seperti di transkrip (misalnya Pembicara 2); tulis - bila tidak jelas.
-        - Pakai bahasa Indonesia yang ringkas dan jelas.
+        - Pakai bahasa Indonesia yang ringkas dan jelas, juga untuk bagian rapat yang berbahasa Inggris.
+    """.trimIndent()
+
+    /** 0.2.16: prompt bagian untuk bahasa catatan [lang] ("id" atau "en"). Kunci JSON tetap sama. */
+    fun systemPart(lang: String): String = if (lang != "en") SYSTEM_PART else SYSTEM_PART.replace(
+        "- Pakai bahasa Indonesia yang ringkas dan jelas, juga untuk bagian rapat yang berbahasa Inggris.",
+        "- Tulis semua isi (nilai JSON) dalam bahasa INGGRIS yang ringkas dan jelas, juga untuk bagian rapat yang berbahasa " +
+            "Indonesia. Kunci JSON tetap persis seperti di atas (ringkasan, topik, judul, poin, teks, waktu, keputusan, " +
+            "tindak_lanjut, tugas, siapa, tenggat). Write every JSON value in English.",
+    )
+
+    /** 0.2.16: prompt penggabung ringkasan untuk bahasa [lang]. */
+    fun systemMerge(lang: String): String = if (lang != "en") SYSTEM_MERGE else """
+        You are a meeting note-taker. Combine the summaries of the parts of one meeting into one complete summary of 3 to 6
+        sentences in English, in the order the meeting went, without adding anything that is not there.
+        Answer with one paragraph only, with no title, no list, and no Markdown.
+    """.trimIndent()
+
+    /**
+     * Tata bahasa GBNF untuk llama.cpp: model hanya bisa menulis JSON berbentuk di atas, jadi jawabannya selalu bisa
+     * dibaca app. Diuji dengan pengurai tata bahasa llama.cpp b12939.
+     */
+    val GRAMMAR = """
+        root ::= "{" ws "\"ringkasan\":" ws str "," ws "\"topik\":" ws topiks "," ws "\"keputusan\":" ws poins "," ws "\"tindak_lanjut\":" ws aksis ws "}"
+        topiks ::= "[" ws "]" | "[" ws topik ("," ws topik)* ws "]"
+        topik ::= "{" ws "\"judul\":" ws str "," ws "\"poin\":" ws poins ws "}"
+        poins ::= "[" ws "]" | "[" ws poin ("," ws poin)* ws "]"
+        poin ::= "{" ws "\"teks\":" ws str "," ws "\"waktu\":" ws waktu ws "}"
+        aksis ::= "[" ws "]" | "[" ws aksi ("," ws aksi)* ws "]"
+        aksi ::= "{" ws "\"tugas\":" ws str "," ws "\"siapa\":" ws str "," ws "\"tenggat\":" ws str "," ws "\"waktu\":" ws waktu ws "}"
+        waktu ::= "\"" ([0-9]{1,2} ":" [0-9]{2} (":" [0-9]{2})?)? "\""
+        str ::= "\"" ( [^"\\\x7F\x00-\x1F] | "\\" (["\\/bfnrt] | "u" [0-9a-fA-F]{4}) )* "\""
+        ws ::= [ \t\n]{0,8}
     """.trimIndent()
 
     fun userPart(title: String, index: Int, total: Int, lines: List<String>): String = buildString {
@@ -187,7 +238,7 @@ object Notes {
     val SYSTEM_MERGE = """
         Anda notulis rapat. Gabungkan ringkasan bagian-bagian satu rapat menjadi satu ringkasan utuh 3 sampai 6 kalimat
         dalam bahasa Indonesia, urut sesuai jalannya rapat, tanpa menambah hal yang tidak ada.
-        Jawab dengan satu baris saja: RINGKASAN: <ringkasan>
+        Jawab dengan satu paragraf saja, tanpa judul, tanpa daftar, dan tanpa Markdown.
     """.trimIndent()
 
     // ---------------------------------------------------------------- membaca jawaban model
@@ -255,16 +306,19 @@ object Notes {
         return kept
     }
 
-    fun toMeetingNotes(summary: String, decisions: List<Item>, actions: List<Item>, keep: MeetingNotes): MeetingNotes {
-        fun cite(m: Int?) = m?.let { " [menit $it]" } ?: ""
-        return keep.copy(
-            summary = summary,
-            decisions = decisions.map { it.text + cite(it.minute) },
-            actionItems = actions.map { a ->
-                ActionItem(text = a.text + (if (a.due.isNotBlank()) " (tenggat: ${a.due})" else "") + cite(a.minute), owner = a.owner)
-            },
+    /** Jawaban model per bagian jadi [NotesFormat.Draft]: JSON (0.2.16) atau, bila tidak ada, format baris lama. */
+    fun draftOf(raw: String): NotesFormat.Draft = NotesFormat.parseModel(raw) ?: parse(raw).let { p ->
+        NotesFormat.Draft(
+            brief = p.summary,
+            decisions = p.decisions.map { NotesFormat.Point(it.text, it.minute?.let { m -> m * 60_000L }) },
+            actions = p.actions.map { NotesFormat.Action(it.text, it.owner, it.due, it.minute?.let { m -> m * 60_000L }) },
         )
     }
+
+    /** Ringkasan gabungan dari model: buang pikiran, label, dan tanda Markdown. */
+    fun cleanMerged(raw: String): String = raw.replace(Regex("(?s)<think>.*?</think>"), "").replace("**", "")
+        .lines().map { it.trim().replace(Regex("^(?:#+\\s*)?(?:RINGKASAN|Ringkasan)\\s*:?\\s*"), "") }
+        .filter { it.isNotEmpty() }.joinToString(" ").trim()
 
     // ---------------------------------------------------------------- tanda draf dan sunting
 
@@ -311,57 +365,60 @@ object Notes {
         // Model Apple punya konteks ±4.000 token; model llama.cpp dijalankan dengan 8.192 token.
         val maxChars = if (engine == Engine.APPLE) 4_500 else 12_000
         val chunks = chunk(lines, maxChars)
-        val key = "${engine.id}-${Integer.toHexString(lines.hashCode())}-${chunks.size}"
+        val lang = if (Settings.notesLanguage == "en") "en" else "id"
+        val key = "${engine.id}-j$lang-${Integer.toHexString(lines.hashCode())}-${chunks.size}"
         rec.dir.listFiles().orEmpty().filter { it.name.startsWith("catatan-bagian-") && !it.name.startsWith("catatan-bagian-$key-") }.forEach { it.delete() }
         Log.write("catatan", "mulai: ${engine.label}, ${lines.size} baris, ${chunks.size} bagian (${doc.segments.size} segmen)")
         val t0 = System.currentTimeMillis()
-        val parts = ArrayList<Part>()
+        val parts = ArrayList<NotesFormat.Draft>()
         val steps = chunks.size + (if (chunks.size > 1) 1 else 0)
         for ((i, c) in chunks.withIndex()) {
             if (cancelled()) return false
             val file = File(rec.dir, "catatan-bagian-$key-$i.txt")
             val raw = if (file.exists()) file.readText() else {
-                progress("Membaca bagian ${i + 1}/${chunks.size} (${engine.label})", i.toFloat() / steps)
-                val out = generatePart(engine, doc.meta.title, i, chunks.size, c, cancelled) { tok ->
-                    progress("Menulis catatan bagian ${i + 1}/${chunks.size} (${engine.label})", (i + (tok / 700f).coerceAtMost(0.95f)) / steps)
+                progress(tr("Membaca bagian ${i + 1}/${chunks.size} (${engine.label})", "Reading part ${i + 1}/${chunks.size} (${engine.label})"), i.toFloat() / steps)
+                val out = generatePart(engine, doc.meta.title, i, chunks.size, c, cancelled, lang = lang) { tok ->
+                    progress(tr("Menulis catatan bagian ${i + 1}/${chunks.size} (${engine.label})", "Writing notes for part ${i + 1}/${chunks.size} (${engine.label})"), (i + (tok / 1000f).coerceAtMost(0.95f)) / steps)
                 } ?: return false
                 val tmp = File(rec.dir, file.name + ".tmp")
                 tmp.writeText(out)
                 tmp.renameTo(file)
                 out
             }
-            parts += parse(raw)
+            parts += draftOf(raw)
         }
-        var summary = parts.map { it.summary }.filter { it.isNotBlank() }.joinToString(" ")
+        var draft = NotesFormat.merge(parts)
         if (parts.size > 1) {
             if (cancelled()) return false
-            progress("Menggabungkan ringkasan (${engine.label})", chunks.size.toFloat() / steps)
-            val user = parts.mapIndexedNotNull { i, p -> p.summary.takeIf { it.isNotBlank() }?.let { "Bagian ${i + 1}: $it" } }.joinToString("\n")
-            val merged = runCatching { generate(engine, SYSTEM_MERGE, user, 600, cancelled) {} }
+            progress(tr("Menggabungkan ringkasan (${engine.label})", "Merging the summary (${engine.label})"), chunks.size.toFloat() / steps)
+            val user = parts.mapIndexedNotNull { i, p -> p.brief.takeIf { it.isNotBlank() }?.let { "Bagian ${i + 1}: $it" } }.joinToString("\n")
+            val merged = runCatching { generate(engine, systemMerge(lang), user, 600, cancelled) {} }
                 .onFailure { Log.write("catatan", "gabung ringkasan gagal: ${it.message}; ringkasan bagian dipakai apa adanya") }
                 .getOrNull()
             if (merged == null && cancelled()) return false
-            merged?.let { parse(it).summary }?.takeIf { it.isNotBlank() }?.let { summary = it }
+            merged?.let(::cleanMerged)?.takeIf { it.isNotBlank() }?.let { draft = draft.copy(brief = it) }
         }
-        val decisions = dedupe(parts.flatMap { it.decisions })
-        val actions = dedupe(parts.flatMap { it.actions })
-        rec.update { d -> d.copy(notes = toMeetingNotes(summary, decisions, actions, d.notes)) }
+        if (draft.isEmpty) error("Model tidak menghasilkan catatan yang bisa dibaca")
+        val decisions = draft.decisions
+        val actions = draft.actions
+        val summary = draft.brief
+        rec.update { d -> d.copy(notes = NotesFormat.toNotes(draft, d.notes, lang)) }
         draftFlag(rec).writeText(engine.id)
         rec.dir.listFiles().orEmpty().filter { it.name.startsWith("catatan-bagian-") }.forEach { it.delete() }
-        Log.write("catatan", "selesai dalam ${(System.currentTimeMillis() - t0) / 1000} dtk: ${decisions.size} keputusan, ${actions.size} tindak lanjut, ringkasan ${summary.length} huruf")
+        Log.write("catatan", "selesai dalam ${(System.currentTimeMillis() - t0) / 1000} dtk: ${draft.topics.size} topik, ${decisions.size} keputusan, ${actions.size} tindak lanjut, ringkasan ${summary.length} huruf")
         return true
     }
 
     /** Satu bagian; bila terlalu panjang untuk konteks model, dibagi dua lalu digabung. */
-    private fun generatePart(engine: Engine, title: String, i: Int, n: Int, lines: List<String>, cancelled: () -> Boolean, depth: Int = 0, onTokens: (Int) -> Unit): String? =
+    private fun generatePart(engine: Engine, title: String, i: Int, n: Int, lines: List<String>, cancelled: () -> Boolean, depth: Int = 0, lang: String = "id", onTokens: (Int) -> Unit): String? =
         try {
-            generate(engine, SYSTEM_PART, userPart(title, i, n, lines), 1024, cancelled, onTokens)
+            generate(engine, systemPart(lang), userPart(title, i, n, lines), 1800, cancelled, structured = true, onTokens = onTokens)
         } catch (e: ContextFull) {
             if (depth >= 2 || lines.size < 2) throw e
             Log.write("catatan", "bagian ${i + 1} terlalu panjang, dibagi dua")
             val half = lines.size / 2
-            val a = generatePart(engine, title, i, n, lines.subList(0, half), cancelled, depth + 1, onTokens) ?: return null
-            val b = generatePart(engine, title, i, n, lines.subList(half, lines.size), cancelled, depth + 1, onTokens) ?: return null
+            val a = generatePart(engine, title, i, n, lines.subList(0, half), cancelled, depth + 1, lang, onTokens) ?: return null
+            val b = generatePart(engine, title, i, n, lines.subList(half, lines.size), cancelled, depth + 1, lang, onTokens) ?: return null
             a + "\n" + b
         }
 }

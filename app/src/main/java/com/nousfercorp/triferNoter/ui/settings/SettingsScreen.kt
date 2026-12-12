@@ -148,6 +148,36 @@ fun SettingsScreen(
                     }
                 }
             }
+            // Notula 0.2.16: bahasa antarmuka (Indonesia/Inggris).
+            item {
+                val context = androidx.compose.ui.platform.LocalContext.current
+                val activity = context as? android.app.Activity
+                var lang by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(com.nousfercorp.triferNoter.util.AppLanguage.current(context)) }
+                Text(stringResource(R.string.settings_language), style = MaterialTheme.typography.bodyLarge)
+                Spacer(Modifier.height(8.dp))
+                val langs = listOf(
+                    "system" to R.string.settings_language_system,
+                    "id" to R.string.settings_language_id,
+                    "en" to R.string.settings_language_en,
+                )
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    langs.forEachIndexed { i, (tag, label) ->
+                        SegmentedButton(
+                            selected = lang == tag,
+                            onClick = {
+                                lang = tag
+                                activity?.let { com.nousfercorp.triferNoter.util.AppLanguage.set(it, tag) }
+                            },
+                            shape = SegmentedButtonDefaults.itemShape(index = i, count = langs.size),
+                            icon = {},
+                            colors = SegmentedButtonDefaults.colors(
+                                activeContainerColor = MaterialTheme.colorScheme.onBackground,
+                                activeContentColor = MaterialTheme.colorScheme.background,
+                            ),
+                        ) { Text(stringResource(label), maxLines = 1) }
+                    }
+                }
+            }
 
             // Notula 0.2.0: kamus istilah dan profil suara.
             item { Divider() }

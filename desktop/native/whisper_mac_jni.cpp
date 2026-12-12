@@ -5,6 +5,7 @@
 #include <atomic>
 #include <cstdio>
 #include <string>
+#include <vector>
 
 #include "whisper.h"
 
@@ -50,19 +51,46 @@ Java_id_tragulus_notula_desktop_engine_WhisperMac_nativeSystemInfo(JNIEnv *env, 
     return env->NewStringUTF(whisper_print_system_info());
 }
 
+static thread_local std::string last_language = "id";
+
+/** Bahasa potongan terakhir ("id" atau "en"). */
+JNIEXPORT jstring JNICALL
+Java_id_tragulus_notula_desktop_engine_WhisperMac_nativeLastLanguage(JNIEnv *env, jobject) {
+    return env->NewStringUTF(last_language.c_str());
+}
+
 /** Sama dengan Android: larik "t0Ms|t1Ms|noSpeechProb|teks", atau null bila gagal/dibatalkan. */
 JNIEXPORT jobjectArray JNICALL
 Java_id_tragulus_notula_desktop_engine_WhisperMac_nativeTranscribe(
         JNIEnv *env, jobject, jlong ptr, jfloatArray samples, jint nSamples, jint threads,
-        jint audioCtx, jstring prompt) {
+        jint audioCtx, jstring prompt, jstring language) {
     auto *ctx = reinterpret_cast<whisper_context *>(ptr);
     if (ctx == nullptr) return nullptr;
 
     const std::string promptStr = to_std(env, prompt);
+    // Notula 0.2.16: "id", "en", atau "auto". Auto menebak bahasa tiap potongan (<= 20 detik), hanya Indonesia atau
+    // Inggris: Melayu, Jawa, dan Sunda dihitung Indonesia, dan Inggris dipilih hanya bila jelas lebih kuat.
+    std::string lang = to_std(env, language);
+    if (lang.empty()) lang = "id";
+
+    jfloat *data = env->GetFloatArrayElements(samples, nullptr);
+    if (lang == "auto") {
+        lang = "id";
+        if (whisper_pcm_to_mel(ctx, data, nSamples, threads) == 0) {
+            std::vector<float> probs(whisper_lang_max_id() + 1, 0.0f);
+            if (whisper_lang_auto_detect(ctx, 0, threads, probs.data()) >= 0) {
+                auto pr = [&](const char *code) { const int i = whisper_lang_id(code); return i >= 0 ? probs[i] : 0.0f; };
+                const float en = pr("en");
+                const float idg = pr("id") + pr("ms") + pr("jw") + pr("su");
+                if (en >= 0.5f && en > idg) lang = "en";
+            }
+        }
+    }
+    last_language = lang;
 
     whisper_full_params p = whisper_full_default_params(WHISPER_SAMPLING_GREEDY);
     p.n_threads = threads;
-    p.language = "id";
+    p.language = lang.c_str();
     p.detect_language = false;
     p.translate = false;
     p.no_context = true;
@@ -81,7 +109,6 @@ Java_id_tragulus_notula_desktop_engine_WhisperMac_nativeTranscribe(
     p.abort_callback = abort_cb;
     p.abort_callback_user_data = nullptr;
 
-    jfloat *data = env->GetFloatArrayElements(samples, nullptr);
     const int rc = whisper_full(ctx, p, data, nSamples);
     env->ReleaseFloatArrayElements(samples, data, JNI_ABORT);
     if (rc != 0) return nullptr;

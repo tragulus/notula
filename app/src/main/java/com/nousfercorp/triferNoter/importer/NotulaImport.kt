@@ -14,6 +14,7 @@ import com.nousfercorp.triferNoter.data.db.RecordingStatus
 import com.nousfercorp.triferNoter.data.db.Segment
 import com.nousfercorp.triferNoter.data.db.SpeakerName
 import com.nousfercorp.triferNoter.util.ProcessLog
+import id.tragulus.notula.core.NotesFormat
 import id.tragulus.notula.core.NotulaDocument
 import id.tragulus.notula.core.NotulaFile
 import java.io.File
@@ -73,14 +74,15 @@ object NotulaImport {
                 MeetingNote(
                     recordingId = id,
                     participants = participants,
-                    discussion = n.summary.trim(),
+                    // 0.2.16: ringkasan dan Pembahasan per topik dari Mac (Markdown) jadi teks polos berbutir untuk HP.
+                    discussion = NotesFormat.toPlain(n.summary).trim(),
                     decisions = n.decisions.filter { it.isNotBlank() }.joinToString("\n") { it.trim() },
                 ),
             )
         }
         val actions = n.actionItems.filter { it.text.isNotBlank() }.mapIndexed { i, a ->
-            val (task, due) = splitDue(a.text)
-            ActionItem(recordingId = id, task = task, owner = a.owner.trim(), due = due, position = i)
+            val x = NotesFormat.action(a)
+            ActionItem(recordingId = id, task = x.task + NotesFormat.cite(x.atMs), owner = x.owner, due = x.due, position = i)
         }
         if (actions.isNotEmpty()) db.meetingNoteDao().insertActions(actions)
         for (f in n.fieldNotes.filter { it.text.isNotBlank() }) {

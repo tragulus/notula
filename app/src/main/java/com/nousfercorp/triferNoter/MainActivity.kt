@@ -62,6 +62,11 @@ import com.nousfercorp.triferNoter.ui.search.SearchScreen
 import com.nousfercorp.triferNoter.ui.speakers.VoiceProfilesScreen
 
 class MainActivity : ComponentActivity() {
+    // Notula 0.2.16: bahasa antarmuka pilihan untuk Android 12 ke bawah (13+ diatur Android sendiri).
+    override fun attachBaseContext(newBase: android.content.Context) {
+        super.attachBaseContext(com.nousfercorp.triferNoter.util.AppLanguage.wrap(newBase))
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()

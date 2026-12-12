@@ -47,6 +47,14 @@ class NotulaFileTest {
     }
 
     @Test
+    fun bahasaCatatanIkutTersimpan() {
+        val doc = sample().let { it.copy(notes = it.notes.copy(language = "en")) }
+        val out = ByteArrayOutputStream()
+        NotulaFile.write(doc, null, out)
+        assertEquals("en", NotulaFile.read(ByteArrayInputStream(out.toByteArray())).notes.language)
+    }
+
+    @Test
     fun pesertaHanyaYangBicara() {
         val names = sample().speakingParticipants.map { it.name }
         assertEquals(listOf("TSI", "Pembicara 2"), names)
