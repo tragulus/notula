@@ -7,8 +7,7 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,7 +18,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.input.pointer.pointerInput
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,8 +43,9 @@ import kotlinx.coroutines.delay
 /**
  * Notula 0.2.12: Mode proses. Layar hitam yang tetap menyala dengan cahaya minimum selama Rapikan/Kenali pembicara
  * berjalan. Bagi sistem, Notula tampil di depan dan layar menyala, sehingga penghemat daya (mis. PowerGenie di
- * Honor/Huawei) tidak menidurkan CPU atau menghentikan proses seperti saat layar dimatikan. Sentuh untuk keluar;
- * tertutup sendiri bila semua proses selesai.
+ * Honor/Huawei) tidak menidurkan CPU atau menghentikan proses seperti saat layar dimatikan. Tertutup sendiri bila
+ * semua proses selesai. Notula 0.2.14: keluar dengan menahan layar 2 detik; sentuhan biasa hanya menampilkan petunjuk
+ * (di 0.2.13 sentuhan tak sengaja langsung menutupnya).
  */
 class ProcessModeActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -90,13 +94,34 @@ private fun ProcessModeScreen(onExit: () -> Unit) {
             tick++
         }
     }
+    val scope = rememberCoroutineScope()
+    var showHint by remember { mutableStateOf(false) }
+    LaunchedEffect(showHint) {
+        if (showHint) {
+            delay(3_000)
+            showHint = false
+        }
+    }
     val spots = listOf(Alignment.Center, Alignment.TopCenter, Alignment.BottomCenter, Alignment.CenterStart, Alignment.CenterEnd)
     val dim = Color(0xFF3C3C3C)
     Box(
         Modifier
             .fillMaxSize()
             .background(Color.Black)
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onExit),
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onTap = { showHint = true },
+                    onPress = {
+                        val hold = scope.launch {
+                            delay(HOLD_TO_EXIT_MS)
+                            ProcessLog.log("mode", "keluar dengan menahan layar")
+                            onExit()
+                        }
+                        tryAwaitRelease()
+                        hold.cancel()
+                    },
+                )
+            },
     ) {
         Column(Modifier.align(spots[tick % spots.size]).padding(40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             for (j in jobs.values) {
@@ -106,6 +131,15 @@ private fun ProcessModeScreen(onExit: () -> Unit) {
                     else -> stringResource(R.string.import_progress, (j.fraction * 100).toInt())
                 }
                 Text(label, color = dim, fontSize = 15.sp, textAlign = TextAlign.Center)
+            }
+            if (showHint) {
+                Text(
+                    stringResource(R.string.process_mode_hold_hint),
+                    color = Color(0xFF8A8A8A),
+                    fontSize = 16.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
             }
             Text(
                 stringResource(R.string.process_mode_hint),
@@ -117,3 +151,5 @@ private fun ProcessModeScreen(onExit: () -> Unit) {
         }
     }
 }
+
+private const val HOLD_TO_EXIT_MS = 2_000L

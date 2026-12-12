@@ -30,6 +30,19 @@ class RecordingRepository(private val db: AppDatabase) {
         dao.insertAll(fresh.filter { f -> edited.none { e -> f.startMs < e.endMs && f.endMs > e.startMs } })
     }
 
+    /**
+     * Notula 0.2.14: Rapikan sebagian. Hanya segmen otomatis yang titik tengahnya di [fromMs, toMs) diganti; segmen
+     * di luar bagian itu dan segmen yang diedit pengguna tetap.
+     */
+    suspend fun replaceTranscriptRange(recordingId: Long, fromMs: Long, toMs: Long, fresh: List<Segment>) = db.withTransaction {
+        val dao = db.segmentDao()
+        val all = dao.getAll(recordingId)
+        val edited = all.filter { it.edited }
+        val drop = all.filter { !it.edited && (it.startMs + it.endMs) / 2 in fromMs until toMs }
+        drop.map { it.id }.chunked(500).forEach { dao.deleteIds(it) }
+        dao.insertAll(fresh.filter { f -> edited.none { e -> f.startMs < e.endMs && f.endMs > e.startMs } })
+    }
+
     suspend fun editSegment(segmentId: Long, text: String) {
         val clean = text.trim()
         if (clean.isNotEmpty()) db.segmentDao().updateText(segmentId, clean)

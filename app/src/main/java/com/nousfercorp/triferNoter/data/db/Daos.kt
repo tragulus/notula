@@ -65,6 +65,10 @@ interface SegmentDao {
     @Query("UPDATE segment SET text = :text, edited = 1 WHERE id = :id")
     suspend fun updateText(id: Long, text: String)
 
+    /** Notula 0.2.14: hapus segmen tertentu (Rapikan sebagian). */
+    @Query("DELETE FROM segment WHERE id IN (:ids)")
+    suspend fun deleteIds(ids: List<Long>)
+
     /** Hapus transkrip otomatis; segmen yang sudah diedit pengguna dipertahankan. */
     @Query("DELETE FROM segment WHERE recordingId = :recordingId AND edited = 0")
     suspend fun deleteAuto(recordingId: Long)

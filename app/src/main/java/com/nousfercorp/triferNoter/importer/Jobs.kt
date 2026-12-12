@@ -72,7 +72,9 @@ object Jobs {
                 when (p.kind) {
                     JobKind.REFINE -> RefineService.enqueue(
                         context, p.id,
-                        p.extra.takeIf { it.isNotBlank() }?.let { m -> runCatching { com.nousfercorp.triferNoter.refine.PromptMode.valueOf(m) }.getOrNull() },
+                        com.nousfercorp.triferNoter.refine.RefineExtra.mode(p.extra)
+                            ?.let { m -> runCatching { com.nousfercorp.triferNoter.refine.PromptMode.valueOf(m) }.getOrNull() },
+                        com.nousfercorp.triferNoter.refine.RefineExtra.range(p.extra),
                     )
                     JobKind.SPEAKERS -> SpeakerService.enqueue(context, p.id)
                     JobKind.TRANSCRIBE -> ImportService.continueTranscript(context, p.id)

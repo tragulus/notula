@@ -40,6 +40,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
+import androidx.compose.material3.RangeSlider
+import com.nousfercorp.triferNoter.refine.RefineRange
+import com.nousfercorp.triferNoter.refine.RefineSpeed
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -120,6 +123,7 @@ fun DetailScreen(
     installedRefineModels: Set<String> = emptySet(),
     onRefineModelChange: (String) -> Unit = {},
     onContinueTranscript: () -> Unit = {},
+    onRefineRange: (RefineRange) -> Unit = {},
 ) {
     val rec by viewModel.recording.collectAsState()
     val segments by viewModel.segments.collectAsState()
@@ -287,6 +291,16 @@ fun DetailScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
+                            // Notula 0.2.14: perkiraan sisa dari kecepatan sesi ini (setelah ≥2 menit dan ≥1% maju).
+                            val gained = p - job.resumedFrom
+                            if (elapsed >= 120 && gained >= 0.01f) {
+                                val leftMin = (elapsed / 60f * (1f - p) / gained).toInt().coerceAtLeast(1)
+                                Text(
+                                    stringResource(R.string.job_eta, durationText(leftMin)),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
                             Text(
                                 stringResource(R.string.job_keep_open),
                                 style = MaterialTheme.typography.bodySmall,
@@ -376,6 +390,7 @@ fun DetailScreen(
                             durationMs = current.durationMs,
                             onDownload = onDownloadWhisper,
                             onRefine = onRefine,
+                            onRefineRange = onRefineRange,
                             model = refineModel,
                             installed = installedRefineModels,
                             onModelChange = onRefineModelChange,
@@ -719,6 +734,7 @@ private fun RefineCard(
     durationMs: Long,
     onDownload: () -> Unit,
     onRefine: () -> Unit,
+    onRefineRange: (RefineRange) -> Unit = {},
     model: String = "medium",
     installed: Set<String> = emptySet(),
     onModelChange: (String) -> Unit = {},
@@ -761,15 +777,36 @@ private fun RefineCard(
                 is ModelState.Ready -> {
                     // Notula 0.2.8: Medium dengan jendela encoder sebanding (RTF ±0,5) + pengisian celah; large-v3-turbo
                     // q5_0 RTF ±4,6 di S23 Ultra (docs/benchmark.md).
-                    val factor = if (model == "turbo") 4.5f else 0.55f
+                    // Notula 0.2.14: kecepatan terukur di HP ini (bila sudah pernah Rapikan ≥5 menit audio) lebih jujur.
+                    val ctx = LocalContext.current
+                    val measured = remember(model) { RefineSpeed.get(ctx, model) }
+                    val factor = measured ?: if (model == "turbo") 4.5f else 0.55f
                     val minutes = ((durationMs / 60_000f) * factor).toInt().coerceAtLeast(1)
                     Text(
-                        stringResource(R.string.refine_estimate, minutes),
+                        if (measured != null) stringResource(R.string.refine_estimate_measured, durationText(minutes))
+                        else stringResource(R.string.refine_estimate, minutes),
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    FilledTonalButton(onClick = onRefine, shape = RoundedCornerShape(50)) {
-                        Text(stringResource(R.string.refine_start))
+                    var pickPart by remember { mutableStateOf(false) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilledTonalButton(onClick = onRefine, shape = RoundedCornerShape(50)) {
+                            Text(stringResource(R.string.refine_start))
+                        }
+                        OutlinedButton(onClick = { pickPart = true }, shape = RoundedCornerShape(50)) {
+                            Text(stringResource(R.string.refine_part_button))
+                        }
+                    }
+                    if (pickPart) {
+                        RefinePartDialog(
+                            durationMs = durationMs,
+                            factor = factor,
+                            onDismiss = { pickPart = false },
+                            onConfirm = {
+                                pickPart = false
+                                onRefineRange(it)
+                            },
+                        )
                     }
                 }
                 is ModelState.Downloading -> {
@@ -883,5 +920,52 @@ private fun CancelJobDialog(
                 TextButton(onClick = onBack) { Text(stringResource(R.string.cancel_job_back)) }
             }
         },
+    )
+}
+
+/** Notula 0.2.14: "12 menit" atau "2 jam 5 menit". */
+@Composable
+private fun durationText(minutes: Int): String =
+    if (minutes < 60) stringResource(R.string.duration_minutes, minutes)
+    else stringResource(R.string.duration_hours_minutes, minutes / 60, minutes % 60)
+
+/** Notula 0.2.14: pilih bagian rekaman (menit) untuk Rapikan sebagian. */
+@Composable
+private fun RefinePartDialog(
+    durationMs: Long,
+    factor: Float,
+    onDismiss: () -> Unit,
+    onConfirm: (RefineRange) -> Unit,
+) {
+    val totalMin = ((durationMs + 59_999) / 60_000).toInt().coerceAtLeast(1)
+    var range by remember { mutableStateOf(0f..minOf(10, totalMin).toFloat()) }
+    val from = range.start.toInt()
+    val to = range.endInclusive.toInt().coerceAtLeast(from + 1).coerceAtMost(totalMin)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.refine_part_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.refine_part_text), style = MaterialTheme.typography.bodyMedium)
+                Text(stringResource(R.string.refine_part_range, from, to), style = MaterialTheme.typography.titleSmall)
+                RangeSlider(
+                    value = range,
+                    onValueChange = { range = it },
+                    valueRange = 0f..totalMin.toFloat(),
+                    steps = (totalMin - 1).coerceIn(0, 300),
+                )
+                Text(
+                    stringResource(R.string.refine_part_estimate, durationText(((to - from) * factor).toInt().coerceAtLeast(1))),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirm(RefineRange(from * 60_000L, minOf(to * 60_000L, durationMs))) }) {
+                Text(stringResource(R.string.refine_part_start))
+            }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.refine_part_cancel)) } },
     )
 }

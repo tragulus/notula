@@ -392,10 +392,10 @@
     <string name="settings_stop_jobs_sub_idle">Tidak ada proses yang berjalan.</string>
     <string name="settings_stop_jobs_button">Hentikan</string>
     <!-- Notula 0.2.12: Mode proses dan log proses. -->
-    <string name="process_mode_hint">Mode proses: layar tetap menyala dengan cahaya paling redup agar proses tidak dihentikan HP. Jangan tekan tombol daya. Sentuh layar untuk keluar.</string>
+    <string name="process_mode_hint">Mode proses: layar tetap menyala dengan cahaya paling redup agar proses tidak dihentikan HP. Jangan tekan tombol daya. Tahan layar 2 detik untuk keluar.</string>
     <string name="process_mode_button">Mode proses</string>
     <string name="process_mode_offer_title">Buka Mode proses?</string>
-    <string name="process_mode_offer_text">Sebagian HP, misalnya Honor dan Huawei, menghentikan proses saat layar dimatikan. Mode proses membuat layar hitam dengan cahaya paling redup sehingga proses terus berjalan. Letakkan HP tanpa menekan tombol daya, sebaiknya sambil diisi daya. Sentuh layar untuk keluar; Mode proses tertutup sendiri saat proses selesai.</string>
+    <string name="process_mode_offer_text">Sebagian HP, misalnya Honor dan Huawei, menghentikan proses saat layar dimatikan. Mode proses membuat layar hitam dengan cahaya paling redup sehingga proses terus berjalan. Letakkan HP tanpa menekan tombol daya, sebaiknya sambil diisi daya. Tahan layar 2 detik untuk keluar; Mode proses tertutup sendiri saat proses selesai.</string>
     <string name="process_mode_offer_open">Buka Mode proses</string>
     <string name="process_mode_offer_later">Nanti</string>
     <string name="settings_send_log">Log proses</string>
@@ -413,4 +413,16 @@
     <string name="cancel_job_stop">Hentikan</string>
     <string name="transcript_continue_text">Transkripsi berhenti di %1$d%%. Sisanya bisa dilanjutkan dari titik itu.</string>
     <string name="transcript_continue_button">Lanjutkan transkripsi</string>
+    <string name="process_mode_hold_hint">Tahan layar 2 detik untuk keluar</string>
+    <string name="refine_estimate_measured">Perkiraan ±%1$s (kecepatan terukur di HP ini). Sebaiknya sambil mengisi daya.</string>
+    <string name="refine_part_button">Rapikan sebagian</string>
+    <string name="refine_part_title">Rapikan sebagian</string>
+    <string name="refine_part_text">Pilih bagian rekaman yang dirapikan. Bagian lain tidak berubah.</string>
+    <string name="refine_part_range">Menit %1$d sampai %2$d</string>
+    <string name="refine_part_estimate">Perkiraan ±%1$s</string>
+    <string name="refine_part_start">Rapikan bagian ini</string>
+    <string name="refine_part_cancel">Batal</string>
+    <string name="job_eta">Perkiraan sisa ±%1$s</string>
+    <string name="duration_minutes">%1$d menit</string>
+    <string name="duration_hours_minutes">%1$d jam %2$d menit</string>
 </resources>

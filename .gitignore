@@ -40,3 +40,4 @@ docs/play-store-checklist.md
 # modul Mac
 core/build/
 desktop/build/
+desktop/resources/macos-arm64/*.dylib

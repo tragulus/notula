@@ -5,6 +5,48 @@ Nousfercorp (rilis 1.3, lisensi Apache-2.0). Lisensi dan atribusi asli dipertaha
 lihat `LICENSE`, `NOTICE`, dan layar Tentang/kredit di dalam aplikasi. Berkas ini mencatat
 perubahan yang dibuat di fork ini, sesuai ketentuan Apache License 2.0.
 
+## 0.2.14 — Mesin Mac (Transkrip, Rapikan, Kenali pembicara) dan Rapikan HP yang terukur (12 Desember 2026)
+
+Versi 0.2.14 (versionCode 18). Mac ikut 0.2.14, DMG-nya diunggah ke rilis yang sama.
+
+**Mac (Apple Silicon)**
+
+- **Impor M4A/MP3/WAV/AAC** diubah ke WAV 16 kHz mono dengan `afconvert` bawaan macOS (`engine/Audio.kt`), bentuk yang
+  sama dengan rekaman HP, sehingga pemotong audio, label pembicara, dan titik simpan Android dipakai apa adanya.
+- **Pustaka rekaman** di `~/Library/Application Support/Notula` (`engine/Library.kt`): rekaman tetap ada saat app dibuka
+  lagi. Menu Berkas > Ekspor .notula (dengan audio, bisa dibuka di HP) dan Hapus rekaman.
+- **Pemutar** WAV dengan putar/jeda, penggeser posisi, dan klik baris transkrip untuk lompat (`engine/Player.kt`).
+- **Transkrip** (Whisper medium q8_0) dan **Rapikan** (model pilihan Pengaturan; bawaan Paling teliti, large-v3-turbo)
+  berjalan di GPU Mac lewat whisper.cpp v1.9.5 + Metal (`desktop/native`, JNI `whisper_mac_jni.cpp`, terpisah dari mesin
+  Android). Potongan maks. 20 dtk, pengisian celah, saringan halusinasi, dan gerbang segmen sama dengan HP.
+- **Kenali pembicara** dengan sherpa-onnx v1.13.8 (pyannote 3.0 + 3D-Speaker), kode `SpeakerLabeler` yang sama dengan HP.
+- **Model diunduh saat pertama dipakai** (bisa dilanjutkan bila terputus), dengan kemajuan di kartu proses.
+- **Kartu proses**: fase, persen, perkiraan sisa waktu, antrean, tombol **Batal**. Titik simpan tiap 10 dtk (Transkrip,
+  Rapikan) dan tiap jendela 3 menit (pembicara); Batal menyimpan kemajuan, tombol berubah jadi "Lanjutkan … (X%)", dan
+  proses yang berjalan saat app ditutup dilanjutkan otomatis saat app dibuka.
+- **Pengaturan** (menu Notula): tema, model Rapikan Cepat/Paling teliti, ruang simpan (unduh/hapus tiap model, ukuran
+  pustaka), Proses (Hentikan semua proses, Kirim log), Pembaruan, Tentang + versi.
+- **Cek Pembaruan** seperti HP 0.2.4+: membaca pengalihan `releases/latest`, mencari `notula-mac-<versi>.dmg`,
+  mengunduhnya ke Unduhan (bisa dilanjutkan), lalu membukanya.
+- **Log proses** di `~/Library/Logs/Notula/proses.log` (model, utas, waktu muat, RTF, sisa waktu; tanpa isi transkrip).
+- **CI**: whisper.cpp dibangun dari tag resmi v1.9.5 dengan Metal, pustaka JNI sherpa-onnx osx-arm64 diambil dari rilis
+  resminya, dibundel di Notula.app, ditandatangani ad-hoc, lalu diuji asap (`Notula --selftest`: pustaka termuat, JNI
+  tersambung, konversi M4A). `rilis.yml` memanggil `build-mac.yml` dan mengunggah DMG ke rilis GitHub.
+
+**HP (Android)**
+
+- **Log Rapikan** kini mencatat model (id, berkas, ukuran, waktu muat), utas, RTF Whisper dan total per menit,
+  jumlah panggilan, dan perkiraan sisa waktu; awal proses mencatat chip, inti aktif, frekuensi maksimum tiap inti, SMT.
+- **Jumlah utas diukur, bukan ditebak** (`refine/RefineTuning.kt`, `ThreadTuner`): kandidat 4/3/2 utas dicoba bergiliran,
+  dipilih yang paling cepat (selisih <5% = utas lebih sedikit), diuji ulang tiap 40 potongan atau bila kecepatan turun
+  >1,5× (HP mulai panas).
+- **Perkiraan waktu Rapikan dari kecepatan nyata HP ini** (`RefineSpeed`, per model) setelah satu Rapikan ≥5 menit
+  audio; kartu kemajuan menampilkan "Perkiraan sisa ±X" setelah 2 menit.
+- **Rapikan sebagian**: pilih rentang menit (penggeser) dan hanya bagian itu yang dirapikan; segmen di luar rentang dan
+  segmen yang sudah disunting tidak disentuh. Titik simpan per rentang.
+- **Mode proses** hanya tertutup bila layar ditahan 2 detik (sebelumnya satu sentuhan), dengan petunjuk di layar.
+- Uji JVM `RefineTuningTest` (pemilih utas, pengukur kecepatan, format rentang) dijalankan di CI Build APK.
+
 ## 0.2.13 — Proses yang terhenti dilanjutkan, tidak mulai dari 0 (12 Desember 2026)
 
 Versi 0.2.13 (versionCode 17).

@@ -24,6 +24,9 @@ jobs:
   rilis:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    outputs:
+      ver: ${{ steps.versi.outputs.ver }}
+      terbit: ${{ steps.terbit.outputs.terbit }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -88,6 +91,7 @@ jobs:
         run: chmod +x gradlew && ./gradlew :app:assembleRelease --stacktrace
 
       - name: Terbitkan
+        id: terbit
         if: steps.versi.outputs.ada != '1' && steps.kunci.outputs.lewati != '1'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -99,10 +103,21 @@ jobs:
           SHA=$(sha256sum "$APK" | cut -d' ' -f1)
           # Catatan rilis = bagian "## <versi>" di CHANGELOG_NOTULA.md.
           awk -v v="$VER" '$0 ~ "^## "v" " {f=1; next} /^## / {f=0} f' CHANGELOG_NOTULA.md > catatan.txt
-          { echo; echo "SHA-256 ${APK}: ${SHA}"; } >> catatan.txt
+          { echo; echo "SHA-256 ${APK}: ${SHA}"; echo; echo "Mac (Apple Silicon): notula-mac-${VER}.dmg menyusul di rilis ini setelah build Mac selesai."; } >> catatan.txt
           gh release create "v${VER}" "$APK" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Notula ${VER}" --notes-file catatan.txt --latest
+          echo "terbit=1" >> "$GITHUB_OUTPUT"
 
       - name: Hapus kunci dari mesin build
         if: always()
         run: rm -f keystore/notula-release.jks keystore.properties
+
+  # Notula Mac 0.2.14: DMG Mac ikut rilis yang sama (notula-mac-<versi>.dmg), dibaca Cek Pembaruan di Mac.
+  mac:
+    needs: rilis
+    if: needs.rilis.outputs.terbit == '1'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/build-mac.yml
+    with:
+      release_tag: v${{ needs.rilis.outputs.ver }}

@@ -5,15 +5,29 @@ name: Build Mac
 # menjalankan uji unit :core, memaketkan DMG dengan jpackage, lalu tanda tangan ad-hoc
 # (tanpa akun Apple Developer) agar bisa dijalankan di Apple Silicon.
 
+# Notula Mac 0.2.14: whisper.cpp v1.9.5 dengan Metal dibangun dari sumber resmi, pustaka JNI sherpa-onnx v1.13.8
+# (osx-arm64) diambil dari rilis resminya, keduanya dibundel di Notula.app. Uji asap (--selftest) dijalankan pada app
+# hasil paket. Dipanggil juga oleh rilis.yml untuk mengunggah DMG ke rilis GitHub (input release_tag).
+
 on:
   push:
     branches: [main, master]
   pull_request:
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      release_tag:
+        description: Tag rilis tujuan unggah DMG (kosong = hanya artefak)
+        type: string
+        default: ''
 
 concurrency:
-  group: build-mac-${{ github.ref }}
+  group: build-mac-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
+
+env:
+  WHISPER_TAG: v1.9.5
+  SHERPA_VER: v1.13.8
 
 jobs:
   build-mac-dmg:
@@ -29,6 +43,32 @@ jobs:
           distribution: temurin
           java-version: '17'
           cache: gradle
+
+      - name: Bangun whisper.cpp (Metal) untuk JNI Mac
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch "$WHISPER_TAG" https://github.com/ggml-org/whisper.cpp "$RUNNER_TEMP/whisper.cpp"
+          cmake -S desktop/native -B "$RUNNER_TEMP/wbuild" -DCMAKE_BUILD_TYPE=Release -DWHISPER_SRC="$RUNNER_TEMP/whisper.cpp"
+          cmake --build "$RUNNER_TEMP/wbuild" --config Release -j "$(sysctl -n hw.ncpu)" --target notula_whisper
+          lib=$(find "$RUNNER_TEMP/wbuild" -name 'libnotula_whisper.dylib' | head -1)
+          cp "$lib" desktop/resources/macos-arm64/
+          otool -L desktop/resources/macos-arm64/libnotula_whisper.dylib
+
+      - name: Ambil pustaka JNI sherpa-onnx (osx-arm64)
+        run: |
+          set -euo pipefail
+          name="sherpa-onnx-${SHERPA_VER}-osx-arm64-jni"
+          curl -fsSL -o "$RUNNER_TEMP/sherpa.tar.bz2" "https://github.com/k2-fsa/sherpa-onnx/releases/download/${SHERPA_VER}/${name}.tar.bz2"
+          mkdir -p "$RUNNER_TEMP/sherpa"
+          tar -xjf "$RUNNER_TEMP/sherpa.tar.bz2" -C "$RUNNER_TEMP/sherpa"
+          find "$RUNNER_TEMP/sherpa" -name '*.dylib' -print
+          # Salin berkas nyata (bukan symlink) agar ikut terbundel.
+          find "$RUNNER_TEMP/sherpa" -name '*.dylib' -exec cp -L {} desktop/resources/macos-arm64/ \;
+          cd desktop/resources/macos-arm64
+          test -f libsherpa-onnx-jni.dylib
+          install_name_tool -add_rpath @loader_path libsherpa-onnx-jni.dylib 2>/dev/null || true
+          otool -L libsherpa-onnx-jni.dylib
+          ls -l
 
       - name: Unit test :core
         run: chmod +x gradlew && ./gradlew :core:test --stacktrace
@@ -54,11 +94,25 @@ jobs:
           find "$app" \( -name '*.dylib' -o -name '*.jnilib' \) -print0 | xargs -0 -I{} codesign --force --sign - --timestamp=none "{}"
           codesign --force --deep --sign - --timestamp=none "$app"
           codesign --verify --deep --strict --verbose=2 "$app"
+          echo "APP=$app" >> "$GITHUB_ENV"
           ver=$(grep -m1 'val notulaVersion' desktop/build.gradle.kts | sed -E 's/.*"(.*)".*/\1/')
           mkdir -p dist
           hdiutil create -volname Notula -srcfolder "$app" -ov -format UDZO "dist/notula-mac-$ver.dmg"
           codesign --force --sign - --timestamp=none "dist/notula-mac-$ver.dmg"
           ls -l dist
+          echo "VER=$ver" >> "$GITHUB_ENV"
+
+      - name: Uji asap app hasil paket
+        run: |
+          set -euo pipefail
+          # Nada 3 detik -> M4A (AAC), seperti berkas rekaman yang diimpor.
+          python3 -c "
+          import math, struct, wave
+          w = wave.open('$RUNNER_TEMP/nada.wav', 'wb'); w.setnchannels(1); w.setsampwidth(2); w.setframerate(44100)
+          w.writeframes(b''.join(struct.pack('<h', int(8000 * math.sin(2 * math.pi * 440 * i / 44100))) for i in range(44100 * 3)))
+          w.close()"
+          afconvert -f m4af -d aac "$RUNNER_TEMP/nada.wav" "$RUNNER_TEMP/nada.m4a"
+          "$APP/Contents/MacOS/Notula" --selftest "$RUNNER_TEMP/nada.m4a"
 
       - name: Upload DMG artifact
         uses: actions/upload-artifact@v4
@@ -67,3 +121,15 @@ jobs:
           path: dist/*.dmg
           if-no-files-found: error
           retention-days: 30
+
+      - name: Unggah DMG ke rilis
+        if: inputs.release_tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          dmg="dist/notula-mac-${VER}.dmg"
+          test "v${VER}" = "$TAG" || { echo "::error::Versi Mac ${VER} tidak sama dengan tag ${TAG}"; exit 1; }
+          gh release upload "$TAG" "$dmg" --repo "$GITHUB_REPOSITORY" --clobber
+          echo "SHA-256 $(basename "$dmg"): $(shasum -a 256 "$dmg" | cut -d' ' -f1)"
