@@ -821,7 +821,7 @@ private fun SettingsWindow(
 
                 SectionTitle("Tampilan")
                 Text("Tema", style = MaterialTheme.typography.bodyLarge)
-                Segmented(listOf("system" to "Ikuti sistem", "light" to "Terang", "dark" to "Gelap"), theme, onTheme)
+                Segmented(listOf("system" to "Ikuti sistem", "light" to "Terang", "dark" to "Gelap"), theme, onSelect = onTheme)
                 Divider()
 
                 SectionTitle("Model suara")

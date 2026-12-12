@@ -80,7 +80,7 @@ val PillShape = RoundedCornerShape(50)
 
 /** Pilihan bersegmen selebar penuh; yang dipilih terisi gelap (terang di mode gelap), seperti Pengaturan HP. */
 @Composable
-fun <T> Segmented(options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit, modifier: Modifier = Modifier) {
+fun <T> Segmented(options: List<Pair<T, String>>, selected: T, modifier: Modifier = Modifier, onSelect: (T) -> Unit) {
     SingleChoiceSegmentedButtonRow(modifier.fillMaxWidth()) {
         options.forEachIndexed { i, (value, label) ->
             SegmentedButton(
