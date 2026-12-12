@@ -258,8 +258,14 @@ fun DetailScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            TextButton(onClick = { Jobs.cancel(context, current.id, job.kind) }) {
-                                Text(stringResource(R.string.import_cancel))
+                            androidx.compose.foundation.layout.Row {
+                                TextButton(onClick = { Jobs.cancel(context, current.id, job.kind) }) {
+                                    Text(stringResource(R.string.import_cancel))
+                                }
+                                // Notula 0.2.12: layar gelap yang tetap menyala, agar HP tidak menghentikan proses.
+                                TextButton(onClick = { com.nousfercorp.triferNoter.ui.process.ProcessModeActivity.open(context) }) {
+                                    Text(stringResource(R.string.process_mode_button))
+                                }
                             }
                         }
                     }

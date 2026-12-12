@@ -23,6 +23,7 @@ import com.nousfercorp.triferNoter.importer.ImportController
 import com.nousfercorp.triferNoter.importer.JobKind
 import com.nousfercorp.triferNoter.importer.PendingJobs
 import com.nousfercorp.triferNoter.util.WorkPower
+import com.nousfercorp.triferNoter.util.ProcessLog
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
@@ -77,6 +78,11 @@ class SpeakerService : Service() {
                     )
                 }.isSuccess
                 val stale = (flags and START_FLAG_REDELIVERY) != 0 && !PendingJobs.contains(this, id, JobKind.SPEAKERS)
+                ProcessLog.log(
+                    "pembicara",
+                    "onStartCommand id=$id ulang=${(flags and START_FLAG_REDELIVERY) != 0} fg=$started basi=$stale " +
+                        "ganda=${id in queued}; ${ProcessLog.briefState(this)}",
+                )
                 if (id <= 0 || !started || stale || !queued.add(id)) {
                     if (pending.get() == 0) {
                         stopForeground(STOP_FOREGROUND_REMOVE)
@@ -95,6 +101,7 @@ class SpeakerService : Service() {
                 // Notula 0.2.5: Batal selalu membersihkan kartu kemajuan, juga bila tidak ada proses yang hidup.
                 val id = intent.getLongExtra(EXTRA_ID, 0L)
                 cancelled.add(id)
+                ProcessLog.log("pembicara", "Batal id=$id")
                 ImportController.clear(id)
                 if (pending.get() == 0) {
                     cancelled.remove(id)
@@ -149,10 +156,13 @@ class SpeakerService : Service() {
 
             // Kerja native tidak bisa diputus di tengah, jadi dijalankan di utas sendiri. Coroutine ini hanya
             // menunggu, sehingga Batal dan batas waktu langsung berlaku; hasil utas yang ditinggal dibuang.
-            val lastProgressAt = AtomicLong(SystemClock.elapsedRealtime())
+            val lastProgressAt = AtomicLong(SystemClock.uptimeMillis())
             val abandoned = AtomicBoolean(false)
             val outcome = CompletableDeferred<Result<LabelResult?>>()
             var lastNotify = 0L
+            var lastLog = SystemClock.elapsedRealtime()
+            val sleepWatch = ProcessLog.SleepWatch("pembicara")
+            ProcessLog.log("pembicara", "proses id=$id mulai, utas=${WorkPower.heavyThreads}")
             thread(name = "notula-speakers-$id", isDaemon = true) {
                 // Notula 0.2.8: prioritas tinggi supaya tetap cepat saat aplikasi di latar (utas native mewarisinya).
                 com.nousfercorp.triferNoter.util.WorkPower.boostCurrentThread()
@@ -166,7 +176,7 @@ class SpeakerService : Service() {
                         // suara, ±2× lebih cepat); rekaman pendek tetap 0,25 yang lebih teliti di pergantian pembicara.
                         windowShiftRatio = SpeakerLabeler.shiftFor(audio),
                     )
-                    lastProgressAt.set(SystemClock.elapsedRealtime())
+                    lastProgressAt.set(SystemClock.uptimeMillis())
                     val shift = SpeakerLabeler.shiftFor(audio)
                     // Notula 0.2.11: lanjutkan dari jendela terakhir yang selesai bila proses sebelumnya terputus.
                     val resume = loadCheckpoint(id, audio, shift)
@@ -176,9 +186,13 @@ class SpeakerService : Service() {
                         onWindow = { st -> if (!abandoned.get()) saveCheckpoint(id, audio, shift, st) },
                     ) { p ->
                         if (abandoned.get() || id in cancelled || ImportController.isCancelled(id)) return@run false
-                        lastProgressAt.set(SystemClock.elapsedRealtime())
+                        lastProgressAt.set(SystemClock.uptimeMillis())
                         ImportController.set(id, (0.01f + p * 0.94f).coerceAtMost(0.95f), JobKind.SPEAKERS)
                         val now = SystemClock.elapsedRealtime()
+                        if (now - lastLog >= 60_000) {
+                            lastLog = now
+                            ProcessLog.log("pembicara", "id=$id ${(p * 100).toInt()}%; ${ProcessLog.briefState(this@SpeakerService)}")
+                        }
                         if (now - lastNotify >= 1_000) {
                             lastNotify = now
                             notify(buildNotification(rec.title, (p * 100).toInt(), id))
@@ -201,7 +215,10 @@ class SpeakerService : Service() {
                     abandoned.set(true)
                     break
                 }
-                if (SystemClock.elapsedRealtime() - lastProgressAt.get() > STALL_TIMEOUT_MS) {
+                sleepWatch.tick()
+                // Notula 0.2.12: jam aktif CPU, agar CPU yang tidur saat layar mati tidak dianggap macet.
+                if (SystemClock.uptimeMillis() - lastProgressAt.get() > STALL_TIMEOUT_MS) {
+                    ProcessLog.log("pembicara", "id=$id tidak maju ${STALL_TIMEOUT_MS / 60_000} menit, dihentikan")
                     abandoned.set(true)
                     error(getString(R.string.speakers_error_stalled, STALL_TIMEOUT_MS / 60_000))
                 }
@@ -241,6 +258,7 @@ class SpeakerService : Service() {
         } catch (t: Throwable) {
             error = t.message ?: t.javaClass.simpleName
         } finally {
+            ProcessLog.log("pembicara", "proses id=$id selesai: lanjutNanti=$keepForResume galat=${error ?: "-"}")
             if (heldHeavy) WorkPower.releaseHeavy()
             if (!keepForResume) PendingJobs.remove(this@SpeakerService, id, JobKind.SPEAKERS)
             withContext(NonCancellable + Dispatchers.IO) {
@@ -343,14 +361,22 @@ class SpeakerService : Service() {
         if (wakeLock?.isHeld == true) return
         wakeLock = com.nousfercorp.triferNoter.util.WorkPower.newWakeLock(this, "speakers")
             .apply { acquire(6L * 60 * 60 * 1000) }
+        ProcessLog.log("pembicara", "wake lock dipegang (${WorkPower.wakeLockTag("speakers")})")
     }
 
     private fun releaseWakeLock() {
+        if (wakeLock?.isHeld == true) ProcessLog.log("pembicara", "wake lock dilepas")
         wakeLock?.takeIf { it.isHeld }?.release()
         wakeLock = null
     }
 
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        ProcessLog.log("pembicara", "aplikasi diusap dari daftar terbaru; antrean=${pending.get()}")
+        super.onTaskRemoved(rootIntent)
+    }
+
     override fun onDestroy() {
+        ProcessLog.log("pembicara", "layanan berhenti (onDestroy), antrean=${pending.get()}")
         releaseWakeLock()
         scope.cancel()
         super.onDestroy()

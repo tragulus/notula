@@ -77,6 +77,7 @@ class ImportService : Service() {
                     com.nousfercorp.triferNoter.util.WorkPower.processingServiceType(),
                 )
                 acquireWakeLock()
+                com.nousfercorp.triferNoter.util.ProcessLog.log("impor", "mulai impor; ${com.nousfercorp.triferNoter.util.ProcessLog.briefState(this)}")
                 scope.launch(Dispatchers.IO) {
                     val id = createRow(uri)
                     jobs.send(ImportJob(uri, id))
@@ -297,6 +298,7 @@ class ImportService : Service() {
     }
 
     override fun onDestroy() {
+        com.nousfercorp.triferNoter.util.ProcessLog.log("impor", "layanan berhenti (onDestroy), antrean=${pending.get()}")
         releaseWakeLock()
         scope.cancel()
         super.onDestroy()

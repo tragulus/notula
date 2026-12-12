@@ -95,6 +95,7 @@ fun SettingsScreen(
     onRefineModelChange: (String) -> Unit = {},
     runningJobs: Int = 0,
     onStopAllJobs: () -> Unit = {},
+    onSendLog: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val version = remember { versionName(context) }
@@ -277,6 +278,25 @@ fun SettingsScreen(
                     }
                     OutlinedButton(onClick = onStopAllJobs, enabled = runningJobs > 0) {
                         Text(stringResource(R.string.settings_stop_jobs_button))
+                    }
+                }
+            }
+            // Notula 0.2.12: log proses untuk dikirim bila proses berhenti sendiri.
+            item {
+                Row(
+                    Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text(stringResource(R.string.settings_send_log), style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            stringResource(R.string.settings_send_log_sub),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    OutlinedButton(onClick = onSendLog) {
+                        Text(stringResource(R.string.settings_send_log_button))
                     }
                 }
             }
