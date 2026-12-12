@@ -53,6 +53,8 @@ data class ActionItem(
     val owner: String = "",
     val dueEpochMs: Long? = null,
     val done: Boolean = false,
+    /** Notula 0.2.16: tenggat seperti diucapkan ("Jumat", "akhir Desember"); kosong bila tidak disebut. */
+    val dueText: String = "",
 )
 
 /** Satu rekaman utuh dalam format .notula (audio dirujuk lewat nama entri zip). */

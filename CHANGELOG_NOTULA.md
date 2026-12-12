@@ -5,6 +5,48 @@ Nousfercorp (rilis 1.3, lisensi Apache-2.0). Lisensi dan atribusi asli dipertaha
 lihat `LICENSE`, `NOTICE`, dan layar Tentang/kredit di dalam aplikasi. Berkas ini mencatat
 perubahan yang dibuat di fork ini, sesuai ketentuan Apache License 2.0.
 
+## 0.2.16 — Catatan rapat rapi ala Markdown (12 Desember 2026)
+
+Versi 0.2.16 (versionCode 20). Catatan rapat di Mac kini tersusun seperti dokumen Markdown yang rapi, dan susunan yang
+sama ikut ke ekspor dan ke HP.
+
+### Susunan catatan rapat
+- Bagian tetap: judul dan info rapat (tanggal, durasi, peserta), **Ringkasan** singkat, **Pembahasan** per topik
+  (subjudul dan butir), **Keputusan** bernomor, dan **Tindak lanjut** sebagai tabel (Apa, Siapa, Tenggat, Menit).
+- Tiap butir menyebut menit asalnya (misalnya `[12:34]`). Di Mac menit itu bisa ditekan: audio diputar dari titik itu
+  dan transkrip bergulir ke sana.
+- Kolom catatan punya dua mode: **Lihat** (tampilan rapi, bawaan) dan **Sunting** (Ringkasan, Pembahasan bergaya
+  `### Topik` / `- poin`, Keputusan per baris, kartu Tindak lanjut).
+- Logika bersama di `core/NotesFormat.kt` (dipakai Mac dan HP). Penyimpanan tetap di `MeetingNotes` .notula:
+  ringkasan dan topik sebagai Markdown di `summary`, menit `[mm:ss]` di akhir butir, dan kolom baru
+  `ActionItem.dueText` untuk tenggat seperti diucapkan. Catatan 0.2.15 (`[menit N]`, `(tenggat: X)`) tetap terbaca.
+
+### Keluaran model terstruktur
+- Model tidak lagi menulis teks bebas. Tiap bagian transkrip dijawab sebagai satu objek JSON
+  (`ringkasan`, `topik[{judul, poin[{teks, waktu}]}]`, `keputusan`, `tindak_lanjut[{tugas, siapa, tenggat, waktu}]`),
+  lalu app yang menyusun catatan.
+- Qwen3/Gemma (llama.cpp): `notula-llm -g tata.gbnf` memaksa jawaban mengikuti tata bahasa GBNF, jadi selalu bisa dibaca.
+  `notula-llm --info -g` memeriksa tata bahasa itu (dijalankan di uji asap CI).
+- Apple Intelligence: perintah baru `notula-ai generate-notes` memakai guided generation dengan skema
+  (`DynamicGenerationSchema`); bila skema ditolak, jawaban biasa tetap diurai.
+- Topik bernama sama dari beberapa bagian digabung; butir kembar dibuang. Jawaban yang terpotong batas token tetap
+  dibaca sampai unsur utuh terakhir. Jawaban lama berformat baris tetap terbaca sebagai cadangan.
+
+### Ekspor
+- Word, PDF, dan Paket AI memakai susunan baru (subjudul topik, keputusan bernomor, tabel 5 kolom dengan Menit).
+- Format baru **Catatan rapat (.md)**: dokumen Markdown rapi (enak dibuka di Obsidian, Notion, GitHub), transkrip
+  opsional sebagai lampiran.
+- `Block.Heading` mendapat `level` (2 untuk subjudul); penulis DOCX HP ikut merendernya lebih kecil.
+
+### HP
+- Impor .notula dari Mac: Pembahasan jadi teks polos berbutir per topik, tenggat dari `dueText`, menit tetap di tugas.
+
+### Uji
+- `NotesFormatTest` (core, 7 uji: menit, JSON model, jawaban terpotong, simpan dan baca ulang, catatan lama, teks HP).
+- `NotesParseTest` dan `ExportTest` diperbarui (susunan baru, Markdown catatan, catatan lama tetap rapi).
+- Uji asap Mac: tata bahasa GBNF diperiksa pengurai llama.cpp yang dibundel; ekspor .md dan .notula membawa tenggat
+  dan topik.
+
 ## 0.2.15 — Catatan rapat offline, tampilan, dan ekspor di Mac (12 Desember 2026)
 
 Versi 0.2.15 (versionCode 19). Perubahan terbesar di Mac (DMG di rilis yang sama). Di HP: tombol Impor kini juga bisa

@@ -28,7 +28,8 @@ object DocxWriter {
         for (b in blocks) {
             when (b) {
                 is Block.Title -> para(b.text, size = 32, bold = true, after = 160)
-                is Block.Heading -> para(b.text, size = 26, bold = true, before = 280, after = 100)
+                is Block.Heading -> if (b.level >= 2) para(b.text, size = 23, bold = true, before = 160, after = 60)
+                    else para(b.text, size = 26, bold = true, before = 280, after = 100)
                 is Block.Paragraph -> para(b.text, size = 22, color = if (b.muted) "777777" else null, after = 80)
                 is Block.Field -> {
                     append("""<w:p><w:pPr><w:spacing w:after="40"/></w:pPr>""")

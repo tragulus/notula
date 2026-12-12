@@ -1,6 +1,9 @@
 package id.tragulus.notula.desktop
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.clickable
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -67,6 +70,8 @@ import androidx.compose.ui.window.rememberDialogState
 import androidx.compose.ui.window.rememberWindowState
 import com.nousfercorp.triferNoter.ui.theme.TriferNoterTheme
 import id.tragulus.notula.core.ActionItem
+import id.tragulus.notula.core.NotesFormat
+import id.tragulus.notula.core.NotulaDocument
 import id.tragulus.notula.core.NotulaFile
 import id.tragulus.notula.desktop.engine.Export
 import id.tragulus.notula.desktop.engine.JobKind
@@ -533,6 +538,19 @@ private fun TranscriptColumn(rec: Recording?, job: JobStatus?, docTick: Int, onE
         }
 
         val names = doc.speakers.associate { it.id to it.name }
+        val listState = rememberLazyListState()
+        // 0.2.16: menit asal di catatan rapat memutar audio dari titik itu dan menggulir transkrip ke sana.
+        val req = seekRequest
+        LaunchedEffect(req) {
+            if (req != null && req.first == rec.id) {
+                player?.seek(req.second)
+                if (player != null && !player.playing) player.play()
+                posMs = req.second
+                val idx = doc.segments.indexOfLast { it.startMs <= req.second }.coerceAtLeast(0)
+                if (doc.segments.isNotEmpty()) listState.animateScrollToItem(idx)
+                seekRequest = null
+            }
+        }
         if (doc.segments.isEmpty()) {
             Text(
                 "Belum ada transkrip untuk rekaman ini.",
@@ -541,7 +559,7 @@ private fun TranscriptColumn(rec: Recording?, job: JobStatus?, docTick: Int, onE
                 modifier = Modifier.weight(1f).padding(top = 6.dp),
             )
         } else {
-            LazyColumn(Modifier.weight(1f)) {
+            LazyColumn(Modifier.weight(1f), state = listState) {
                 items(doc.segments) { seg ->
                     val active = posMs in seg.startMs until seg.endMs && player?.playing == true
                     Column(
@@ -629,28 +647,100 @@ private fun PlayerBar(player: Player?, posMs: Long, onSeek: (Long) -> Unit) {
     }
 }
 
-/** Satu tindak lanjut di form sunting (sama dengan kartu Tugas/Penanggung jawab/Tenggat di HP). */
-private data class EditAction(val task: String, val owner: String, val due: String, val done: Boolean = false)
+/** 0.2.16: permintaan putar dari catatan rapat ke kolom transkrip: (id rekaman, milidetik). */
+private var seekRequest by mutableStateOf<Pair<String, Long>?>(null)
 
-private val dueRe = Regex("""\s*\(tenggat: ([^)]*)\)""")
-private val citeRe = Regex("""\s*(\[menit \d+])\s*$""")
+/** Satu tindak lanjut di form sunting (sama dengan kartu Tugas/Penanggung jawab/Tenggat di HP). */
+private data class EditAction(val task: String, val owner: String, val due: String, val done: Boolean = false, val atMs: Long? = null)
 
 private fun toEdit(a: ActionItem): EditAction {
-    val due = dueRe.find(a.text)?.groupValues?.get(1).orEmpty()
-    return EditAction(a.text.replace(dueRe, "").trim(), a.owner, due, a.done)
+    val x = NotesFormat.action(a)
+    return EditAction(x.task, x.owner, x.due, a.done, x.atMs)
 }
 
 private fun fromEdit(e: EditAction): ActionItem {
-    val cite = citeRe.find(e.task)
-    val base = if (cite != null) e.task.substring(0, cite.range.first).trim() else e.task.trim()
-    val text = base + (if (e.due.isNotBlank()) " (tenggat: ${e.due.trim()})" else "") + (cite?.let { " " + it.groupValues[1] } ?: "")
-    return ActionItem(text = text, owner = e.owner.trim(), done = e.done)
+    val p = NotesFormat.splitCite(e.task)
+    return ActionItem(text = p.text + NotesFormat.cite(p.atMs ?: e.atMs), owner = e.owner.trim(), dueText = e.due.trim(), done = e.done)
 }
 
-/** Kolom kanan: Catatan rapat. Bisa dibuat offline dari transkrip lalu disunting seperti form catatan di HP. */
+/** Menit asal kecil yang bisa ditekan: memutar audio dari titik itu. */
+@Composable
+private fun CiteChip(recId: String, atMs: Long?) {
+    if (atMs == null) return
+    Text(
+        NotesFormat.stamp(atMs),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier
+            .clip(PillShape)
+            .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.10f))
+            .clickable { seekRequest = recId to atMs }
+            .padding(horizontal = 7.dp, vertical = 2.dp),
+    )
+}
+
+/** Satu butir: tanda (• atau nomor), teks, lalu menit asal. */
+@Composable
+private fun NoteLine(recId: String, mark: String, text: String, atMs: Long?) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+        Text(mark, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(22.dp))
+        Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+        if (atMs != null) {
+            Spacer(Modifier.width(6.dp))
+            CiteChip(recId, atMs)
+        }
+    }
+}
+
+@Composable
+private fun NoteHeading(text: String) {
+    Text(text, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+}
+
+/** Catatan rapat tersusun rapi ala dokumen Markdown: ringkasan, pembahasan per topik, keputusan, tabel tindak lanjut. */
+@Composable
+private fun NotesView(rec: Recording, doc: NotulaDocument) {
+    val d = NotesFormat.draftOf(doc.notes)
+    val muted = MaterialTheme.colorScheme.onSurfaceVariant
+    if (d.brief.isNotBlank()) {
+        NoteHeading("Ringkasan")
+        Text(d.brief, style = MaterialTheme.typography.bodyMedium)
+    }
+    if (d.topics.isNotEmpty()) {
+        NoteHeading("Pembahasan")
+        d.topics.forEachIndexed { i, t ->
+            Text("${i + 1}. ${t.title}", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 4.dp))
+            t.points.forEach { p -> NoteLine(rec.id, "•", p.text, p.atMs) }
+        }
+    }
+    NoteHeading("Keputusan")
+    if (d.decisions.isEmpty()) Text("Tidak ada keputusan yang tercatat.", style = MaterialTheme.typography.bodySmall, color = muted)
+    d.decisions.forEachIndexed { i, p -> NoteLine(rec.id, "${i + 1}.", p.text, p.atMs) }
+    NoteHeading("Tindak lanjut")
+    if (d.actions.isEmpty()) Text("Tidak ada tindak lanjut yang tercatat.", style = MaterialTheme.typography.bodySmall, color = muted)
+    else Column(Modifier.fillMaxWidth().border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(10.dp)).clip(RoundedCornerShape(10.dp))) {
+        val w = floatArrayOf(0.46f, 0.24f, 0.18f, 0.12f)
+        Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceVariant).padding(horizontal = 10.dp, vertical = 6.dp)) {
+            listOf("Apa", "Siapa", "Tenggat", "").forEachIndexed { i, h ->
+                Text(h, style = MaterialTheme.typography.labelMedium, color = muted, modifier = Modifier.weight(w[i]))
+            }
+        }
+        d.actions.forEachIndexed { i, a ->
+            if (i > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp), verticalAlignment = Alignment.Top) {
+                Text(a.task, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(w[0]).padding(end = 6.dp))
+                Text(a.owner.ifBlank { "–" }, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(w[1]).padding(end = 6.dp))
+                Text(a.due.ifBlank { "–" }, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(w[2]).padding(end = 6.dp))
+                Box(Modifier.weight(w[3])) { CiteChip(rec.id, a.atMs) }
+            }
+        }
+    }
+}
+
+/** Kolom kanan: Catatan rapat. Bisa dibuat offline dari transkrip, dibaca rapi (Lihat), lalu disunting (Sunting). */
 @Composable
 private fun NotesColumn(rec: Recording?, job: JobStatus?, docTick: Int, onSaved: () -> Unit, modifier: Modifier = Modifier) {
-    Column(modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+    Column(modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         SectionTitle("Catatan rapat")
         if (rec == null) {
             Text("Pilih berkas untuk melihat catatannya.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -663,6 +753,7 @@ private fun NotesColumn(rec: Recording?, job: JobStatus?, docTick: Int, onSaved:
         val busy = Jobs.isBusy(rec.id)
         val hasNotes = notes.summary.isNotBlank() || notes.decisions.isNotEmpty() || notes.actionItems.isNotEmpty()
         var confirmReplace by remember(rec.id) { mutableStateOf(false) }
+        var mode by remember(rec.id) { mutableStateOf("lihat") }
 
         // Mesin yang akan dipakai, dari Pengaturan dan status Apple Intelligence yang sudah diperiksa.
         val choice = Notes.Engine.of(Settings.notesEngine)
@@ -708,28 +799,55 @@ private fun NotesColumn(rec: Recording?, job: JobStatus?, docTick: Int, onSaved:
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Pill("Draf AI", content = MaterialTheme.colorScheme.onSurfaceVariant)
                 Text(
-                    "Periksa dan sunting. [menit] menunjuk ke transkrip.",
+                    "Periksa dulu. Tekan menit untuk mendengar bagian itu.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         }
 
-        SectionTitle("Peserta")
-        val participants = doc.speakingParticipants
-        if (participants.isEmpty()) Text("Belum ada peserta yang bicara. Tekan Kenali pembicara.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        else Text(participants.joinToString(", ") { it.name }, style = MaterialTheme.typography.bodyMedium)
+        Divider()
+        Text(doc.meta.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        Text(
+            Export.dateText(doc) + " · " + Export.durationText(doc),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        val participants = Export.participants(doc)
+        Text(
+            if (participants.isEmpty()) "Peserta: belum dikenali. Tekan Kenali pembicara." else "Peserta: " + participants.joinToString(", "),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (hasNotes) Segmented(listOf("lihat" to "Lihat", "sunting" to "Sunting"), mode, modifier = Modifier.padding(top = 4.dp)) { mode = it }
+
+        if (hasNotes && mode == "lihat") {
+            NotesView(rec, doc)
+            return@Column
+        }
+        if (!hasNotes) Text(
+            "Belum ada catatan. Buat dari transkrip, atau tulis sendiri di bawah.",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
 
         // Form sunting; kunci pada isi catatan agar draf baru dari AI langsung tampil.
         key(rec.id, notes) {
-            var summary by remember { mutableStateOf(notes.summary) }
-            var decisions by remember { mutableStateOf(notes.decisions.joinToString("\n")) }
+            val start = remember { NotesFormat.draftOf(notes) }
+            var brief by remember { mutableStateOf(start.brief) }
+            var topics by remember { mutableStateOf(NotesFormat.summaryMarkdown("", start.topics)) }
+            var decisions by remember { mutableStateOf(start.decisions.joinToString("\n") { it.text + NotesFormat.cite(it.atMs) }) }
             val actions = remember { mutableStateListOf<EditAction>().apply { addAll(notes.actionItems.map(::toEdit)) } }
             var dirty by remember { mutableStateOf(false) }
 
             OutlinedTextField(
-                value = summary, onValueChange = { summary = it; dirty = true },
-                label = { Text("Pembahasan") }, minLines = 3, modifier = Modifier.fillMaxWidth(),
+                value = brief, onValueChange = { brief = it; dirty = true },
+                label = { Text("Ringkasan") }, minLines = 2, modifier = Modifier.fillMaxWidth(),
+            )
+            OutlinedTextField(
+                value = topics, onValueChange = { topics = it; dirty = true },
+                label = { Text("Pembahasan") }, minLines = 4, modifier = Modifier.fillMaxWidth(),
+                supportingText = { Text("Tulis ### Judul topik, lalu satu poin per baris diawali -. Menit seperti [12:34] boleh di akhir.") },
             )
             OutlinedTextField(
                 value = decisions, onValueChange = { decisions = it; dirty = true },
@@ -741,7 +859,10 @@ private fun NotesColumn(rec: Recording?, job: JobStatus?, docTick: Int, onSaved:
                 AppCard(container = MaterialTheme.colorScheme.surfaceVariant) {
                     Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("${i + 1}.", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                            Text("${i + 1}.", style = MaterialTheme.typography.labelLarge)
+                            Spacer(Modifier.width(8.dp))
+                            CiteChip(rec.id, a.atMs)
+                            Spacer(Modifier.weight(1f))
                             IconButton(onClick = { actions.removeAt(i); dirty = true }, modifier = Modifier.size(32.dp)) {
                                 AppIcon("ic_hapus", 18.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
@@ -766,11 +887,13 @@ private fun NotesColumn(rec: Recording?, job: JobStatus?, docTick: Int, onSaved:
             OutlinedButton(onClick = { actions.add(EditAction("", "", "")); dirty = true }, shape = PillShape) { Text("Tambah tindak lanjut") }
             Button(
                 onClick = {
+                    val topicMd = NotesFormat.summaryMarkdown("", NotesFormat.parseSummary(topics).topics)
+                    val extra = NotesFormat.parseSummary(topics).brief
                     rec.update { d ->
                         d.copy(
                             notes = d.notes.copy(
-                                summary = summary.trim(),
-                                decisions = decisions.lines().map { it.trim().removePrefix("•").trim() }.filter { it.isNotEmpty() },
+                                summary = listOf(brief.trim(), extra.trim(), topicMd).filter { it.isNotBlank() }.joinToString("\n\n"),
+                                decisions = decisions.lines().map { it.trim().removePrefix("•").removePrefix("-").trim() }.filter { it.isNotEmpty() },
                                 actionItems = actions.filter { it.task.isNotBlank() }.map(::fromEdit),
                             ),
                         )
@@ -778,6 +901,7 @@ private fun NotesColumn(rec: Recording?, job: JobStatus?, docTick: Int, onSaved:
                     Notes.draftFlag(rec).delete()
                     Log.write("catatan", "catatan rapat disunting dan disimpan (${rec.id})")
                     dirty = false
+                    mode = "lihat"
                     onSaved()
                 },
                 enabled = (dirty || (draft && hasNotes)) && !busy,
@@ -965,7 +1089,8 @@ private fun ExportDialog(rec: Recording, onDismiss: () -> Unit, onExport: (Expor
                 val hint = when (format) {
                     Export.Format.NOTULA -> "Berisi audio, transkrip, pembicara, dan catatan rapat. Buka di Notula HP lewat tombol Impor."
                     Export.Format.AI_MD, Export.Format.AI_ZIP -> "Prompt notulen, info rapat, catatan, dan transkrip lengkap untuk ditempel ke chat AI."
-                    else -> if (hasNotes) "Berisi info rapat, Pembahasan, Keputusan, dan tabel Tindak Lanjut." else "Catatan rapat masih kosong; isi atau buat dulu di kolom kanan."
+                    Export.Format.NOTES_MD -> if (hasNotes) "Catatan rapat rapi dalam Markdown: Ringkasan, Pembahasan per topik, Keputusan, tabel Tindak lanjut, menit asal. Enak dibuka di Obsidian, Notion, atau GitHub." else "Catatan rapat masih kosong; isi atau buat dulu di kolom kanan."
+                    else -> if (hasNotes) "Berisi info rapat, Ringkasan, Pembahasan per topik, Keputusan, dan tabel Tindak Lanjut." else "Catatan rapat masih kosong; isi atau buat dulu di kolom kanan."
                 }
                 Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
             }

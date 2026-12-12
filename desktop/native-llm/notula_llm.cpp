@@ -1,6 +1,7 @@
 // Notula Mac 0.2.15: satu tanya-jawab dengan model GGUF lewat llama.cpp (Metal di Mac).
-//   notula-llm -m model.gguf -s sistem.txt -u pengguna.txt [-c 8192] [-n 1024] [-t 0.2]
-//   notula-llm --info     (uji asap tanpa model)
+//   notula-llm -m model.gguf -s sistem.txt -u pengguna.txt [-c 8192] [-n 1024] [-t 0.2] [-g tata.gbnf]
+//   -g (0.2.16): tata bahasa GBNF yang memaksa jawaban berbentuk JSON sesuai skema catatan rapat.
+//   notula-llm --info [-g tata.gbnf]   (uji asap tanpa model; dengan -g juga memeriksa tata bahasa)
 // Jawaban ditulis ke stdout. Kemajuan ke stderr sebagai baris "TOKEN <n>". Kode keluar: 0 berhasil, 2 argumen,
 // 3 model gagal dimuat, 4 konteks penuh, 5 galat proses.
 #include "llama.h"
@@ -32,7 +33,7 @@ static void batch_set_tokens(llama_batch_ext *batch, const llama_token *tokens, 
 
 int main(int argc, char **argv) {
     std::setlocale(LC_NUMERIC, "C");
-    std::string model_path, sys_path, user_path;
+    std::string model_path, sys_path, user_path, grammar_path;
     int n_ctx = 8192, n_predict = 1024, ngl = 99;
     float temp = 0.2f;
     bool info = false;
@@ -46,6 +47,7 @@ int main(int argc, char **argv) {
         else if (a == "-n") n_predict = std::atoi(next().c_str());
         else if (a == "-t") temp = (float) std::atof(next().c_str());
         else if (a == "-ngl") ngl = std::atoi(next().c_str());
+        else if (a == "-g") grammar_path = next();
         else if (a == "--info") info = true;
         else { fprintf(stderr, "argumen tidak dikenal: %s\n", a.c_str()); return 2; }
     }
@@ -56,6 +58,14 @@ int main(int argc, char **argv) {
     llama_backend_init();
 
     if (info) {
+        // 0.2.16: --info -g tata.gbnf juga memeriksa tata bahasa catatan rapat (tanpa model; uji asap di CI).
+        if (!grammar_path.empty()) {
+            const std::string gbnf = read_file(grammar_path);
+            llama_sampler *g = llama_sampler_init_grammar(nullptr, gbnf.c_str(), "root");
+            if (!g) { fprintf(stderr, "tata bahasa gagal dibaca\n"); return 5; }
+            llama_sampler_free(g);
+            printf("tata bahasa catatan ok; ");
+        }
         printf("notula-llm siap; %s\n", llama_print_system_info());
         return 0;
     }
@@ -98,6 +108,12 @@ int main(int argc, char **argv) {
     fprintf(stderr, "PROMPT %d\n", n_prompt);
 
     llama_sampler *smpl = llama_sampler_chain_init(llama_sampler_chain_default_params());
+    if (!grammar_path.empty()) {
+        const std::string gbnf = read_file(grammar_path);
+        llama_sampler *g = llama_sampler_init_grammar(vocab, gbnf.c_str(), "root");
+        if (!g) { fprintf(stderr, "tata bahasa gagal dibaca\n"); return 5; }
+        llama_sampler_chain_add(smpl, g);
+    }
     llama_sampler_chain_add(smpl, llama_sampler_init_min_p(0.05f, 1));
     llama_sampler_chain_add(smpl, llama_sampler_init_temp(temp));
     llama_sampler_chain_add(smpl, llama_sampler_init_dist(42));

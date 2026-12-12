@@ -1,6 +1,7 @@
 package id.tragulus.notula.desktop.engine
 
 import id.tragulus.notula.core.MeetingNotes
+import id.tragulus.notula.core.NotesFormat
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -57,15 +58,25 @@ class NotesParseTest {
     }
 
     @Test
-    fun citesMinutesInNotes() {
-        val n = Notes.toMeetingNotes(
-            "Ringkas",
-            listOf(Notes.Item(5, "Setuju")),
-            listOf(Notes.Item(7, "Kirim TOR", "Budi", "Jumat")),
-            MeetingNotes(),
-        )
-        assertEquals("Setuju [menit 5]", n.decisions[0])
-        assertEquals("Kirim TOR (tenggat: Jumat) [menit 7]", n.actionItems[0].text)
+    fun legacyLinesBecomeDraft() {
+        val d = Notes.draftOf("RINGKASAN: Ringkas.\nKEPUTUSAN: [05:00] Setuju\nTINDAK: [07:00] Kirim TOR | Budi | Jumat")
+        assertEquals("Ringkas.", d.brief)
+        val n = NotesFormat.toNotes(d, MeetingNotes())
+        assertEquals("Setuju [05:00]", n.decisions[0])
+        assertEquals("Kirim TOR [07:00]", n.actionItems[0].text)
         assertEquals("Budi", n.actionItems[0].owner)
+        assertEquals("Jumat", n.actionItems[0].dueText)
+    }
+
+    @Test
+    fun jsonAnswerBecomesDraft() {
+        val d = Notes.draftOf("{\"ringkasan\": \"Inti.\", \"topik\": [{\"judul\": \"Anggaran\", \"poin\": [{\"teks\": \"Dana PRIS\", \"waktu\": \"01:00\"}]}], \"keputusan\": [], \"tindak_lanjut\": []}")
+        assertEquals("Anggaran", d.topics.single().title)
+        assertEquals(60_000L, d.topics.single().points.single().atMs)
+    }
+
+    @Test
+    fun mergedSummaryCleaned() {
+        assertEquals("Rapat membahas badak.", Notes.cleanMerged("<think>x</think>\n**RINGKASAN:** Rapat membahas badak."))
     }
 }

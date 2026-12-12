@@ -56,7 +56,7 @@ object NotulaFile {
                     "actionItems" to n.actionItems.map {
                         linkedMapOf(
                             "text" to it.text, "owner" to it.owner,
-                            "dueEpochMs" to it.dueEpochMs, "done" to it.done,
+                            "dueEpochMs" to it.dueEpochMs, "done" to it.done, "dueText" to it.dueText,
                         )
                     },
                     "fieldNotes" to n.fieldNotes.map {
@@ -136,6 +136,7 @@ object NotulaFile {
                         owner = a["owner"].asString(),
                         dueEpochMs = a["dueEpochMs"].asLongOrNull(),
                         done = a["done"].asBoolean(),
+                        dueText = a["dueText"].asString(),
                     )
                 },
                 fieldNotes = o["fieldNotes"].asList().map { raw ->

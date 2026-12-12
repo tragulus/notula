@@ -6,6 +6,7 @@ import com.nousfercorp.triferNoter.export.Block
 import com.nousfercorp.triferNoter.export.DocxWriter
 import com.nousfercorp.triferNoter.util.formatClock
 import com.nousfercorp.triferNoter.util.formatDurationShort
+import id.tragulus.notula.core.NotesFormat
 import id.tragulus.notula.core.NotulaDocument
 import org.apache.pdfbox.pdmodel.PDDocument
 import org.apache.pdfbox.pdmodel.PDPage
@@ -27,11 +28,15 @@ import java.util.zip.ZipOutputStream
  * Notula Mac 0.2.15: Ekspor seperti di HP. Isi dokumen (judul, info rapat, Pembahasan, Keputusan, tabel Tindak
  * Lanjut, lampiran transkrip) disusun sama dengan ExportDocument HP; DOCX memakai penulis DOCX HP apa adanya,
  * PDF memakai PDFBox (PDF HP memakai grafik Android yang tidak ada di Mac), Paket AI memakai prompt HP yang sama.
+ *
+ * 0.2.16: catatan disusun rapi dari [NotesFormat]: Ringkasan, Pembahasan per topik (subjudul dan butir), Keputusan
+ * bernomor, tabel Tindak lanjut (No, Tugas, Penanggung jawab, Tenggat, Menit). Format baru: Catatan rapat (.md).
  */
 object Export {
     enum class Format(val label: String, val ext: String, val transcriptOption: Boolean) {
         DOCX("Word (.docx)", "docx", true),
         PDF("PDF", "pdf", true),
+        NOTES_MD("Catatan rapat (.md)", "md", true),
         AI_MD("Paket AI (.md)", "md", false),
         AI_ZIP("Paket AI (.zip)", "zip", false),
         NOTULA("Berkas .notula (buka di HP)", "notula", false),
@@ -54,21 +59,17 @@ object Export {
 
     private val dueRe = Regex("""\s*\(tenggat:\s*([^)]*)\)""", RegexOption.IGNORE_CASE)
 
-    /** Tugas dan tenggat: Notula Mac menyimpan tenggat di dalam teks tugas, "... (tenggat: Jumat)". */
+    /** Tugas dan tenggat dari bentuk 0.2.15, "... (tenggat: Jumat)". */
     fun splitDue(text: String): Pair<String, String> {
         val m = dueRe.find(text) ?: return text.trim() to ""
         return text.removeRange(m.range).trim() to m.groupValues[1].trim()
     }
 
-    /** Baris tabel Tindak Lanjut: tugas, penanggung jawab, tenggat. */
-    fun actionRows(doc: NotulaDocument): List<Triple<String, String, String>> =
-        doc.notes.actionItems.filter { it.text.isNotBlank() }.map { a ->
-            val (task, due) = splitDue(a.text)
-            Triple(task, a.owner.trim(), due)
-        }
+    private fun minute(atMs: Long?) = atMs?.let { NotesFormat.stamp(it) } ?: "-"
 
     fun blocks(doc: NotulaDocument, includeTranscript: Boolean, draft: Boolean): List<Block> {
         val n = doc.notes
+        val d = NotesFormat.draftOf(n)
         val out = ArrayList<Block>()
         out += Block.Title(doc.meta.title.trim().ifBlank { "Notula" })
         out += Block.Field("Tanggal", dateText(doc))
@@ -81,23 +82,28 @@ object Export {
             )
         }
 
-        fun section(title: String, lines: List<String>) {
-            out += Block.Heading(title)
-            val clean = lines.flatMap { it.split('\n') }.map { it.trim() }.filter { it.isNotEmpty() }
-            if (clean.isEmpty()) out += Block.Paragraph("-", muted = true) else clean.forEach { out += Block.Paragraph(it) }
+        if (d.brief.isNotBlank()) {
+            out += Block.Heading("Ringkasan")
+            d.brief.lines().map { it.trim() }.filter { it.isNotEmpty() }.forEach { out += Block.Paragraph(it) }
         }
-        section("Pembahasan", listOf(n.summary))
-        section("Keputusan", n.decisions)
+        out += Block.Heading("Pembahasan")
+        if (d.topics.isEmpty()) out += Block.Paragraph("-", muted = true)
+        d.topics.forEachIndexed { i, t ->
+            out += Block.Heading("${i + 1}. ${t.title}", level = 2)
+            t.points.forEach { p -> out += Block.Paragraph("•  " + p.text + NotesFormat.cite(p.atMs)) }
+        }
+        out += Block.Heading("Keputusan")
+        if (d.decisions.isEmpty()) out += Block.Paragraph("-", muted = true)
+        d.decisions.forEachIndexed { i, p -> out += Block.Paragraph("${i + 1}.  " + p.text + NotesFormat.cite(p.atMs)) }
 
         out += Block.Heading("Tindak Lanjut")
-        val rows = actionRows(doc)
-        if (rows.isEmpty()) {
+        if (d.actions.isEmpty()) {
             out += Block.Paragraph("-", muted = true)
         } else {
             out += Block.Table(
-                headers = listOf("No", "Tugas", "Penanggung jawab", "Tenggat"),
-                rows = rows.mapIndexed { i, (task, owner, due) -> listOf("${i + 1}", task, owner.ifBlank { "-" }, due.ifBlank { "-" }) },
-                weights = listOf(0.08f, 0.52f, 0.22f, 0.18f),
+                headers = listOf("No", "Tugas", "Penanggung jawab", "Tenggat", "Menit"),
+                rows = d.actions.mapIndexed { i, a -> listOf("${i + 1}", a.task, a.owner.ifBlank { "-" }, a.due.ifBlank { "-" }, minute(a.atMs)) },
+                weights = listOf(0.07f, 0.47f, 0.2f, 0.15f, 0.11f),
             )
         }
 
@@ -122,6 +128,59 @@ object Export {
         return out
     }
 
+    /** Isi catatan rapat dalam Markdown (dipakai Catatan rapat .md dan Paket AI). [h] awalan judul bagian. */
+    private fun StringBuilder.notesMarkdown(d: NotesFormat.Draft, h: String, tag: String) {
+        if (d.brief.isNotBlank()) append("$h Ringkasan$tag\n\n").append(d.brief.trim()).append("\n\n")
+        if (d.topics.isNotEmpty()) {
+            append("$h Pembahasan$tag\n\n")
+            d.topics.forEachIndexed { i, t ->
+                append("$h# ${i + 1}. ${t.title}\n\n")
+                t.points.forEach { append("- ").append(it.text).append(NotesFormat.cite(it.atMs)).append('\n') }
+                append('\n')
+            }
+        }
+        if (d.decisions.isNotEmpty()) {
+            append("$h Keputusan$tag\n\n")
+            d.decisions.forEachIndexed { i, p -> append("${i + 1}. ").append(p.text).append(NotesFormat.cite(p.atMs)).append('\n') }
+            append('\n')
+        }
+        if (d.actions.isNotEmpty()) {
+            append("$h Tindak lanjut$tag\n\n")
+            append("| No | Tugas | Penanggung jawab | Tenggat | Menit |\n|---|---|---|---|---|\n")
+            d.actions.forEachIndexed { i, a ->
+                append("| ${i + 1} | ${cell(a.task)} | ${cell(a.owner.ifBlank { "-" })} | ${cell(a.due.ifBlank { "-" })} | ${minute(a.atMs)} |\n")
+            }
+            append('\n')
+        }
+    }
+
+    /** Catatan rapat sebagai dokumen Markdown yang rapi (0.2.16). */
+    fun notesMarkdown(doc: NotulaDocument, includeTranscript: Boolean, draft: Boolean): String = buildString {
+        append("# ").append(doc.meta.title.trim().ifBlank { "Notula" }).append("\n\n")
+        append("**Tanggal:** ").append(dateText(doc)).append("  \n")
+        append("**Durasi:** ").append(durationText(doc))
+        participants(doc).joinToString(", ").takeIf { it.isNotBlank() }?.let { append("  \n**Peserta:** ").append(it) }
+        append("\n\n")
+        if (draft) append("> Catatan ini draf yang dibuat AI di perangkat dari transkrip. Periksa sebelum dibagikan.\n\n")
+        val d = NotesFormat.draftOf(doc.notes)
+        if (d.isEmpty) append("_Belum ada catatan rapat._\n\n") else notesMarkdown(d, "##", "")
+        val field = doc.notes.fieldNotes.filter { it.text.isNotBlank() }
+        if (field.isNotEmpty()) {
+            append("## Catatan lapangan\n\n")
+            field.forEach { append("- [").append(formatClock(it.atMs)).append("] ").append(it.text.trim()).append('\n') }
+            append('\n')
+        }
+        if (includeTranscript && doc.segments.any { it.text.isNotBlank() }) {
+            append("## Lampiran: Transkrip\n\n")
+            append("_Transkrip dibuat otomatis dari rekaman suara dan mungkin memuat salah dengar._\n\n")
+            for (s in doc.segments.filter { it.text.isNotBlank() }) {
+                append("- [").append(formatClock(s.startMs)).append("] ")
+                speakerName(doc, s.speakerId)?.let { append("**").append(it).append(":** ") }
+                append(s.text.trim()).append('\n')
+            }
+        }
+    }
+
     /** Paket AI satu berkas, format sama dengan HP: prompt, info rapat, catatan, lalu transkrip lengkap. */
     fun markdown(doc: NotulaDocument, draft: Boolean, template: AiTemplate = AiTemplate.MEETING): String = buildString {
         val title = doc.meta.title.trim()
@@ -137,25 +196,9 @@ object Export {
         participants(doc).joinToString(", ").takeIf { it.isNotBlank() }?.let { append("- Peserta: ").append(it).append('\n') }
         append('\n')
 
-        val tag = if (draft) "draf AI di Mac, belum diperiksa" else "catatan pengguna"
-        val n = doc.notes
-        if (n.summary.isNotBlank()) append("## Pembahasan ($tag)\n\n").append(n.summary.trim()).append("\n\n")
-        val decisions = n.decisions.map { it.trim() }.filter { it.isNotEmpty() }
-        if (decisions.isNotEmpty()) {
-            append("## Keputusan ($tag)\n\n")
-            decisions.forEach { append("- ").append(it).append('\n') }
-            append('\n')
-        }
-        val rows = actionRows(doc)
-        if (rows.isNotEmpty()) {
-            append("## Tindak lanjut ($tag)\n\n")
-            append("| No | Tugas | Penanggung jawab | Tenggat |\n|---|---|---|---|\n")
-            rows.forEachIndexed { i, (task, owner, due) ->
-                append("| ${i + 1} | ${cell(task)} | ${cell(owner.ifBlank { "-" })} | ${cell(due.ifBlank { "-" })} |\n")
-            }
-            append('\n')
-        }
-        val field = n.fieldNotes.filter { it.text.isNotBlank() }
+        val tag = if (draft) " (draf AI di Mac, belum diperiksa)" else " (catatan pengguna)"
+        notesMarkdown(NotesFormat.draftOf(doc.notes), "##", tag)
+        val field = doc.notes.fieldNotes.filter { it.text.isNotBlank() }
         if (field.isNotEmpty()) {
             append("# Catatan lapangan\n\n")
             field.forEach { append("- [").append(formatClock(it.atMs)).append("] ").append(it.text.trim()).append('\n') }
@@ -187,6 +230,7 @@ object Export {
             when (format) {
                 Format.DOCX -> DocxWriter.write(blocks(doc, includeTranscript, draft), tmp)
                 Format.PDF -> PdfExport.write(blocks(doc, includeTranscript, draft), tmp, footer = "Notula · ${doc.meta.title.trim()}")
+                Format.NOTES_MD -> tmp.writeText(notesMarkdown(doc, includeTranscript, draft), Charsets.UTF_8)
                 Format.AI_MD -> tmp.writeText(markdown(doc, draft), Charsets.UTF_8)
                 Format.AI_ZIP -> ZipOutputStream(tmp.outputStream().buffered()).use { zip ->
                     zip.putNextEntry(ZipEntry("paket.md"))
@@ -340,8 +384,8 @@ object PdfExport {
                 is Block.Title -> text(b.text, f.bold, 18f, after = 10f)
                 is Block.Heading -> {
                     ensure(40f)
-                    y += 10f
-                    text(b.text, f.bold, 13f, after = 6f)
+                    y += if (b.level >= 2) 4f else 10f
+                    text(b.text, f.bold, if (b.level >= 2) 11.5f else 13f, after = if (b.level >= 2) 3f else 6f)
                 }
                 is Block.Paragraph -> text(b.text, f.regular, 10.5f, if (b.muted) MUTED else DARK)
                 is Block.Field -> text("${b.label}: ${b.value}", f.regular, 10.5f, after = 2f)
