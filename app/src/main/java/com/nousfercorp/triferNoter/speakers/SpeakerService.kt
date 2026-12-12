@@ -176,23 +176,30 @@ class SpeakerService : Service() {
             }
             val res = result ?: return
 
+            // Notula 0.2.10: hanya pembicara yang benar-benar mendapat baris transkrip yang disimpan, dinomori 1..N
+            // menurut urutan pertama kali bicara, agar daftar peserta tidak memuat label kosong.
+            val segs = db.segmentDao().getAll(id)
+            val raw = segs.map { s -> s.id to SpeakerLabeler.speakerFor(res.spans, s.startMs, s.endMs) }
+            val used = segs.zip(raw).filter { (s, r) -> r.second != null && s.text.isNotBlank() }
+                .sortedBy { it.first.startMs }.map { it.second.second!! }.distinct()
+            val renum = used.withIndex().associate { (i, old) -> old to i }
+
             val profiles = db.speakerDao().getProfiles().map { it.name to Embeddings.fromBytes(it.embedding) }
-            val used = HashSet<String>()
-            val names = res.centroids.mapIndexed { i, c ->
+            val taken = HashSet<String>()
+            val names = used.mapIndexed { i, old ->
+                val c = res.centroids[old]
                 val match = profiles
                     .map { (name, emb) -> name to Embeddings.cosine(emb, c) }
-                    .filter { it.second >= SpeakerLabeler.PROFILE_THRESHOLD && it.first !in used }
+                    .filter { it.second >= SpeakerLabeler.PROFILE_THRESHOLD && it.first !in taken }
                     .maxByOrNull { it.second }
                     ?.first
-                if (match != null) used += match
+                if (match != null) taken += match
                 SpeakerName(id, i, match ?: getString(R.string.speaker_default, i + 1), Embeddings.toBytes(c))
             }
 
             db.withTransaction {
                 val dao = db.segmentDao()
-                for (s in dao.getAll(id)) {
-                    dao.setSpeaker(s.id, SpeakerLabeler.speakerFor(res.spans, s.startMs, s.endMs))
-                }
+                for ((segId, sp) in raw) dao.setSpeaker(segId, sp?.let { renum[it] })
                 db.speakerDao().clearNames(id)
                 names.forEach { db.speakerDao().upsertName(it) }
             }

@@ -5,6 +5,19 @@ Nousfercorp (rilis 1.3, lisensi Apache-2.0). Lisensi dan atribusi asli dipertaha
 lihat `LICENSE`, `NOTICE`, dan layar Tentang/kredit di dalam aplikasi. Berkas ini mencatat
 perubahan yang dibuat di fork ini, sesuai ketentuan Apache License 2.0.
 
+## 0.2.10 — Pembicara tidak lagi terpecah jadi puluhan label (12 Desember 2026)
+
+Versi 0.2.10 (versionCode 14).
+
+- **Kenali pembicara**: ambang pengelompokan di dalam jendela 10 menit dinaikkan 0,5 → 0,8 (lebih sedikit pembicara
+  semu). Setelah semua jendela selesai, pembicara yang sidik suaranya mirip (kosinus > 0,45) digabung, lalu pembicara
+  dengan total bicara di bawah 20 detik digabung ke pembicara utama yang paling mirip.
+- Hanya pembicara yang benar-benar mendapat baris transkrip yang disimpan, dinomori ulang 1..N menurut urutan bicara.
+- **Ekspor dan Paket AI**: daftar peserta otomatis hanya memuat pembicara yang muncul di transkrip (berlaku juga untuk
+  rekaman yang dikenali dengan versi lama).
+- Berkas: `speakers/SpeakerLabeler.kt` (consolidate, ambang), `speakers/SpeakerService.kt`,
+  `export/ExportDocument.kt`, `export/AiPackage.kt`.
+
 ## 0.2.9 — Kenali pembicara lebih cepat untuk rekaman panjang (12 Desember 2026)
 
 Versi 0.2.9 (versionCode 13).

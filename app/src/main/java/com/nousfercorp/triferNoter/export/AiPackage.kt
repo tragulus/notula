@@ -25,7 +25,7 @@ object AiPackage {
             append("- Durasi: ").append(d.durationText).append('\n')
             d.note?.place?.takeIf { it.isNotBlank() }?.let { append("- Tempat: ").append(it.trim()).append('\n') }
             val participants = d.note?.participants?.takeIf { it.isNotBlank() }
-                ?: d.speakerNames.map { it.name }.distinct().joinToString(", ").takeIf { it.isNotBlank() }
+                ?: d.activeSpeakerNames.joinToString(", ").takeIf { it.isNotBlank() }
             participants?.let { append("- Peserta: ").append(it.trim()).append('\n') }
             append('\n')
 

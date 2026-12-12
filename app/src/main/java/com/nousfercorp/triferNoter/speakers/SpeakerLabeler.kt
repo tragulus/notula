@@ -125,6 +125,10 @@ class SpeakerLabeler(
         }
         onProgress(1f)
 
+        // Notula 0.2.10: rapikan pembicara global agar satu orang tidak terpecah jadi banyak label.
+        val target = consolidate(spans, centroids)
+        for (i in spans.indices) spans[i] = spans[i].copy(speaker = target[spans[i].speaker])
+
         // Nomori ulang menurut urutan pertama kali bicara: "Pembicara 1" adalah yang pertama terdengar.
         val order = spans.sortedBy { it.startMs }.map { it.speaker }.distinct()
         val remap = order.withIndex().associate { (newIdx, old) -> old to newIdx }
@@ -132,6 +136,67 @@ class SpeakerLabeler(
             spans = spans.mapNotNull { s -> remap[s.speaker]?.let { s.copy(speaker = it) } }.sortedBy { it.startMs },
             centroids = order.map { centroids[it] },
         )
+    }
+
+    /**
+     * Notula 0.2.10: (1) gabungkan pembicara global yang sidik suaranya mirip (setelah semua jendela selesai, rata-rata
+     * berbobot lama bicara), lalu (2) pembicara dengan total bicara sangat sedikit digabung ke pembicara utama yang paling
+     * mirip. Kembalikan peta indeks lama -> indeks wakil; [centroids] diperbarui di tempat.
+     */
+    private fun consolidate(spans: List<SpeakerSpan>, centroids: MutableList<FloatArray>): IntArray {
+        val n = centroids.size
+        val target = IntArray(n) { it }
+        if (n <= 1) return target
+        val dur = LongArray(n)
+        for (s in spans) dur[s.speaker] += (s.endMs - s.startMs).coerceAtLeast(0L)
+        val alive = BooleanArray(n) { dur[it] > 0 }
+        val sim = Array(n) { i -> FloatArray(n) { j -> if (i == j) -1f else Embeddings.cosine(centroids[i], centroids[j]) } }
+
+        fun absorb(keep: Int, drop: Int) {
+            val wk = dur[keep].coerceAtLeast(1L).toFloat()
+            val wd = dur[drop].coerceAtLeast(1L).toFloat()
+            val a = Embeddings.normalize(centroids[keep])
+            val b = Embeddings.normalize(centroids[drop])
+            centroids[keep] = Embeddings.normalize(FloatArray(a.size) { (a[it] * wk + b[it] * wd) / (wk + wd) })
+            dur[keep] += dur[drop]
+            alive[drop] = false
+            for (k in 0 until n) if (target[k] == drop) target[k] = keep
+            for (k in 0 until n) {
+                if (k == keep || !alive[k]) continue
+                val c = Embeddings.cosine(centroids[keep], centroids[k])
+                sim[keep][k] = c
+                sim[k][keep] = c
+            }
+        }
+
+        // (1) Penggabungan aglomeratif: pasangan paling mirip dulu, selama di atas ambang.
+        while (true) {
+            var bi = -1
+            var bj = -1
+            var best = REMERGE_THRESHOLD
+            for (i in 0 until n) {
+                if (!alive[i]) continue
+                for (j in i + 1 until n) {
+                    if (alive[j] && sim[i][j] > best) {
+                        best = sim[i][j]
+                        bi = i
+                        bj = j
+                    }
+                }
+            }
+            if (bi < 0) break
+            if (dur[bi] >= dur[bj]) absorb(bi, bj) else absorb(bj, bi)
+        }
+
+        // (2) Pembicara "remah" (total bicara < MIN_SPEAKER_MS) masuk ke pembicara utama yang paling mirip.
+        val major = (0 until n).filter { alive[it] && dur[it] >= MIN_SPEAKER_MS }
+        if (major.isNotEmpty()) {
+            for (i in (0 until n).filter { alive[it] && dur[it] < MIN_SPEAKER_MS }.sortedBy { dur[it] }) {
+                val to = major.maxByOrNull { sim[i][it] } ?: continue
+                absorb(to, i)
+            }
+        }
+        return target
     }
 
     private fun embed(samples: FloatArray, ranges: List<Pair<Float, Float>>): FloatArray? {
@@ -180,10 +245,17 @@ class SpeakerLabeler(
         private const val MIN_SEGMENTATION_BYTES = 5_000_000L
         private const val MIN_EMBEDDING_BYTES = 30_000_000L
         private const val MAX_EMBED_SAMPLES = 20 * SAMPLE_RATE
-        /** Ambang pengelompokan di dalam satu jendela (bawaan sherpa-onnx). */
-        private const val CLUSTER_THRESHOLD = 0.5f
+        /**
+         * Ambang pengelompokan di dalam satu jendela. Makin besar makin sedikit pembicara. Notula 0.2.10: 0.5 (bawaan
+         * sherpa-onnx) memecah satu orang menjadi banyak label pada rapat panjang, dinaikkan ke 0.8.
+         */
+        private const val CLUSTER_THRESHOLD = 0.8f
         /** Kemiripan minimal untuk menyatukan pembicara antar jendela. */
         private const val MERGE_THRESHOLD = 0.45f
+        /** Notula 0.2.10: kemiripan minimal untuk menyatukan pembicara global setelah semua jendela selesai. */
+        private const val REMERGE_THRESHOLD = 0.45f
+        /** Notula 0.2.10: pembicara dengan total bicara di bawah ini digabung ke pembicara utama terdekat. */
+        private const val MIN_SPEAKER_MS = 20_000L
         /** Kemiripan minimal untuk menamai pembicara dari profil suara. */
         const val PROFILE_THRESHOLD = 0.6f
 
