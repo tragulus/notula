@@ -23,5 +23,5 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "NoteTaker"
-include(":app")
+include(":app", ":core", ":desktop")
  
