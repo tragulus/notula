@@ -21,6 +21,13 @@ import com.nousfercorp.triferNoter.R
 import com.nousfercorp.triferNoter.data.db.SpeakerName
 import com.nousfercorp.triferNoter.importer.ImportController
 import com.nousfercorp.triferNoter.importer.JobKind
+import com.nousfercorp.triferNoter.importer.PendingJobs
+import com.nousfercorp.triferNoter.util.WorkPower
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.DataInputStream
+import java.io.DataOutputStream
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -48,6 +55,7 @@ class SpeakerService : Service() {
     private val queue = Channel<Long>(Channel.UNLIMITED)
     private val pending = AtomicInteger(0)
     private val cancelled = ConcurrentHashMap.newKeySet<Long>()
+    private val queued = ConcurrentHashMap.newKeySet<Long>()
     private var workerStarted = false
     private var wakeLock: PowerManager.WakeLock? = null
 
@@ -60,20 +68,28 @@ class SpeakerService : Service() {
         when (intent?.action) {
             ACTION_LABEL -> {
                 val id = intent.getLongExtra(EXTRA_ID, 0L)
-                if (id <= 0) {
-                    if (pending.get() == 0) stopSelf()
+                createChannel()
+                // Notula 0.2.11: startForeground selalu dipanggil dulu (wajib setelah startForegroundService).
+                val started = runCatching {
+                    ServiceCompat.startForeground(
+                        this, NOTIF_ID, buildNotification(getString(R.string.speakers_notif_preparing), -1, 0L),
+                        WorkPower.processingServiceType(),
+                    )
+                }.isSuccess
+                val stale = (flags and START_FLAG_REDELIVERY) != 0 && !PendingJobs.contains(this, id, JobKind.SPEAKERS)
+                if (id <= 0 || !started || stale || !queued.add(id)) {
+                    if (pending.get() == 0) {
+                        stopForeground(STOP_FOREGROUND_REMOVE)
+                        stopSelf()
+                    }
                     return START_NOT_STICKY
                 }
                 pending.incrementAndGet()
-                createChannel()
-                ServiceCompat.startForeground(
-                    this, NOTIF_ID, buildNotification(getString(R.string.speakers_notif_preparing), -1, 0L),
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
-                )
                 acquireWakeLock()
                 ImportController.begin(id, JobKind.SPEAKERS)
                 queue.trySend(id)
                 startWorker()
+                return START_REDELIVER_INTENT
             }
             ACTION_CANCEL -> {
                 // Notula 0.2.5: Batal selalu membersihkan kartu kemajuan, juga bila tidak ada proses yang hidup.
@@ -98,6 +114,7 @@ class SpeakerService : Service() {
                 try {
                     process(id)
                 } finally {
+                    queued.remove(id)
                     if (pending.decrementAndGet() <= 0) {
                         releaseWakeLock()
                         stopForeground(STOP_FOREGROUND_REMOVE)
@@ -116,7 +133,15 @@ class SpeakerService : Service() {
             if (rec.error != null) db.recordingDao().update(rec.copy(error = null))
         }
         ImportController.set(id, 0.01f, JobKind.SPEAKERS)
+        var keepForResume = false
+        var heldHeavy = false
         try {
+            // Notula 0.2.11: tunggu giliran bila Rapikan sedang berjalan.
+            heldHeavy = WorkPower.acquireHeavy(
+                onWaiting = { notify(buildNotification(getString(R.string.job_waiting_other), -1, id)) },
+                cancelled = { id in cancelled || ImportController.isCancelled(id) },
+            )
+            if (!heldHeavy) return
             val store = container.speakerModels
             check(store.isInstalled()) { getString(R.string.speakers_error_no_model) }
             val audio = rec.audioPath?.let(::File)?.takeIf { it.exists() }
@@ -136,13 +161,20 @@ class SpeakerService : Service() {
                     labeler = SpeakerLabeler(
                         store.segmentationFile,
                         store.embeddingFile,
-                        threads = Runtime.getRuntime().availableProcessors().coerceIn(2, 4),
+                        threads = WorkPower.heavyThreads,
                         // Notula 0.2.9: rekaman panjang memakai geser jendela 0,5 (separuh jumlah potongan dan sidik
                         // suara, ±2× lebih cepat); rekaman pendek tetap 0,25 yang lebih teliti di pergantian pembicara.
                         windowShiftRatio = SpeakerLabeler.shiftFor(audio),
                     )
                     lastProgressAt.set(SystemClock.elapsedRealtime())
-                    labeler!!.run(audio) { p ->
+                    val shift = SpeakerLabeler.shiftFor(audio)
+                    // Notula 0.2.11: lanjutkan dari jendela terakhir yang selesai bila proses sebelumnya terputus.
+                    val resume = loadCheckpoint(id, audio, shift)
+                    labeler!!.run(
+                        audio,
+                        resume = resume,
+                        onWindow = { st -> if (!abandoned.get()) saveCheckpoint(id, audio, shift, st) },
+                    ) { p ->
                         if (abandoned.get() || id in cancelled || ImportController.isCancelled(id)) return@run false
                         lastProgressAt.set(SystemClock.elapsedRealtime())
                         ImportController.set(id, (0.01f + p * 0.94f).coerceAtMost(0.95f), JobKind.SPEAKERS)
@@ -203,9 +235,14 @@ class SpeakerService : Service() {
                 db.speakerDao().clearNames(id)
                 names.forEach { db.speakerDao().upsertName(it) }
             }
+        } catch (e: CancellationException) {
+            // Dihentikan sistem (bukan Batal): simpan untuk dilanjutkan.
+            keepForResume = !(id in cancelled || ImportController.isCancelled(id))
         } catch (t: Throwable) {
             error = t.message ?: t.javaClass.simpleName
         } finally {
+            if (heldHeavy) WorkPower.releaseHeavy()
+            if (!keepForResume) PendingJobs.remove(this@SpeakerService, id, JobKind.SPEAKERS)
             withContext(NonCancellable + Dispatchers.IO) {
                 error?.let { msg ->
                     db.recordingDao().getById(id)?.let { r ->
@@ -217,6 +254,48 @@ class SpeakerService : Service() {
             }
         }
     }
+
+    /** Notula 0.2.11: titik simpan Kenali pembicara per jendela 10 menit. */
+    private fun saveCheckpoint(id: Long, audio: File, shift: Float, st: LabelerState) {
+        runCatching {
+            val bos = ByteArrayOutputStream()
+            DataOutputStream(bos).use { o ->
+                o.writeInt(CHECKPOINT_MAGIC)
+                o.writeLong(audio.length())
+                o.writeFloat(shift)
+                o.writeLong(st.offset)
+                o.writeInt(st.spans.size)
+                for (sp in st.spans) {
+                    o.writeLong(sp.startMs)
+                    o.writeLong(sp.endMs)
+                    o.writeInt(sp.speaker)
+                }
+                o.writeInt(st.centroids.size)
+                for ((i, c) in st.centroids.withIndex()) {
+                    o.writeInt(st.weights.getOrElse(i) { 1 })
+                    o.writeInt(c.size)
+                    for (x in c) o.writeFloat(x)
+                }
+            }
+            PendingJobs.writeCheckpoint(this, id, JobKind.SPEAKERS, bos.toByteArray())
+        }
+    }
+
+    private fun loadCheckpoint(id: Long, audio: File, shift: Float): LabelerState? = runCatching {
+        val f = PendingJobs.checkpoint(this, id, JobKind.SPEAKERS)
+        if (!f.exists()) return null
+        DataInputStream(ByteArrayInputStream(f.readBytes())).use { i ->
+            if (i.readInt() != CHECKPOINT_MAGIC || i.readLong() != audio.length() || i.readFloat() != shift) return null
+            val offset = i.readLong()
+            val spans = List(i.readInt()) { SpeakerSpan(i.readLong(), i.readLong(), i.readInt()) }
+            val weights = ArrayList<Int>()
+            val centroids = List(i.readInt()) {
+                weights += i.readInt()
+                FloatArray(i.readInt()) { i.readFloat() }
+            }
+            LabelerState(offset, spans, centroids, weights)
+        }
+    }.getOrNull()
 
     private fun createChannel() {
         val nm = getSystemService(NotificationManager::class.java)
@@ -282,11 +361,13 @@ class SpeakerService : Service() {
         private const val NOTIF_ID = 1004
         /** Proses dianggap macet bila tidak ada kemajuan selama ini. */
         private const val STALL_TIMEOUT_MS = 15L * 60 * 1000
+        private const val CHECKPOINT_MAGIC = 0x4E535031 // "NSP1"
         const val ACTION_LABEL = "com.nousfercorp.triferNoter.action.SPEAKERS"
         const val ACTION_CANCEL = "com.nousfercorp.triferNoter.action.SPEAKERS_CANCEL"
         const val EXTRA_ID = "recording_id"
 
         fun enqueue(context: Context, recordingId: Long) {
+            PendingJobs.add(context, recordingId, JobKind.SPEAKERS)
             ContextCompat.startForegroundService(
                 context,
                 Intent(context, SpeakerService::class.java).setAction(ACTION_LABEL).putExtra(EXTRA_ID, recordingId),

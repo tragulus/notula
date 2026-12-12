@@ -5,6 +5,20 @@ Nousfercorp (rilis 1.3, lisensi Apache-2.0). Lisensi dan atribusi asli dipertaha
 lihat `LICENSE`, `NOTICE`, dan layar Tentang/kredit di dalam aplikasi. Berkas ini mencatat
 perubahan yang dibuat di fork ini, sesuai ketentuan Apache License 2.0.
 
+## 0.2.11 — Rapikan dan Kenali pembicara dilanjutkan bila terputus (12 Desember 2026)
+
+Versi 0.2.11 (versionCode 15).
+
+- **Lanjut dari titik terakhir**: Rapikan menyimpan hasil tiap ±15 detik, Kenali pembicara tiap jendela 10 menit
+  (`files/jobs/`). Bila HP menghentikan Notula (mis. layar mati di Honor/Huawei), proses dilanjutkan saat layanan
+  dimulai ulang sistem atau saat Notula dibuka lagi, bukan mulai dari 0. Daftar proses tertunda: `importer/PendingJobs.kt`.
+- **Layanan latar depan jenis specialUse** (Android 14+) untuk Impor, Rapikan, dan Kenali pembicara. Jenis dataSync
+  dibatasi 6 jam per 24 jam sejak Android 15 lalu dihentikan sistem.
+- **Bergiliran**: Rapikan dan Kenali pembicara tidak lagi berjalan bersamaan (keduanya memakai semua inti cepat dan
+  saling memperlambat); yang kedua menunggu dengan notifikasi "Menunggu proses lain selesai".
+- **Jumlah utas** whisper dan sherpa-onnx = inti di luar gugus paling lambat (2–4), bukan selalu 4.
+- Versi Mac ikut 0.2.11.
+
 ## 0.2.10 — Pembicara tidak lagi terpecah jadi puluhan label (12 Desember 2026)
 
 Versi 0.2.10 (versionCode 14).

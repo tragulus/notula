@@ -30,6 +30,12 @@ import com.nousfercorp.triferNoter.data.db.RecordingStatus
 import com.nousfercorp.triferNoter.data.db.Segment
 import com.nousfercorp.triferNoter.importer.ImportController
 import com.nousfercorp.triferNoter.importer.JobKind
+import com.nousfercorp.triferNoter.importer.PendingJobs
+import com.nousfercorp.triferNoter.util.WorkPower
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
+import java.io.DataInputStream
+import java.io.DataOutputStream
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -60,6 +66,7 @@ class RefineService : Service() {
     private val pending = AtomicInteger(0)
     private val cancelled = ConcurrentHashMap.newKeySet<Long>()
     private val promptModes = ConcurrentHashMap<Long, PromptMode>()
+    private val queued = ConcurrentHashMap.newKeySet<Long>()
     private var workerStarted = false
     private var wakeLock: PowerManager.WakeLock? = null
 
@@ -80,20 +87,30 @@ class RefineService : Service() {
                 intent.getStringExtra(EXTRA_PROMPT_MODE)?.let { m ->
                     runCatching { PromptMode.valueOf(m) }.getOrNull()?.let { promptModes[id] = it }
                 }
-                if (id <= 0) {
-                    if (pending.get() == 0) stopSelf()
+                createChannel()
+                // Notula 0.2.11: startForeground selalu dipanggil dulu (wajib setelah startForegroundService).
+                val started = runCatching {
+                    ServiceCompat.startForeground(
+                        this, NOTIF_ID, buildNotification(getString(R.string.refine_notif_preparing), -1, 0L),
+                        WorkPower.processingServiceType(),
+                    )
+                }.isSuccess
+                // Dimulai ulang sistem untuk proses yang sudah selesai/dibatalkan, duplikat, atau tidak boleh tampil
+                // di latar depan: abaikan. Proses yang tertunda tetap tercatat dan dilanjutkan saat aplikasi dibuka.
+                val stale = (flags and START_FLAG_REDELIVERY) != 0 && !PendingJobs.contains(this, id, JobKind.REFINE)
+                if (id <= 0 || !started || stale || !queued.add(id)) {
+                    if (pending.get() == 0) {
+                        stopForeground(STOP_FOREGROUND_REMOVE)
+                        stopSelf()
+                    }
                     return START_NOT_STICKY
                 }
                 pending.incrementAndGet()
-                createChannel()
-                ServiceCompat.startForeground(
-                    this, NOTIF_ID, buildNotification(getString(R.string.refine_notif_preparing), -1, 0L),
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
-                )
                 acquireWakeLock()
                 ImportController.begin(id, JobKind.REFINE)
                 queue.trySend(id)
                 startWorker()
+                return START_REDELIVER_INTENT
             }
             ACTION_CANCEL -> {
                 val id = intent.getLongExtra(EXTRA_ID, 0L)
@@ -113,6 +130,7 @@ class RefineService : Service() {
                 try {
                     process(id)
                 } finally {
+                    queued.remove(id)
                     if (pending.decrementAndGet() <= 0) {
                         releaseWakeLock()
                         stopForeground(STOP_FOREGROUND_REMOVE)
@@ -133,6 +151,8 @@ class RefineService : Service() {
         var error: String? = null
         var abortedByUser = false
         var replaced = false
+        var keepForResume = false
+        var heldHeavy = false
 
         // Notula 0.2.6: penjaga. Batal dari UI (tanpa menunggu intent) dan proses yang tidak maju selama
         // STALL_TIMEOUT_MS menghentikan whisper lewat abort, lalu memberi pesan yang jelas.
@@ -153,6 +173,19 @@ class RefineService : Service() {
             }
         }
         try {
+            // Notula 0.2.11: tunggu giliran bila Kenali pembicara sedang berjalan.
+            heldHeavy = WorkPower.acquireHeavy(
+                onWaiting = {
+                    ImportController.set(id, 0f, JobKind.REFINE)
+                    notify(buildNotification(getString(R.string.job_waiting_other), -1, id))
+                },
+                cancelled = {
+                    lastProgressAt.set(SystemClock.elapsedRealtime()) // menunggu giliran bukan macet
+                    id in cancelled || ImportController.isCancelled(id)
+                },
+            )
+            if (!heldHeavy) throw CancellationException("dibatalkan saat menunggu")
+            lastProgressAt.set(SystemClock.elapsedRealtime())
             check(WhisperSupport.isSupported) { getString(R.string.refine_error_unsupported) }
             val store = container.whisperModel
             check(store.isInstalled()) { getString(R.string.refine_error_no_model) }
@@ -165,7 +198,7 @@ class RefineService : Service() {
             val frameDb = withContext(Dispatchers.IO) { ChunkPlanner.frameDbFromWav(audio) }
             val mask = ChunkPlanner.speechMask(frameDb)
             val chunks = ChunkPlanner.plan(frameDb, maxChunkSec = MAX_CHUNK_SEC)
-            val whisper = withContext(Dispatchers.IO) { WhisperEngine(store.modelFile.path) }
+            val whisper = withContext(Dispatchers.IO) { WhisperEngine(store.modelFile.path, WorkPower.heavyThreads) }
             engine = whisper
             lastProgressAt.set(SystemClock.elapsedRealtime())
             // Batal yang datang selama model dimuat: abort di-reset saat memuat, jadi diulang di sini.
@@ -181,9 +214,17 @@ class RefineService : Service() {
             Log.i(TAG, "mode petunjuk=$mode, segmen live=${liveSpans.size}")
 
             val fresh = ArrayList<Segment>()
+            // Notula 0.2.11: lanjutkan dari titik simpan bila proses sebelumnya terputus.
+            val startChunk = loadCheckpoint(id, chunks.size, fresh)
+            if (startChunk > 0) {
+                Log.i(TAG, "lanjut dari potongan $startChunk/${chunks.size}, ${fresh.size} segmen tersimpan")
+                ImportController.set(id, startChunk.toFloat() / chunks.size, JobKind.REFINE)
+            }
             var lastNotify = 0L
+            var lastSave = SystemClock.elapsedRealtime()
             RandomAccessFile(audio, "r").use { raf ->
                 for ((i, c) in chunks.withIndex()) {
+                    if (i < startChunk) continue
                     if (!ctx.isActive || id in cancelled) {
                         abortedByUser = true
                         break
@@ -221,6 +262,10 @@ class RefineService : Service() {
                     if (abortedByUser) break
                     val p = (i + 1).toFloat() / chunks.size
                     ImportController.set(id, p, JobKind.REFINE)
+                    if (SystemClock.elapsedRealtime() - lastSave >= CHECKPOINT_EVERY_MS) {
+                        lastSave = SystemClock.elapsedRealtime()
+                        withContext(Dispatchers.IO) { saveCheckpoint(id, chunks.size, i + 1, fresh) }
+                    }
                     val now = System.nanoTime() / 1_000_000
                     if (now - lastNotify >= 1_000) {
                         lastNotify = now
@@ -244,10 +289,14 @@ class RefineService : Service() {
             }
         } catch (e: CancellationException) {
             abortedByUser = true
+            // Dihentikan sistem (bukan Batal): simpan untuk dilanjutkan.
+            keepForResume = !(id in cancelled || ImportController.isCancelled(id))
         } catch (t: Throwable) {
             error = t.message ?: t.javaClass.simpleName
         } finally {
             watchdog.cancel()
+            if (heldHeavy) WorkPower.releaseHeavy()
+            if (!keepForResume) PendingJobs.remove(this@RefineService, id, JobKind.REFINE)
             if (stalled.get()) error = getString(R.string.refine_error_stalled, STALL_TIMEOUT_MS / 60_000)
             withContext(NonCancellable + Dispatchers.IO) {
                 engine?.let { runCatching { it.close() } }
@@ -315,6 +364,40 @@ class RefineService : Service() {
         }
         return accepted
     }
+
+    /** Notula 0.2.11: titik simpan Rapikan = potongan berikutnya + segmen yang sudah jadi. */
+    private fun saveCheckpoint(id: Long, chunkCount: Int, next: Int, fresh: List<Segment>) {
+        runCatching {
+            val bos = ByteArrayOutputStream()
+            DataOutputStream(bos).use { o ->
+                o.writeInt(CHECKPOINT_MAGIC)
+                o.writeInt(chunkCount)
+                o.writeInt(next)
+                o.writeInt(fresh.size)
+                for (f in fresh) {
+                    o.writeLong(f.startMs)
+                    o.writeLong(f.endMs)
+                    o.writeUTF(f.text.take(MAX_UTF_CHARS))
+                }
+            }
+            PendingJobs.writeCheckpoint(this, id, JobKind.REFINE, bos.toByteArray())
+        }.onFailure { Log.w(TAG, "titik simpan gagal: ${it.message}") }
+    }
+
+    /** Mengembalikan indeks potongan untuk mulai (0 bila tidak ada titik simpan yang cocok). */
+    private fun loadCheckpoint(id: Long, chunkCount: Int, into: MutableList<Segment>): Int = runCatching {
+        val f = PendingJobs.checkpoint(this, id, JobKind.REFINE)
+        if (!f.exists()) return 0
+        DataInputStream(ByteArrayInputStream(f.readBytes())).use { i ->
+            if (i.readInt() != CHECKPOINT_MAGIC || i.readInt() != chunkCount) return 0
+            val next = i.readInt()
+            val n = i.readInt()
+            val segs = ArrayList<Segment>(n)
+            repeat(n) { segs += Segment(recordingId = id, startMs = i.readLong(), endMs = i.readLong(), text = i.readUTF()) }
+            into += segs
+            next.coerceIn(0, chunkCount)
+        }
+    }.getOrDefault(0)
 
     private fun readFloat(raf: RandomAccessFile, startSample: Int, n: Int): FloatArray {
         val bytes = ByteArray(n * 2)
@@ -403,6 +486,9 @@ class RefineService : Service() {
         /** Segmen dengan kurang dari 0,2 dtk suara di rentang waktunya dibuang. */
 
         private const val TAG = "Refine"
+        private const val CHECKPOINT_MAGIC = 0x4E525031 // "NRP1"
+        private const val CHECKPOINT_EVERY_MS = 15_000L
+        private const val MAX_UTF_CHARS = 10_000
 
         const val ACTION_REFINE = "com.nousfercorp.triferNoter.action.REFINE"
         const val ACTION_CANCEL = "com.nousfercorp.triferNoter.action.REFINE_CANCEL"
@@ -413,6 +499,7 @@ class RefineService : Service() {
         val DEFAULT_PROMPT_MODE = PromptMode.NONE
 
         fun enqueue(context: Context, recordingId: Long, promptMode: PromptMode? = null) {
+            PendingJobs.add(context, recordingId, JobKind.REFINE, promptMode?.name ?: "")
             ContextCompat.startForegroundService(
                 context,
                 Intent(context, RefineService::class.java)

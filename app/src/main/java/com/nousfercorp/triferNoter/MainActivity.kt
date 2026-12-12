@@ -65,6 +65,9 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val container = (application as NoterApp).container
+        // Notula 0.2.11: lanjutkan Rapikan/Kenali pembicara yang terputus karena aplikasi dimatikan sistem.
+        // Ditunda sebentar agar pemulihan status saat aplikasi mulai (RecordingRecovery) selesai lebih dulu.
+        window.decorView.postDelayed({ Jobs.resumePending(this) }, 1_500)
         setContent {
             // Notula: tema mengikuti pilihan di layar Pengaturan.
             val themeMode by container.settings.theme.collectAsState()

@@ -74,7 +74,7 @@ class ImportService : Service() {
                 createChannel()
                 ServiceCompat.startForeground(
                     this, NOTIF_ID, buildNotification(getString(R.string.import_notif_preparing), -1, 0L),
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC,
+                    com.nousfercorp.triferNoter.util.WorkPower.processingServiceType(),
                 )
                 acquireWakeLock()
                 scope.launch(Dispatchers.IO) {

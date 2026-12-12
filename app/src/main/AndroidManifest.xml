@@ -7,6 +7,8 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- Notula 0.2.11: proses panjang (Impor, Rapikan, Kenali pembicara) tanpa batas 6 jam dataSync di Android 15+. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- Notula 0.2.7: minta pengecualian penghemat baterai agar rekaman jalan saat layar terkunci. -->
@@ -71,7 +73,11 @@
         <service
             android:name=".importer.ImportService"
             android:exported="false"
-            android:foregroundServiceType="dataSync" />
+            android:foregroundServiceType="dataSync|specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Memproses rekaman rapat yang tersimpan di perangkat (transkripsi dan pengenalan pembicara) atas permintaan pengguna." />
+        </service>
 
         <!-- Berbagi APK pembaruan hasil unduhan ke installer Android. -->
         <provider
@@ -87,13 +93,21 @@
         <service
             android:name=".refine.RefineService"
             android:exported="false"
-            android:foregroundServiceType="dataSync" />
+            android:foregroundServiceType="dataSync|specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Memproses rekaman rapat yang tersimpan di perangkat (transkripsi dan pengenalan pembicara) atas permintaan pengguna." />
+        </service>
 
         <!-- Notula: mengenali pembicara di latar. -->
         <service
             android:name=".speakers.SpeakerService"
             android:exported="false"
-            android:foregroundServiceType="dataSync" />
+            android:foregroundServiceType="dataSync|specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Memproses rekaman rapat yang tersimpan di perangkat (transkripsi dan pengenalan pembicara) atas permintaan pengguna." />
+        </service>
     </application>
 
 </manifest>
