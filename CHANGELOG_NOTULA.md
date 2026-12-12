@@ -5,9 +5,10 @@ Nousfercorp (rilis 1.3, lisensi Apache-2.0). Lisensi dan atribusi asli dipertaha
 lihat `LICENSE`, `NOTICE`, dan layar Tentang/kredit di dalam aplikasi. Berkas ini mencatat
 perubahan yang dibuat di fork ini, sesuai ketentuan Apache License 2.0.
 
-## 0.2.15 — Catatan rapat offline di Mac dan tampilan Mac sama dengan HP (12 Desember 2026)
+## 0.2.15 — Catatan rapat offline, tampilan, dan ekspor di Mac (12 Desember 2026)
 
-Versi 0.2.15 (versionCode 19). Aplikasi HP tidak berubah selain nomor versi; perubahan ada di Mac (DMG di rilis yang sama).
+Versi 0.2.15 (versionCode 19). Perubahan terbesar di Mac (DMG di rilis yang sama). Di HP: tombol Impor kini juga bisa
+membuka berkas **.notula** dari Mac.
 
 **Mac: Buat catatan rapat (offline)**
 
@@ -41,8 +42,33 @@ Versi 0.2.15 (versionCode 19). Aplikasi HP tidak berubah selain nomor versi; per
   (Selesai, Belum ditranskrip, Mentranskrip, …), garis kemajuan tipis.
 - DMG kini berisi pintasan **Applications** untuk diseret.
 
+**Mac: Ekspor seperti di HP**
+
+- Tombol **Ekspor** di atas transkrip (dan menu Berkas > Ekspor…) dengan pilihan **Word (.docx)**, **PDF**, **Paket AI
+  (.md)**, **Paket AI (.zip)**, dan **Berkas .notula (buka di HP)**, lalu jendela simpan Mac (`engine/Export.kt`).
+- Word dan PDF berisi info rapat (tanggal, durasi, peserta), **Pembahasan**, **Keputusan**, tabel **Tindak Lanjut** (No,
+  Tugas, Penanggung jawab, Tenggat), dan bila dicentang **Sertakan transkrip lengkap**, lampiran transkrip. Susunannya sama
+  dengan ekspor HP. Catatan yang masih Draf AI diberi keterangan "draf yang dibuat AI, periksa sebelum dibagikan".
+- Word memakai penulis DOCX HP apa adanya (`export/DocxWriter.kt` disalin saat build). PDF memakai Apache PDFBox 3.0.3
+  dengan tata letak PDF HP (A4, tabel bergaris, nomor halaman) dan fon Arial Mac; huruf yang tidak ada di fon (mis. emoji)
+  menjadi "?" agar PDF tetap jadi.
+- Paket AI memakai prompt notulen yang sama dengan HP (`ai/AiPrompts.kt`), info rapat, catatan rapat, dan transkrip
+  lengkap dengan nama pembicara dan cap waktu.
+- Tenggat yang ditulis Mac di dalam teks tugas, "(tenggat: Jumat)", dipisah ke kolom Tenggat.
+
+**HP: buka .notula dari Mac**
+
+- Impor di Beranda kini menerima berkas **.notula** (`importer/NotulaImport.kt`): judul, audio, transkrip, nama pembicara,
+  Pembahasan, Keputusan, dan Tindak lanjut (tenggat dipisah ke kolomnya) masuk langsung tanpa transkripsi ulang, lalu
+  catatannya terbuka. Pembaca .notula dari `:core` dipakai bersama; `:core` kini dikompilasi untuk Java 11 agar bisa
+  dipakai HP.
+- Pemindahan kode tanpa perubahan perilaku di HP: template dan teks prompt AI pindah ke `ai/AiPrompts.kt`, tipe `Block`
+  ekspor pindah ke `export/Blocks.kt`, agar bisa disalin ke Mac.
+
 **Lain-lain**
 
+- Uji unit Mac baru `ExportTest` (susunan dokumen, tenggat, Paket AI, nama berkas, DOCX dan PDF tertulis) dan langkah uji
+  asap ekspor di app hasil paket (Word, PDF, Paket AI, .notula dibaca balik).
 - Uji unit Mac baru `NotesParseTest` (pembaca jawaban model, pemotong transkrip, pembuang butir kembar, kutipan menit),
   dijalankan di `:desktop:build`.
 

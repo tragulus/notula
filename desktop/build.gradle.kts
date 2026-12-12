@@ -32,6 +32,11 @@ val sharedFiles = listOf(
     "com/nousfercorp/triferNoter/ui/theme/Color.kt",
     "com/nousfercorp/triferNoter/ui/theme/Type.kt",
     "com/nousfercorp/triferNoter/ui/theme/Theme.kt",
+    // Notula Mac 0.2.15: Ekspor memakai susunan dokumen, penulis DOCX, format waktu, dan prompt Paket AI dari HP.
+    "com/nousfercorp/triferNoter/export/Blocks.kt",
+    "com/nousfercorp/triferNoter/export/DocxWriter.kt",
+    "com/nousfercorp/triferNoter/util/TimeFormat.kt",
+    "com/nousfercorp/triferNoter/ai/AiPrompts.kt",
 )
 val sharedOut = layout.buildDirectory.dir("generated/shared-from-app")
 val copyShared by tasks.registering(Copy::class) {
@@ -66,6 +71,8 @@ dependencies {
     implementation(compose.material3)
     implementation(compose.ui)
     implementation(compose.foundation)
+    // Notula Mac 0.2.15: PDF ekspor (PDF HP memakai grafik Android).
+    implementation("org.apache.pdfbox:pdfbox:3.0.3")
     testImplementation(libs.junit)
 }
 
@@ -87,7 +94,7 @@ compose.desktop {
             // Pustaka native (whisper.cpp Metal, sherpa-onnx) dibangun/diunduh CI ke resources/macos-arm64.
             appResourcesRootDir.set(project.layout.projectDirectory.dir("resources"))
             // java.net.http dan java.prefs dipakai (unduh model, Cek Pembaruan, pengaturan).
-            modules("java.net.http", "java.prefs", "java.desktop", "jdk.unsupported")
+            modules("java.net.http", "java.prefs", "java.desktop", "jdk.unsupported", "java.logging", "java.xml")
             macOS {
                 bundleID = "id.tragulus.notula"
                 // Notula Mac 0.2.15: ikon app = logo HP "Titik dan baris" (desktop/icons/make_icon.py).

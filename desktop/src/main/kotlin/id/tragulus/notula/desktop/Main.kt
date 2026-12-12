@@ -2,6 +2,7 @@ package id.tragulus.notula.desktop
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -23,9 +24,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -64,6 +68,7 @@ import androidx.compose.ui.window.rememberWindowState
 import com.nousfercorp.triferNoter.ui.theme.TriferNoterTheme
 import id.tragulus.notula.core.ActionItem
 import id.tragulus.notula.core.NotulaFile
+import id.tragulus.notula.desktop.engine.Export
 import id.tragulus.notula.desktop.engine.JobKind
 import id.tragulus.notula.desktop.engine.JobStatus
 import id.tragulus.notula.desktop.engine.Jobs
@@ -113,6 +118,8 @@ private fun notulaApp() = application {
     val recordings = remember { mutableStateListOf<Recording>() }
     var selectedId by remember { mutableStateOf<String?>(null) }
     var message by remember { mutableStateOf("") }
+    var notice by remember { mutableStateOf("") }
+    var exportRec by remember { mutableStateOf<Recording?>(null) }
     var docTick by remember { mutableIntStateOf(0) }
     var job by remember { mutableStateOf<JobStatus?>(null) }
     var showSettings by remember { mutableStateOf(false) }
@@ -218,6 +225,7 @@ private fun notulaApp() = application {
             MenuBar {
                 Menu("Berkas") {
                     Item("Impor audio…", onClick = { openImportDialog(window) })
+                    Item("Ekspor…", enabled = selected != null, onClick = { exportRec = selected })
                     Item("Ekspor .notula…", enabled = selected != null, onClick = {
                         val rec = selected ?: return@Item
                         val dialog = FileDialog(window, "Ekspor rekaman", FileDialog.SAVE)
@@ -271,9 +279,17 @@ private fun notulaApp() = application {
                             modifier = Modifier.width(320.dp).fillMaxHeight(),
                         )
                         VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        TranscriptColumn(selected, job, docTick, Modifier.weight(1f).fillMaxHeight())
+                        TranscriptColumn(selected, job, docTick, onExport = { exportRec = selected }, modifier = Modifier.weight(1f).fillMaxHeight())
                         VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         NotesColumn(selected, job, docTick, onSaved = { docTick++ }, modifier = Modifier.width(380.dp).fillMaxHeight())
+                    }
+                    if (notice.isNotBlank()) {
+                        Surface(color = MaterialTheme.colorScheme.surfaceVariant) {
+                            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text(notice, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                                TextButton(onClick = { notice = "" }) { Text("Tutup") }
+                            }
+                        }
                     }
                     if (message.isNotBlank()) {
                         Surface(color = MaterialTheme.colorScheme.errorContainer) {
@@ -284,6 +300,31 @@ private fun notulaApp() = application {
                         }
                     }
                 }
+            }
+            exportRec?.let { rec ->
+                ExportDialog(
+                    rec,
+                    onDismiss = { exportRec = null },
+                    onExport = { format, withTranscript ->
+                        exportRec = null
+                        val dialog = FileDialog(window, "Ekspor", FileDialog.SAVE)
+                        dialog.file = Export.fileName(rec.doc.meta.title, format.ext)
+                        dialog.isVisible = true
+                        val name = dialog.file
+                        if (name != null) {
+                            val out = File(dialog.directory, if (name.endsWith(".${format.ext}", ignoreCase = true)) name else "$name.${format.ext}")
+                            notice = "Mengekspor ${out.name}…"
+                            thread {
+                                runCatching { Export.write(rec, format, withTranscript, out) }
+                                    .onSuccess { SwingUtilities.invokeLater { notice = "Tersimpan: ${out.name} (di ${out.parentFile.name})" } }
+                                    .onFailure { e ->
+                                        Log.write("ekspor", "gagal ${format.name}: ${e.message}")
+                                        SwingUtilities.invokeLater { notice = ""; message = "Ekspor gagal: ${e.message}" }
+                                    }
+                            }
+                        }
+                    },
+                )
             }
             if (showSettings) {
                 SettingsWindow(
@@ -419,7 +460,7 @@ private fun ThinProgress(fraction: Float) {
 }
 
 @Composable
-private fun TranscriptColumn(rec: Recording?, job: JobStatus?, docTick: Int, modifier: Modifier = Modifier) {
+private fun TranscriptColumn(rec: Recording?, job: JobStatus?, docTick: Int, onExport: () -> Unit, modifier: Modifier = Modifier) {
     Column(modifier.padding(horizontal = 28.dp, vertical = 20.dp)) {
         if (rec == null) {
             Text("Pilih berkas di sebelah kiri.", style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -461,6 +502,11 @@ private fun TranscriptColumn(rec: Recording?, job: JobStatus?, docTick: Int, mod
                 shape = PillShape,
                 modifier = Modifier.height(44.dp),
             ) { Text(label(JobKind.SPEAKERS, "Kenali pembicara")) }
+            OutlinedButton(onClick = onExport, shape = PillShape, modifier = Modifier.height(44.dp)) {
+                AppIcon("ic_ekspor", size = 18.dp, tint = LocalContentColor.current)
+                Spacer(Modifier.width(6.dp))
+                Text("Ekspor")
+            }
         }
         if (!busy && doc.segments.isEmpty() && hasAudio) {
             Text(
@@ -882,4 +928,49 @@ private fun formatTimestamp(ms: Long): String {
 private fun formatDuration(ms: Long): String {
     val min = (ms + 30_000) / 60_000
     return if (min >= 60) "${min / 60} jam ${min % 60} menit" else if (min >= 1) "$min menit" else "${ms / 1000} detik"
+}
+
+/** Notula Mac 0.2.15: pilihan ekspor seperti di HP. */
+@Composable
+private fun ExportDialog(rec: Recording, onDismiss: () -> Unit, onExport: (Export.Format, Boolean) -> Unit) {
+    var format by remember { mutableStateOf(Export.Format.DOCX) }
+    var withTranscript by remember { mutableStateOf(false) }
+    val doc = rec.doc
+    val hasNotes = doc.notes.summary.isNotBlank() || doc.notes.decisions.isNotEmpty() || doc.notes.actionItems.isNotEmpty()
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Ekspor") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(doc.meta.title, style = MaterialTheme.typography.titleSmall)
+                Spacer(Modifier.height(6.dp))
+                for (f in Export.Format.entries) {
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { format = f }.padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        RadioButton(selected = format == f, onClick = { format = f })
+                        Text(f.label, style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
+                if (format.transcriptOption) {
+                    Row(
+                        Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable { withTranscript = !withTranscript }.padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(checked = withTranscript, onCheckedChange = { withTranscript = it })
+                        Text("Sertakan transkrip lengkap", style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
+                val hint = when (format) {
+                    Export.Format.NOTULA -> "Berisi audio, transkrip, pembicara, dan catatan rapat. Buka di Notula HP lewat tombol Impor."
+                    Export.Format.AI_MD, Export.Format.AI_ZIP -> "Prompt notulen, info rapat, catatan, dan transkrip lengkap untuk ditempel ke chat AI."
+                    else -> if (hasNotes) "Berisi info rapat, Pembahasan, Keputusan, dan tabel Tindak Lanjut." else "Catatan rapat masih kosong; isi atau buat dulu di kolom kanan."
+                }
+                Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 6.dp))
+            }
+        },
+        confirmButton = { Button(onClick = { onExport(format, withTranscript && format.transcriptOption) }, shape = PillShape) { Text("Ekspor…") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Batal") } },
+    )
 }
