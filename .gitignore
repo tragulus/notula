@@ -36,3 +36,7 @@ PRD.md
 
 # catatan kerja lokal (tidak untuk repo publik)
 docs/play-store-checklist.md
+
+# modul Mac
+core/build/
+desktop/build/

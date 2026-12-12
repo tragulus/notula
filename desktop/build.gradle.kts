@@ -1,0 +1,37 @@
+// Notula Mac M1: aplikasi desktop Compose Multiplatform (target macOS Apple Silicon).
+import org.jetbrains.compose.desktop.application.dsl.TargetFormat
+
+plugins {
+    kotlin("jvm")
+    alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.compose.multiplatform)
+}
+
+kotlin {
+    jvmToolchain(17)
+}
+
+dependencies {
+    implementation(project(":core"))
+    implementation(compose.desktop.currentOs)
+    implementation(compose.material3)
+    implementation(compose.ui)
+    implementation(compose.foundation)
+}
+
+compose.desktop {
+    application {
+        mainClass = "id.tragulus.notula.desktop.MainKt"
+        nativeDistributions {
+            targetFormats(TargetFormat.Dmg)
+            packageName = "Notula"
+            // Versi Mac mengikuti versi Android agar format berkas cocok (rencana Mac).
+            packageVersion = "0.2.10"
+            macOS {
+                bundleID = "id.tragulus.notula"
+                // Tanpa akun Apple Developer: tanda tangan ad-hoc dilakukan di CI
+                // (codesign --sign -) agar app bisa jalan di Apple Silicon.
+            }
+        }
+    }
+}
