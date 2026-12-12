@@ -5,6 +5,22 @@ Nousfercorp (rilis 1.3, lisensi Apache-2.0). Lisensi dan atribusi asli dipertaha
 lihat `LICENSE`, `NOTICE`, dan layar Tentang/kredit di dalam aplikasi. Berkas ini mencatat
 perubahan yang dibuat di fork ini, sesuai ketentuan Apache License 2.0.
 
+## 0.2.12 — Log proses, Mode proses, dan penjaga macet yang keliru (12 Desember 2026)
+
+Versi 0.2.12 (versionCode 16).
+
+- **Penjaga macet diperbaiki**: Rapikan dan Kenali pembicara dihentikan bila tidak maju 10/15 menit. Waktu itu diukur
+  dengan jam nyata, sehingga bila HP menidurkan CPU saat layar mati, begitu layar dinyalakan lagi proses langsung
+  dianggap macet dan dihentikan. Kini diukur dengan jam aktif CPU (`SystemClock.uptimeMillis`).
+- **Log proses** (`util/ProcessLog.kt`, `files/logs/proses.log`, maks. ±1 MB): mulai/berhenti layanan, wake lock,
+  kemajuan tiap menit, layar nyala/mati, hemat daya, Doze, suhu, memori rendah, CPU yang sempat tidur walau wake lock
+  dipegang, versi Android/MagicOS, bebas optimasi baterai, kelompok standby, dan alasan proses sebelumnya berakhir
+  (Android 11+). Tanpa isi transkrip atau audio. Dikirim lewat **Pengaturan > Proses > Kirim log**.
+- **Mode proses** (`ui/process/ProcessModeActivity.kt`): layar hitam yang tetap menyala dengan cahaya paling redup
+  selama proses berjalan; sentuh untuk keluar, tertutup sendiri saat proses selesai. Ditawarkan saat Rapikan atau
+  Kenali pembicara dimulai, dan ada tombolnya di kartu kemajuan.
+- Versi Mac ikut 0.2.12.
+
 ## 0.2.11 — Rapikan dan Kenali pembicara dilanjutkan bila terputus (12 Desember 2026)
 
 Versi 0.2.11 (versionCode 15).

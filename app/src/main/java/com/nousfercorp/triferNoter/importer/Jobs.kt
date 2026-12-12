@@ -57,6 +57,7 @@ object Jobs {
     fun resumePending(context: Context) {
         for (p in PendingJobs.all(context)) {
             if (ImportController.isActive(p.id)) continue
+            com.nousfercorp.triferNoter.util.ProcessLog.log("app", "melanjutkan ${p.kind} id=${p.id} yang terputus")
             runCatching {
                 when (p.kind) {
                     JobKind.REFINE -> RefineService.enqueue(

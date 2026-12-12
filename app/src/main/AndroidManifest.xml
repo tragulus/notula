@@ -65,6 +65,14 @@
             </intent-filter>
         </activity>
 
+        <!-- Notula 0.2.12: layar gelap yang tetap menyala selama proses panjang. -->
+        <activity
+            android:name=".ui.process.ProcessModeActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTop"
+            android:theme="@style/Theme.NoteTaker" />
+
         <service
             android:name=".recording.RecordingService"
             android:exported="false"

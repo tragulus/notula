@@ -45,7 +45,19 @@ class NoterApp : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+        com.nousfercorp.triferNoter.util.ProcessLog.init(this)
         // Pulihkan rekaman yang terputus bila proses sebelumnya dimatikan sistem.
         appScope.launch { RecordingRecovery.run(container.database) }
+    }
+
+    // Notula 0.2.12: catat tekanan memori; sistem bisa menghentikan proses tak lama setelahnya.
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        com.nousfercorp.triferNoter.util.ProcessLog.log("app", "onTrimMemory level=$level")
+    }
+
+    override fun onLowMemory() {
+        super.onLowMemory()
+        com.nousfercorp.triferNoter.util.ProcessLog.log("app", "onLowMemory")
     }
 }

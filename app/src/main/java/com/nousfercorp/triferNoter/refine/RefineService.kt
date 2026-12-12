@@ -32,6 +32,7 @@ import com.nousfercorp.triferNoter.importer.ImportController
 import com.nousfercorp.triferNoter.importer.JobKind
 import com.nousfercorp.triferNoter.importer.PendingJobs
 import com.nousfercorp.triferNoter.util.WorkPower
+import com.nousfercorp.triferNoter.util.ProcessLog
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.DataInputStream
@@ -98,6 +99,12 @@ class RefineService : Service() {
                 // Dimulai ulang sistem untuk proses yang sudah selesai/dibatalkan, duplikat, atau tidak boleh tampil
                 // di latar depan: abaikan. Proses yang tertunda tetap tercatat dan dilanjutkan saat aplikasi dibuka.
                 val stale = (flags and START_FLAG_REDELIVERY) != 0 && !PendingJobs.contains(this, id, JobKind.REFINE)
+                val dup = id in queued
+                ProcessLog.log(
+                    "rapikan",
+                    "onStartCommand id=$id ulang=${(flags and START_FLAG_REDELIVERY) != 0} fg=$started basi=$stale " +
+                        "ganda=$dup; ${ProcessLog.briefState(this)}",
+                )
                 if (id <= 0 || !started || stale || !queued.add(id)) {
                     if (pending.get() == 0) {
                         stopForeground(STOP_FOREGROUND_REMOVE)
@@ -115,6 +122,7 @@ class RefineService : Service() {
             ACTION_CANCEL -> {
                 val id = intent.getLongExtra(EXTRA_ID, 0L)
                 cancelled.add(id)
+                ProcessLog.log("rapikan", "Batal id=$id")
                 engine?.abort() // hentikan potongan yang sedang diproses
             }
             else -> if (pending.get() == 0) stopSelf()
@@ -156,13 +164,19 @@ class RefineService : Service() {
 
         // Notula 0.2.6: penjaga. Batal dari UI (tanpa menunggu intent) dan proses yang tidak maju selama
         // STALL_TIMEOUT_MS menghentikan whisper lewat abort, lalu memberi pesan yang jelas.
-        val lastProgressAt = AtomicLong(SystemClock.elapsedRealtime())
+        val lastProgressAt = AtomicLong(SystemClock.uptimeMillis())
         val stalled = AtomicBoolean(false)
+        val sleepWatch = ProcessLog.SleepWatch("rapikan")
+        ProcessLog.log("rapikan", "proses id=$id mulai, utas=${WorkPower.heavyThreads}")
         val watchdog = scope.launch {
             while (isActive) {
                 delay(1_000)
+                sleepWatch.tick()
                 if (ImportController.isCancelled(id)) cancelled.add(id)
-                if (SystemClock.elapsedRealtime() - lastProgressAt.get() > STALL_TIMEOUT_MS) {
+                // Notula 0.2.12: diukur dengan jam aktif CPU. Sebelumnya jam nyata dipakai, sehingga bila CPU tidur
+                // saat layar mati, proses langsung dianggap macet dan dihentikan begitu layar dinyalakan lagi.
+                if (SystemClock.uptimeMillis() - lastProgressAt.get() > STALL_TIMEOUT_MS) {
+                    if (!stalled.get()) ProcessLog.log("rapikan", "id=$id tidak maju ${STALL_TIMEOUT_MS / 60_000} menit, dihentikan")
                     stalled.set(true)
                     cancelled.add(id)
                 }
@@ -180,12 +194,12 @@ class RefineService : Service() {
                     notify(buildNotification(getString(R.string.job_waiting_other), -1, id))
                 },
                 cancelled = {
-                    lastProgressAt.set(SystemClock.elapsedRealtime()) // menunggu giliran bukan macet
+                    lastProgressAt.set(SystemClock.uptimeMillis()) // menunggu giliran bukan macet
                     id in cancelled || ImportController.isCancelled(id)
                 },
             )
             if (!heldHeavy) throw CancellationException("dibatalkan saat menunggu")
-            lastProgressAt.set(SystemClock.elapsedRealtime())
+            lastProgressAt.set(SystemClock.uptimeMillis())
             check(WhisperSupport.isSupported) { getString(R.string.refine_error_unsupported) }
             val store = container.whisperModel
             check(store.isInstalled()) { getString(R.string.refine_error_no_model) }
@@ -200,7 +214,7 @@ class RefineService : Service() {
             val chunks = ChunkPlanner.plan(frameDb, maxChunkSec = MAX_CHUNK_SEC)
             val whisper = withContext(Dispatchers.IO) { WhisperEngine(store.modelFile.path, WorkPower.heavyThreads) }
             engine = whisper
-            lastProgressAt.set(SystemClock.elapsedRealtime())
+            lastProgressAt.set(SystemClock.uptimeMillis())
             // Batal yang datang selama model dimuat: abort di-reset saat memuat, jadi diulang di sini.
             if (id in cancelled) whisper.abort()
 
@@ -222,6 +236,8 @@ class RefineService : Service() {
             }
             var lastNotify = 0L
             var lastSave = SystemClock.elapsedRealtime()
+            var lastLog = SystemClock.elapsedRealtime()
+            ProcessLog.log("rapikan", "id=$id ${chunks.size} potongan, mulai dari ${startChunk}, mode=$mode")
             RandomAccessFile(audio, "r").use { raf ->
                 for ((i, c) in chunks.withIndex()) {
                     if (i < startChunk) continue
@@ -241,7 +257,7 @@ class RefineService : Service() {
                     // Notula 0.2.8: potongan yang praktis senyap dilewati (Whisper hanya berhalusinasi di sana).
                     val hasSpeech = ChunkPlanner.countSpeechFrames(mask, c.startFrame, c.endFrame) >= MIN_SPEECH_FRAMES
                     if (hasSpeech) runRange(raf, whisper, id, mask, startSample, startSample + n, covered, fresh, "chunk ${i + 1}/${chunks.size}", prompt, liveSpans)
-                    lastProgressAt.set(SystemClock.elapsedRealtime())
+                    lastProgressAt.set(SystemClock.uptimeMillis())
                     val tried = HashSet<Pair<Int, Int>>()
                     for (pass in 1..(if (hasSpeech) MAX_GAP_PASSES else 0)) {
                         if (id in cancelled) break
@@ -255,13 +271,17 @@ class RefineService : Service() {
                             val gMs = gs * 1000L / 16_000
                             val gPrompt = RefinePrompt.build(live, gMs, ge * 1000L / 16_000, mode)
                             runRange(raf, whisper, id, mask, gs, ge, covered, fresh, "celah ${g.startFrame * 0.02f}s", gPrompt, liveSpans)
-                            lastProgressAt.set(SystemClock.elapsedRealtime())
+                            lastProgressAt.set(SystemClock.uptimeMillis())
                         }
                     }
                     if (id in cancelled) abortedByUser = true
                     if (abortedByUser) break
                     val p = (i + 1).toFloat() / chunks.size
                     ImportController.set(id, p, JobKind.REFINE)
+                    if (SystemClock.elapsedRealtime() - lastLog >= PROGRESS_LOG_MS) {
+                        lastLog = SystemClock.elapsedRealtime()
+                        ProcessLog.log("rapikan", "id=$id ${i + 1}/${chunks.size} (${(p * 100).toInt()}%); ${ProcessLog.briefState(this)}")
+                    }
                     if (SystemClock.elapsedRealtime() - lastSave >= CHECKPOINT_EVERY_MS) {
                         lastSave = SystemClock.elapsedRealtime()
                         withContext(Dispatchers.IO) { saveCheckpoint(id, chunks.size, i + 1, fresh) }
@@ -295,6 +315,11 @@ class RefineService : Service() {
             error = t.message ?: t.javaClass.simpleName
         } finally {
             watchdog.cancel()
+            ProcessLog.log(
+                "rapikan",
+                "proses id=$id selesai: berhasil=$replaced batal=$abortedByUser lanjutNanti=$keepForResume " +
+                    "macet=${stalled.get()} galat=${error ?: "-"}",
+            )
             if (heldHeavy) WorkPower.releaseHeavy()
             if (!keepForResume) PendingJobs.remove(this@RefineService, id, JobKind.REFINE)
             if (stalled.get()) error = getString(R.string.refine_error_stalled, STALL_TIMEOUT_MS / 60_000)
@@ -455,14 +480,22 @@ class RefineService : Service() {
         if (wakeLock?.isHeld == true) return
         wakeLock = com.nousfercorp.triferNoter.util.WorkPower.newWakeLock(this, "refine")
             .apply { acquire(10L * 60 * 60 * 1000) }
+        ProcessLog.log("rapikan", "wake lock dipegang (${WorkPower.wakeLockTag("refine")})")
     }
 
     private fun releaseWakeLock() {
+        if (wakeLock?.isHeld == true) ProcessLog.log("rapikan", "wake lock dilepas")
         wakeLock?.takeIf { it.isHeld }?.release()
         wakeLock = null
     }
 
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        ProcessLog.log("rapikan", "aplikasi diusap dari daftar terbaru; antrean=${pending.get()}")
+        super.onTaskRemoved(rootIntent)
+    }
+
     override fun onDestroy() {
+        ProcessLog.log("rapikan", "layanan berhenti (onDestroy), antrean=${pending.get()}")
         releaseWakeLock()
         engine?.abort()
         scope.cancel()
@@ -488,6 +521,7 @@ class RefineService : Service() {
         private const val TAG = "Refine"
         private const val CHECKPOINT_MAGIC = 0x4E525031 // "NRP1"
         private const val CHECKPOINT_EVERY_MS = 15_000L
+        private const val PROGRESS_LOG_MS = 60_000L
         private const val MAX_UTF_CHARS = 10_000
 
         const val ACTION_REFINE = "com.nousfercorp.triferNoter.action.REFINE"

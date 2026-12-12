@@ -183,18 +183,44 @@ class MainActivity : ComponentActivity() {
                             key = "detail-$id",
                             factory = DetailViewModel.Factory(container.recordings, id, container.notula),
                         )
+                        // Notula 0.2.12: tawarkan Mode proses saat Rapikan/Kenali pembicara dimulai.
+                        var offerProcessMode by remember { mutableStateOf(false) }
+                        if (offerProcessMode) {
+                            AlertDialog(
+                                onDismissRequest = { offerProcessMode = false },
+                                title = { Text(stringResource(R.string.process_mode_offer_title)) },
+                                text = { Text(stringResource(R.string.process_mode_offer_text)) },
+                                confirmButton = {
+                                    TextButton(onClick = {
+                                        offerProcessMode = false
+                                        com.nousfercorp.triferNoter.ui.process.ProcessModeActivity.open(this@MainActivity)
+                                    }) { Text(stringResource(R.string.process_mode_offer_open)) }
+                                },
+                                dismissButton = {
+                                    TextButton(onClick = { offerProcessMode = false }) {
+                                        Text(stringResource(R.string.process_mode_offer_later))
+                                    }
+                                },
+                            )
+                        }
                         DetailScreen(
                             viewModel = vm,
                             onBack = { navController.popBackStack() },
                             whisperState = whisperState,
                             onDownloadWhisper = { container.appScope.launch { activeWhisper.download() } },
-                            onRefine = { RefineService.enqueue(this@MainActivity, id) },
+                            onRefine = {
+                                RefineService.enqueue(this@MainActivity, id)
+                                offerProcessMode = true
+                            },
                             onSendToAi = { navController.navigate("$ROUTE_SEND/$id") },
                             modifier = Modifier.fillMaxSize(),
                             initialSeekMs = seekMs,
                             speakerModelState = speakerState,
                             onDownloadSpeakerModel = { container.appScope.launch { container.speakerModels.download() } },
-                            onLabelSpeakers = { SpeakerService.enqueue(this@MainActivity, id) },
+                            onLabelSpeakers = {
+                                SpeakerService.enqueue(this@MainActivity, id)
+                                offerProcessMode = true
+                            },
                             refineModel = refineModel,
                             installedRefineModels = buildSet {
                                 if (mediumState is ModelState.Ready) add("medium")
@@ -226,6 +252,11 @@ class MainActivity : ComponentActivity() {
                         SettingsScreen(
                             runningJobs = jobs.size,
                             onStopAllJobs = { Jobs.cancelAll(this@MainActivity) },
+                            onSendLog = {
+                                val i = com.nousfercorp.triferNoter.util.ProcessLog.shareIntent(this@MainActivity)
+                                if (i != null) startActivity(i)
+                                else Toast.makeText(this@MainActivity, R.string.settings_send_log_failed, Toast.LENGTH_SHORT).show()
+                            },
                             theme = themeMode,
                             onThemeChange = container.settings::setTheme,
                             models = listOf(

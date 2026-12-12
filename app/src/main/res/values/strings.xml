@@ -379,7 +379,7 @@
     <string name="settings_refine_model_sub">Cepat (Whisper medium) disarankan. Paling teliti (Whisper large-v3-turbo) sedikit lebih akurat, tetapi di HP sekitar 8 kali lebih lama. Unduh model yang dipilih di bawah; yang tidak dipakai boleh dihapus.</string>
     <string name="settings_refine_medium">Cepat</string>
     <string name="settings_refine_turbo">Paling teliti</string>
-    <string name="job_keep_open">Selama proses berjalan dan Notula terbuka, layar dibiarkan menyala agar HP tidak menghentikannya. Bila HP tetap menghentikan Notula, proses dilanjutkan dari titik terakhir saat Notula dibuka lagi.</string>
+    <string name="job_keep_open">Selama proses berjalan dan Notula terbuka, layar dibiarkan menyala agar HP tidak menghentikannya. Untuk meninggalkan HP, pakai Mode proses (layar gelap). Bila HP tetap menghentikan Notula, proses dilanjutkan dari titik terakhir saat Notula dibuka lagi.</string>
     <string name="job_waiting_other">Menunggu proses lain selesai</string>
     <string name="refine_model_hint_fast">Whisper medium. Disarankan: akurat dan cukup cepat.</string>
     <string name="refine_model_hint_slow">Whisper large-v3-turbo. Sedikit lebih teliti, tetapi di HP sekitar 8 kali lebih lama.</string>
@@ -391,4 +391,15 @@
     <string name="settings_stop_jobs_sub_running">%1$d proses berjalan. Pakai ini bila kartu kemajuan tidak hilang setelah Batal.</string>
     <string name="settings_stop_jobs_sub_idle">Tidak ada proses yang berjalan.</string>
     <string name="settings_stop_jobs_button">Hentikan</string>
+    <!-- Notula 0.2.12: Mode proses dan log proses. -->
+    <string name="process_mode_hint">Mode proses: layar tetap menyala dengan cahaya paling redup agar proses tidak dihentikan HP. Jangan tekan tombol daya. Sentuh layar untuk keluar.</string>
+    <string name="process_mode_button">Mode proses</string>
+    <string name="process_mode_offer_title">Buka Mode proses?</string>
+    <string name="process_mode_offer_text">Sebagian HP, misalnya Honor dan Huawei, menghentikan proses saat layar dimatikan. Mode proses membuat layar hitam dengan cahaya paling redup sehingga proses terus berjalan. Letakkan HP tanpa menekan tombol daya, sebaiknya sambil diisi daya. Sentuh layar untuk keluar; Mode proses tertutup sendiri saat proses selesai.</string>
+    <string name="process_mode_offer_open">Buka Mode proses</string>
+    <string name="process_mode_offer_later">Nanti</string>
+    <string name="settings_send_log">Log proses</string>
+    <string name="settings_send_log_sub">Catatan kapan proses berjalan, berhenti, dan keadaan daya HP. Kirim bila proses berhenti sendiri.</string>
+    <string name="settings_send_log_button">Kirim log</string>
+    <string name="settings_send_log_failed">Log belum bisa dibuat</string>
 </resources>
