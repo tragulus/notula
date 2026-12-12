@@ -1,6 +1,6 @@
 // Notula Mac M1: logika murni JVM (tanpa Android) yang dipakai bersama :app dan :desktop.
 plugins {
-    kotlin("jvm")
+    alias(libs.plugins.kotlin.jvm)
 }
 
 kotlin {
