@@ -17,6 +17,7 @@ enum class JobKind(val label: String) {
     TRANSCRIBE("Transkrip"),
     REFINE("Rapikan"),
     SPEAKERS("Kenali pembicara"),
+    NOTES("Catatan rapat"),
 }
 
 /** Keadaan proses yang sedang berjalan; dibaca UI berkala. */
@@ -78,6 +79,7 @@ object Jobs {
         if (status?.recordingId == recId) {
             cancelId = recId
             whisper?.abort()
+            Notes.abort()
         }
     }
 
@@ -87,6 +89,7 @@ object Jobs {
         queue.clear()
         status?.let { cancelId = it.recordingId }
         whisper?.abort()
+        Notes.abort()
         Log.write("proses", "Hentikan semua proses")
     }
 
@@ -103,6 +106,7 @@ object Jobs {
         val f = ckptFile(rec, kind)
         if (!f.exists()) 0f else when (kind) {
             JobKind.SPEAKERS -> Checkpoints.peekSpeakersFraction(f.readBytes())
+            JobKind.NOTES -> 0f
             else -> Checkpoints.peekRefineFraction(f.readBytes())
         }
     }.getOrDefault(0f)
@@ -113,6 +117,8 @@ object Jobs {
         JobKind.TRANSCRIBE -> rec.checkpoint("transkrip")
         JobKind.REFINE -> rec.checkpoint("rapikan-${Settings.refineModel}")
         JobKind.SPEAKERS -> rec.checkpoint("pembicara")
+        // Catatan rapat menyimpan hasil per bagian sendiri (catatan-bagian-*.txt), lihat Notes.
+        JobKind.NOTES -> rec.checkpoint("catatan")
     }
 
     private fun runNext() {
@@ -123,12 +129,18 @@ object Jobs {
         status = JobStatus(rec.id, kind, "Menyiapkan…", 0f)
         val t0 = System.currentTimeMillis()
         try {
-            Log.write("proses", "${kind.label} mulai: ${rec.doc.meta.title} (${rec.id}), ${Audio.durationMs(rec.wav) / 60_000} menit audio")
-            check(rec.wav.exists()) { "Audio rekaman ini tidak ada" }
+            Log.write("proses", "${kind.label} mulai: ${rec.doc.meta.title} (${rec.id}), ${rec.doc.meta.durationMs / 60_000} menit audio")
+            check(kind == JobKind.NOTES || rec.wav.exists()) { "Audio rekaman ini tidak ada" }
             val done = when (kind) {
                 JobKind.TRANSCRIBE -> runWhisper(rec, kind, MacModel.FAST)
                 JobKind.REFINE -> runWhisper(rec, kind, MacModel.forRefine(Settings.refineModel))
                 JobKind.SPEAKERS -> runSpeakers(rec)
+                JobKind.NOTES -> Notes.run(
+                    rec,
+                    ensureModel = { m -> ensureModel(rec, kind, m) },
+                    cancelled = { cancelled(rec) },
+                    progress = { phase, f -> status = JobStatus(rec.id, kind, phase, f.coerceIn(0f, 1f)) },
+                )
             }
             if (done) {
                 marker(rec, kind).delete()

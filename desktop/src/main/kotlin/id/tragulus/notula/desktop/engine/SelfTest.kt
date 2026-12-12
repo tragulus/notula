@@ -1,6 +1,13 @@
 package id.tragulus.notula.desktop.engine
 
 import com.nousfercorp.triferNoter.asr.ChunkPlanner
+import id.tragulus.notula.core.ActionItem
+import id.tragulus.notula.core.MeetingNotes
+import id.tragulus.notula.core.NotulaDocument
+import id.tragulus.notula.core.NotulaFile
+import id.tragulus.notula.core.RecordingMeta
+import id.tragulus.notula.core.Speaker
+import id.tragulus.notula.core.TranscriptSegment
 import java.io.File
 
 /**
@@ -25,8 +32,23 @@ object SelfTest {
             "nativeInit tersambung"
         }
         step("sherpa-onnx dylib") { NativeLibs.load("sherpa-onnx-jni"); "termuat" }
+        // Notula Mac 0.2.15: kedua pembantu catatan rapat ikut terbundel dan bisa dijalankan. Model bahasa tidak diunduh
+        // di CI, jadi mutu dan kecepatan catatan tidak diuji di sini.
+        step("notula-llm (llama.cpp Metal)") {
+            val exe = Notes.helper("notula-llm") ?: error("tidak ada di bundel")
+            check(exe.canExecute()) { "tidak bisa dijalankan" }
+            val p = ProcessBuilder(exe.path, "--info").redirectErrorStream(true).start()
+            val out = p.inputStream.bufferedReader().readText().trim()
+            check(p.waitFor() == 0 && out.contains("siap")) { "keluar ${p.exitValue()}: ${out.take(300)}" }
+            out.take(300)
+        }
+        step("notula-ai (Apple Intelligence)") {
+            val exe = Notes.helper("notula-ai") ?: error("tidak ada di bundel")
+            check(exe.canExecute()) { "tidak bisa dijalankan" }
+            Notes.appleStatus(refresh = true).also { check(it.startsWith("tersedia") || it.startsWith("tidak")) { "jawaban aneh: $it" } }
+        }
         step("perbandingan versi") {
-            check(Update.compare("0.2.14", "0.2.13") > 0 && Update.compare("0.2.9", "0.2.10") < 0 && Update.compare("v1.0", "1.0.0") == 0)
+            check(Update.compare("0.2.15", "0.2.14") > 0 && Update.compare("0.2.9", "0.2.10") < 0 && Update.compare("v1.0", "1.0.0") == 0)
             "benar"
         }
         args.firstOrNull()?.let { path ->
@@ -39,6 +61,38 @@ object SelfTest {
                 val chunks = ChunkPlanner.plan(ChunkPlanner.frameDbFromWav(out))
                 "${ms} ms audio, ${chunks.size} potongan, ${System.currentTimeMillis() - t0} ms"
             }
+        }
+        // 0.2.15: ekspor dari app hasil paket (menangkap modul Java yang lupa dimasukkan ke paket, mis. untuk PDFBox).
+        step("ekspor Word/PDF/Paket AI/.notula") {
+            val tmp = File(System.getProperty("java.io.tmpdir"), "notula-selftest-ekspor").apply { deleteRecursively(); mkdirs() }
+            val dir = File(tmp, "rek").apply { mkdirs() }
+            File(System.getProperty("java.io.tmpdir"), "notula-selftest.wav").takeIf { it.exists() }?.copyTo(File(dir, "audio.wav"))
+            val doc = NotulaDocument(
+                meta = RecordingMeta(title = "Rapat uji: Monev & RAB", createdAtEpochMs = 1_765_500_000_000, durationMs = 65_000, sourceDevice = "Mac"),
+                segments = listOf(
+                    TranscriptSegment(0, 4000, "Selamat pagi, kita mulai rapat monev.", speakerId = 0),
+                    TranscriptSegment(4000, 9000, "Laporan dikirim Jumat — oke 👍 ya.", speakerId = 1),
+                ),
+                speakers = listOf(Speaker(0, "Bu Ika"), Speaker(1, "Pak Agil")),
+                notes = MeetingNotes(
+                    summary = "Membahas monev dan RAB. [menit 0]",
+                    decisions = listOf("Laporan dikirim Jumat. [menit 0]"),
+                    actionItems = listOf(ActionItem("Kirim laporan monev (tenggat: Jumat) [menit 0]", owner = "Pak Agil")),
+                ),
+            )
+            val rec = Recording("uji", dir, doc)
+            val sizes = Export.Format.entries.filter { it != Export.Format.NOTULA || rec.wav.exists() }.map { f ->
+                val out = File(tmp, Export.fileName(doc.meta.title, f.ext))
+                Export.write(rec, f, includeTranscript = true, out = out)
+                check(out.length() > 100) { "${f.name} kosong" }
+                if (f == Export.Format.NOTULA) {
+                    val back = out.inputStream().use { NotulaFile.read(it) }
+                    check(back.notes.actionItems.size == 1 && back.speakers.size == 2) { ".notula tidak utuh" }
+                }
+                "${f.ext} ${out.length() / 1024} KB"
+            }
+            tmp.deleteRecursively()
+            sizes.joinToString(", ")
         }
         println(if (failed == 0) "SELFTEST LULUS" else "SELFTEST GAGAL ($failed)")
         return if (failed == 0) 0 else 1

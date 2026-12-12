@@ -25,8 +25,8 @@ android {
         applicationId = "id.tragulus.notula"
         minSdk = 29
         targetSdk = 36
-        versionCode = 18
-        versionName = "0.2.14"
+        versionCode = 19
+        versionName = "0.2.15"
 
         // Pustaka native sherpa-onnx hanya disediakan untuk arm64 (PRD: ABI arm64-v8a).
         ndk {
@@ -99,6 +99,8 @@ ksp {
 }
 
 dependencies {
+    // Notula 0.2.15: pembaca berkas .notula (dibuat di Mac) dipakai bersama dari :core.
+    implementation(project(":core"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.activity.compose)

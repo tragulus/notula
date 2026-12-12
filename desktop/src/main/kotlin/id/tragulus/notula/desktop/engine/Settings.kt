@@ -15,4 +15,9 @@ object Settings {
     var refineModel: String
         get() = prefs.get("refine_model", MacModel.ACCURATE.id)
         set(v) { prefs.put("refine_model", v); prefs.flush() }
+
+    /** Notula Mac 0.2.15: mesin Buat catatan rapat: "auto", "apple", "qwen", atau "gemma". */
+    var notesEngine: String
+        get() = prefs.get("notes_engine", "auto")
+        set(v) { prefs.put("notes_engine", v); prefs.flush() }
 }

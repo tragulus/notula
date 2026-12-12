@@ -42,6 +42,7 @@ import com.nousfercorp.triferNoter.ui.send.SendToAiScreen
 import com.nousfercorp.triferNoter.importer.ImportController
 import com.nousfercorp.triferNoter.importer.ImportService
 import com.nousfercorp.triferNoter.importer.JobKind
+import com.nousfercorp.triferNoter.importer.NotulaImport
 import com.nousfercorp.triferNoter.refine.RefineService
 import com.nousfercorp.triferNoter.recording.Phase
 import com.nousfercorp.triferNoter.recording.RecordingController
@@ -130,8 +131,24 @@ class MainActivity : ComponentActivity() {
                         runCatching {
                             contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
                         }
-                        ImportService.enqueue(this@MainActivity, uri)
-                        Toast.makeText(this@MainActivity, R.string.import_started, Toast.LENGTH_SHORT).show()
+                        if (NotulaImport.isNotula(this@MainActivity, uri)) {
+                            // Notula 0.2.15: berkas .notula (mis. dari Notula Mac) dibuka langsung, tanpa transkripsi ulang.
+                            val ctx = this@MainActivity
+                            container.appScope.launch {
+                                val result = runCatching { NotulaImport.import(ctx, container.database, uri) }
+                                runOnUiThread {
+                                    result.onSuccess { id ->
+                                        Toast.makeText(ctx, R.string.import_notula_done, Toast.LENGTH_SHORT).show()
+                                        navController.navigate("$ROUTE_DETAIL/$id")
+                                    }.onFailure { e ->
+                                        Toast.makeText(ctx, getString(R.string.import_notula_failed, e.message ?: ""), Toast.LENGTH_LONG).show()
+                                    }
+                                }
+                            }
+                        } else {
+                            ImportService.enqueue(this@MainActivity, uri)
+                            Toast.makeText(this@MainActivity, R.string.import_started, Toast.LENGTH_SHORT).show()
+                        }
                     }
                 }
 
@@ -147,7 +164,7 @@ class MainActivity : ComponentActivity() {
                             modelState = modelState,
                             onImportClick = {
                                 if (modelState is ModelState.Ready) {
-                                    importLauncher.launch(arrayOf("audio/*", "video/*", "application/ogg"))
+                                    importLauncher.launch(arrayOf("audio/*", "video/*", "application/ogg", "application/octet-stream", "application/zip"))
                                 } else {
                                     Toast.makeText(this@MainActivity, R.string.import_need_model, Toast.LENGTH_LONG).show()
                                 }

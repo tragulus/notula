@@ -10,6 +10,9 @@ import java.net.URL
  * - Cepat: Whisper medium q8_0 (±823 MB), untuk Transkrip dan Rapikan cepat.
  * - Paling teliti: Whisper large-v3-turbo q5_0 (±574 MB), bawaan Rapikan di Mac (GPU membuatnya cepat).
  * - Pembicara: segmentasi pyannote 3.0 + sidik suara 3D-Speaker ERes2Net (±44 MB).
+ * Notula Mac 0.2.15: model bahasa kecil untuk Buat catatan rapat (llama.cpp + Metal), Q4_K_M ±2,5 GB:
+ * - Qwen3 4B Instruct 2507 (bawaan cadangan; kuat untuk bahasa Indonesia dan mengikuti format).
+ * - Gemma 3 4B Instruct (pilihan lain).
  */
 enum class MacModel(val id: String, val label: String, val files: List<Pair<String, String>>, val approxBytes: Long, val minBytes: Long) {
     FAST(
@@ -29,6 +32,16 @@ enum class MacModel(val id: String, val label: String, val files: List<Pair<Stri
             "3dspeaker-eres2net-base.onnx" to "https://huggingface.co/csukuangfj/speaker-embedding-models/resolve/main/3dspeaker_speech_eres2net_base_sv_zh-cn_3dspeaker_16k.onnx",
         ),
         44_000_000L, 40_000_000L,
+    ),
+    QWEN(
+        "qwen3-4b", "Catatan rapat (Qwen3 4B)",
+        listOf("Qwen3-4B-Instruct-2507-Q4_K_M.gguf" to "https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q4_K_M.gguf"),
+        2_500_000_000L, 2_000_000_000L,
+    ),
+    GEMMA(
+        "gemma3-4b", "Catatan rapat (Gemma 3 4B)",
+        listOf("google_gemma-3-4b-it-Q4_K_M.gguf" to "https://huggingface.co/bartowski/google_gemma-3-4b-it-GGUF/resolve/main/google_gemma-3-4b-it-Q4_K_M.gguf"),
+        2_490_000_000L, 2_000_000_000L,
     );
 
     val dir: File get() = File(Paths.models, id)
