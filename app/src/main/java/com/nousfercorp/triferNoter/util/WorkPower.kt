@@ -68,6 +68,25 @@ object WorkPower {
     }
 
     /**
+     * Notula 0.2.14: ringkasan CPU untuk log proses: chip, frekuensi maksimum tiap inti (MHz), inti kembar (SMT),
+     * dan inti yang sedang aktif. Dipakai untuk melihat inti mana yang dipakai Whisper.
+     */
+    fun cpuSummary(): String = runCatching {
+        val cpus = File("/sys/devices/system/cpu").listFiles { f -> f.name.matches(Regex("cpu\\d+")) }.orEmpty()
+            .sortedBy { it.name.removePrefix("cpu").toInt() }
+        val freq = cpus.joinToString(",") { c ->
+            val mhz = File(c, "cpufreq/cpuinfo_max_freq").takeIf(File::canRead)?.readText()?.trim()?.toLongOrNull()?.div(1000)
+            "${c.name.removePrefix("cpu")}:${mhz ?: "?"}"
+        }
+        val smt = cpus.mapNotNull { c ->
+            File(c, "topology/thread_siblings_list").takeIf(File::canRead)?.readText()?.trim()
+        }.distinct().filter { it.contains(',') || it.contains('-') }
+        val online = File("/sys/devices/system/cpu/online").takeIf(File::canRead)?.readText()?.trim() ?: "?"
+        val soc = if (Build.VERSION.SDK_INT >= 31) "${Build.SOC_MANUFACTURER} ${Build.SOC_MODEL}" else Build.HARDWARE
+        "chip=$soc inti=${cpus.size} aktif=$online MHz=[$freq]" + (if (smt.isNotEmpty()) " SMT=${smt.joinToString(";")}" else "")
+    }.getOrDefault("cpu=?")
+
+    /**
      * Notula 0.2.11: Rapikan dan Kenali pembicara bergiliran, tidak berjalan bersamaan. Keduanya memakai semua inti
      * cepat; bila bersamaan masing-masing melambat dan HP cepat panas (throttling).
      */

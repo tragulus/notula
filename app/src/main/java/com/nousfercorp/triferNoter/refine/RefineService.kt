@@ -69,11 +69,15 @@ class RefineService : Service() {
     private val pending = AtomicInteger(0)
     private val cancelled = ConcurrentHashMap.newKeySet<Long>()
     private val promptModes = ConcurrentHashMap<Long, PromptMode>()
+    /** Notula 0.2.14: bagian rekaman yang dirapikan (tidak ada = seluruh rekaman). */
+    private val ranges = ConcurrentHashMap<Long, RefineRange>()
     private val queued = ConcurrentHashMap.newKeySet<Long>()
     private var workerStarted = false
     private var wakeLock: PowerManager.WakeLock? = null
 
     @Volatile private var engine: WhisperEngine? = null
+    @Volatile private var tuner: ThreadTuner? = null
+    @Volatile private var meter: SpeedMeter? = null
 
     /** Notula 0.2.8: Whisper dijalankan di satu utas khusus berprioritas tinggi (tetap cepat saat di latar). */
     private val whisperDispatcher = com.nousfercorp.triferNoter.util.WorkPower.heavyDispatcher("notula-whisper")
@@ -90,6 +94,9 @@ class RefineService : Service() {
                 intent.getStringExtra(EXTRA_PROMPT_MODE)?.let { m ->
                     runCatching { PromptMode.valueOf(m) }.getOrNull()?.let { promptModes[id] = it }
                 }
+                val from = intent.getLongExtra(EXTRA_FROM_MS, -1L)
+                val to = intent.getLongExtra(EXTRA_TO_MS, -1L)
+                if (from >= 0 && to > from) ranges[id] = RefineRange(from, to) else ranges.remove(id)
                 createChannel()
                 // Notula 0.2.11: startForeground selalu dipanggil dulu (wajib setelah startForegroundService).
                 val started = runCatching {
@@ -171,7 +178,7 @@ class RefineService : Service() {
         val lastProgressAt = AtomicLong(SystemClock.uptimeMillis())
         val stalled = AtomicBoolean(false)
         val sleepWatch = ProcessLog.SleepWatch("rapikan")
-        ProcessLog.log("rapikan", "proses id=$id mulai, utas=${WorkPower.heavyThreads}")
+        ProcessLog.log("rapikan", "proses id=$id mulai, utas maks=${WorkPower.heavyThreads}; ${WorkPower.cpuSummary()}")
         val watchdog = scope.launch {
             while (isActive) {
                 delay(1_000)
@@ -215,8 +222,27 @@ class RefineService : Service() {
 
             val frameDb = withContext(Dispatchers.IO) { ChunkPlanner.frameDbFromWav(audio) }
             val mask = ChunkPlanner.speechMask(frameDb)
-            val chunks = ChunkPlanner.plan(frameDb, maxChunkSec = MAX_CHUNK_SEC)
+            val range = ranges[id]
+            val allChunks = ChunkPlanner.plan(frameDb, maxChunkSec = MAX_CHUNK_SEC)
+            // Notula 0.2.14: Rapikan sebagian = hanya potongan yang bersinggungan dengan bagian yang dipilih.
+            val chunks = if (range == null) allChunks else allChunks.filter {
+                range.overlaps(ChunkPlanner.framesToSamples(it.startFrame) * 1000L / 16_000, ChunkPlanner.framesToSamples(it.endFrame) * 1000L / 16_000)
+            }
+            if (chunks.isEmpty()) error(getString(R.string.refine_error_empty))
+            val replaceFromMs = ChunkPlanner.framesToSamples(chunks.first().startFrame) * 1000L / 16_000
+            val replaceToMs = ChunkPlanner.framesToSamples(chunks.last().endFrame) * 1000L / 16_000
+            val totalAudioMs = chunks.sumOf { (ChunkPlanner.framesToSamples(it.endFrame) - ChunkPlanner.framesToSamples(it.startFrame)) * 1000L / 16_000 }
+            val modelId = container.settings.refineModel.value
+            val loadStart = SystemClock.elapsedRealtime()
             val whisper = withContext(Dispatchers.IO) { WhisperEngine(store.modelFile.path, WorkPower.heavyThreads) }
+            ProcessLog.log(
+                "rapikan",
+                "id=$id model=$modelId (${store.modelFile.name}, ${store.modelFile.length() / 1_000_000} MB) dimuat " +
+                    "${SystemClock.elapsedRealtime() - loadStart} ms; audio ${totalAudioMs / 60_000} menit" +
+                    (range?.let { " (bagian ${it.fromMs / 60_000}–${it.toMs / 60_000} menit)" } ?: ""),
+            )
+            tuner = ThreadTuner(WorkPower.heavyThreads)
+            meter = SpeedMeter()
             engine = whisper
             lastProgressAt.set(SystemClock.uptimeMillis())
             // Batal yang datang selama model dimuat: abort di-reset saat memuat, jadi diulang di sini.
@@ -233,12 +259,13 @@ class RefineService : Service() {
 
             val fresh = ArrayList<Segment>()
             // Notula 0.2.11: lanjutkan dari titik simpan bila proses sebelumnya terputus.
-            val startChunk = loadCheckpoint(id, chunks.size, fresh)
+            val startChunk = loadCheckpoint(id, chunks.size, fresh, RefineExtra.encode(null, range))
             if (startChunk > 0) {
                 Log.i(TAG, "lanjut dari potongan $startChunk/${chunks.size}, ${fresh.size} segmen tersimpan")
                 ImportController.set(id, startChunk.toFloat() / chunks.size, JobKind.REFINE)
             }
             var lastNotify = 0L
+            val wall = SpeedMeter()
             var lastSave = SystemClock.elapsedRealtime()
             var lastLog = SystemClock.elapsedRealtime()
             ProcessLog.log("rapikan", "id=$id ${chunks.size} potongan, mulai dari ${startChunk}, mode=$mode")
@@ -260,6 +287,7 @@ class RefineService : Service() {
                     val prompt = RefinePrompt.build(live, chunkMs, chunkMs + n * 1000L / 16_000, mode)
                     // Notula 0.2.8: potongan yang praktis senyap dilewati (Whisper hanya berhalusinasi di sana).
                     val hasSpeech = ChunkPlanner.countSpeechFrames(mask, c.startFrame, c.endFrame) >= MIN_SPEECH_FRAMES
+                    val chunkT0 = SystemClock.elapsedRealtime()
                     if (hasSpeech) runRange(raf, whisper, id, mask, startSample, startSample + n, covered, fresh, "chunk ${i + 1}/${chunks.size}", prompt, liveSpans)
                     lastProgressAt.set(SystemClock.uptimeMillis())
                     val tried = HashSet<Pair<Int, Int>>()
@@ -280,15 +308,28 @@ class RefineService : Service() {
                     }
                     if (id in cancelled) abortedByUser = true
                     if (abortedByUser) break
+                    // Kecepatan per audio unik (termasuk pengisian celah) untuk perkiraan sisa waktu.
+                    wall.add(n * 1000L / 16_000, SystemClock.elapsedRealtime() - chunkT0)
                     val p = (i + 1).toFloat() / chunks.size
                     ImportController.set(id, p, JobKind.REFINE)
                     if (SystemClock.elapsedRealtime() - lastLog >= PROGRESS_LOG_MS) {
                         lastLog = SystemClock.elapsedRealtime()
-                        ProcessLog.log("rapikan", "id=$id ${i + 1}/${chunks.size} (${(p * 100).toInt()}%); ${ProcessLog.briefState(this)}")
+                        val m = meter
+                        val doneAudio = chunks.take(i + 1).drop(startChunk).sumOf {
+                            (ChunkPlanner.framesToSamples(it.endFrame) - ChunkPlanner.framesToSamples(it.startFrame)) * 1000L / 16_000
+                        }
+                        val eta = wall.etaMs((totalAudioMs * (1 - p)).toLong())
+                        ProcessLog.log(
+                            "rapikan",
+                            "id=$id ${i + 1}/${chunks.size} (${(p * 100).toInt()}%); utas=${tuner?.next()} " +
+                                "RTF whisper=${ThreadTuner.fmt(m?.rtf ?: 0.0)} total=${ThreadTuner.fmt(wall.rtf)} " +
+                                "panggilan=${m?.calls} audio=${doneAudio / 1000}s " +
+                                "sisa≈${eta?.let { "${it / 60_000} menit" } ?: "?"}; ${ProcessLog.briefState(this)}",
+                        )
                     }
                     if (SystemClock.elapsedRealtime() - lastSave >= CHECKPOINT_EVERY_MS) {
                         lastSave = SystemClock.elapsedRealtime()
-                        withContext(Dispatchers.IO) { saveCheckpoint(id, chunks.size, i + 1, fresh) }
+                        withContext(Dispatchers.IO) { saveCheckpoint(id, chunks.size, i + 1, fresh, RefineExtra.encode(null, range)) }
                     }
                     val now = System.nanoTime() / 1_000_000
                     if (now - lastNotify >= 1_000) {
@@ -306,9 +347,16 @@ class RefineService : Service() {
                 }
                 if (fresh.isEmpty()) {
                     error = getString(R.string.refine_error_empty) // jangan hapus transkrip lama
+                } else if (range != null) {
+                    container.recordings.replaceTranscriptRange(id, replaceFromMs, replaceToMs, fresh)
+                    replaced = true
                 } else {
                     container.recordings.replaceTranscript(id, fresh)
                     replaced = true
+                }
+                meter?.let { m ->
+                    ProcessLog.log("rapikan", "id=$id kecepatan akhir RTF whisper=${ThreadTuner.fmt(m.rtf)} total=${ThreadTuner.fmt(wall.rtf)} (${wall.procMs / 60_000} menit untuk ${wall.audioMs / 60_000} menit audio, ${m.calls} panggilan), utas=${tuner?.chosen}")
+                    if (wall.audioMs >= 5 * 60_000L) RefineSpeed.save(this@RefineService, modelId, wall.rtf)
                 }
             }
         } catch (e: CancellationException) {
@@ -378,9 +426,15 @@ class RefineService : Service() {
         // di docs/benchmark.md (medium q8_0: WER 4,9%, RTF ±0,5). Sebelumnya selalu 30 dtk penuh, sehingga potongan
         // pendek dan pengisian celah (1–3 dtk) sama mahalnya dengan potongan 30 dtk.
         val audioCtx = minOf(FULL_AUDIO_CTX, (len * 50L / 16_000).toInt() + AUDIO_CTX_MARGIN)
-        val segs = withContext(whisperDispatcher) { whisper.transcribe(part, len, audioCtx, prompt) }
+        val threads = tuner?.next() ?: WorkPower.heavyThreads
+        val t0 = SystemClock.elapsedRealtime()
+        val segs = withContext(whisperDispatcher) { whisper.transcribe(part, len, audioCtx, prompt, threads) }
+        val procMs = SystemClock.elapsedRealtime() - t0
+        val audioMs = len * 1000L / 16_000
+        meter?.add(audioMs, procMs)
+        tuner?.report(threads, audioMs, procMs)?.let { ProcessLog.log("rapikan", "id=$id $it") }
         val baseMs = fromSample * 1000L / 16_000
-        Log.i(TAG, "$label ${baseMs / 1000.0}s +${len / 16000.0}s -> ${segs.size} segmen")
+        Log.i(TAG, "$label ${baseMs / 1000.0}s +${len / 16000.0}s -> ${segs.size} segmen, $procMs ms, $threads utas")
         var accepted = 0
         for (s in segs) {
             val absStart = baseMs + s.startMs
@@ -408,8 +462,9 @@ class RefineService : Service() {
     }
 
     /** Notula 0.2.11: titik simpan Rapikan = potongan berikutnya + segmen yang sudah jadi. */
-    private fun saveCheckpoint(id: Long, chunkCount: Int, next: Int, fresh: List<Segment>) {
+    private fun saveCheckpoint(id: Long, chunkCount: Int, next: Int, fresh: List<Segment>, rangeKey: String) {
         runCatching {
+            getSharedPreferences(CKPT_RANGE_PREFS, MODE_PRIVATE).edit().putString(id.toString(), rangeKey).commit()
             val bytes = Checkpoints.encodeRefine(
                 Checkpoints.Refine(chunkCount, next, fresh.map { Checkpoints.RefineSeg(it.startMs, it.endMs, it.text) }),
             )
@@ -418,8 +473,14 @@ class RefineService : Service() {
     }
 
     /** Mengembalikan potongan pertama yang belum diproses; segmen yang sudah jadi ditambahkan ke [into]. */
-    private fun loadCheckpoint(id: Long, chunkCount: Int, into: MutableList<Segment>): Int {
+    private fun loadCheckpoint(id: Long, chunkCount: Int, into: MutableList<Segment>, rangeKey: String): Int {
         val c = PendingJobs.readCheckpoint(this, id, JobKind.REFINE)?.let(Checkpoints::decodeRefine) ?: return 0
+        // Notula 0.2.14: titik simpan dari bagian lain (atau seluruh rekaman) tidak dipakai untuk bagian ini.
+        val savedKey = getSharedPreferences(CKPT_RANGE_PREFS, MODE_PRIVATE).getString(id.toString(), "").orEmpty()
+        if (savedKey != rangeKey) {
+            ProcessLog.log("rapikan", "id=$id titik simpan untuk bagian lain, mulai dari awal bagian ini")
+            return 0
+        }
         if (c.chunkCount != chunkCount) {
             ProcessLog.log("rapikan", "id=$id titik simpan tidak cocok (${c.chunkCount} vs $chunkCount potongan), mulai dari awal")
             return 0
@@ -531,18 +592,22 @@ class RefineService : Service() {
         const val ACTION_CANCEL = "com.nousfercorp.triferNoter.action.REFINE_CANCEL"
         const val EXTRA_ID = "recording_id"
         const val EXTRA_PROMPT_MODE = "prompt_mode"
+        const val EXTRA_FROM_MS = "from_ms"
+        const val EXTRA_TO_MS = "to_ms"
+        private const val CKPT_RANGE_PREFS = "refine_ckpt_range"
 
         /** Dipilih lewat pengukuran, lihat docs/benchmark.md §6f. */
         val DEFAULT_PROMPT_MODE = PromptMode.NONE
 
-        fun enqueue(context: Context, recordingId: Long, promptMode: PromptMode? = null) {
-            PendingJobs.add(context, recordingId, JobKind.REFINE, promptMode?.name ?: "")
+        fun enqueue(context: Context, recordingId: Long, promptMode: PromptMode? = null, range: RefineRange? = null) {
+            PendingJobs.add(context, recordingId, JobKind.REFINE, RefineExtra.encode(promptMode?.name, range))
             ContextCompat.startForegroundService(
                 context,
                 Intent(context, RefineService::class.java)
                     .setAction(ACTION_REFINE)
                     .putExtra(EXTRA_ID, recordingId)
-                    .apply { promptMode?.let { putExtra(EXTRA_PROMPT_MODE, it.name) } },
+                    .apply { promptMode?.let { putExtra(EXTRA_PROMPT_MODE, it.name) } }
+                    .apply { range?.let { putExtra(EXTRA_FROM_MS, it.fromMs).putExtra(EXTRA_TO_MS, it.toMs) } },
             )
         }
 

@@ -1,0 +1,43 @@
+package id.tragulus.notula.desktop.engine
+
+/** Satu segmen Whisper, waktu dalam ms relatif ke awal potongan. */
+data class WSeg(val startMs: Long, val endMs: Long, val noSpeechProb: Float, val text: String)
+
+/** Notula Mac 0.2.14: whisper.cpp + Metal lewat JNI. Tidak thread-safe; panggil dari satu thread. */
+class WhisperMac(modelPath: String, gpu: Boolean = true) : AutoCloseable {
+    private var ptr: Long
+
+    init {
+        NativeLibs.load("notula_whisper")
+        nativeAbort(false)
+        ptr = nativeInit(modelPath, gpu)
+        check(ptr != 0L) { "Gagal memuat model Whisper" }
+    }
+
+    val systemInfo: String get() = runCatching { nativeSystemInfo() }.getOrDefault("")
+
+    fun transcribe(samples: FloatArray, n: Int, threads: Int, audioCtx: Int = 0, prompt: String = ""): List<WSeg>? {
+        val lines = nativeTranscribe(ptr, samples, n, threads, audioCtx, prompt) ?: return null
+        return lines.mapNotNull { line ->
+            val p = line.split('|', limit = 4)
+            if (p.size < 4) null else WSeg(p[0].toLongOrNull() ?: 0, p[1].toLongOrNull() ?: 0, p[2].toFloatOrNull() ?: 0f, p[3].trim())
+        }
+    }
+
+    fun abort() = nativeAbort(true)
+
+    override fun close() {
+        if (ptr != 0L) {
+            nativeFree(ptr)
+            ptr = 0
+        }
+    }
+
+    private external fun nativeInit(modelPath: String, gpu: Boolean): Long
+    private external fun nativeFree(ptr: Long)
+    private external fun nativeAbort(abort: Boolean)
+    private external fun nativeSystemInfo(): String
+    private external fun nativeTranscribe(
+        ptr: Long, samples: FloatArray, nSamples: Int, threads: Int, audioCtx: Int, prompt: String,
+    ): Array<String>?
+}

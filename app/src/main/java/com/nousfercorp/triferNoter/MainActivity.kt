@@ -228,6 +228,10 @@ class MainActivity : ComponentActivity() {
                             },
                             onRefineModelChange = container.settings::setRefineModel,
                             onContinueTranscript = { ImportService.continueTranscript(this@MainActivity, id) },
+                            onRefineRange = { r ->
+                                RefineService.enqueue(this@MainActivity, id, range = r)
+                                offerProcessMode = true
+                            },
                         )
                     }
                     composable(

@@ -38,7 +38,10 @@ class WhisperEngine(modelPath: String, private val threads: Int = 4) : AutoClose
      * Transkripsi potongan audio PCM float 16 kHz (idealnya ≤ 30 dtk). [audioCtx] 0 = penuh; nilai lebih kecil
      * mempercepat potongan pendek tanpa menurunkan akurasi (lihat docs/benchmark.md).
      */
-    fun transcribe(samples: FloatArray, n: Int, audioCtx: Int = 0, prompt: String = ""): List<WhisperSegment> {
+    fun transcribe(
+        samples: FloatArray, n: Int, audioCtx: Int = 0, prompt: String = "", threads: Int = this.threads,
+    ): List<WhisperSegment> {
+        // Notula 0.2.14: jumlah utas boleh berbeda per panggilan (dipilih ThreadTuner).
         val lines = nativeTranscribe(ptr, samples, n, threads, audioCtx, prompt) ?: return emptyList()
         return lines.mapNotNull(::parse)
     }
