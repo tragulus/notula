@@ -1,5 +1,6 @@
 package id.tragulus.notula.desktop.engine
 
+import id.tragulus.notula.desktop.tr
 import com.nousfercorp.triferNoter.asr.ChunkPlanner
 import com.nousfercorp.triferNoter.asr.HallucinationFilter
 import com.nousfercorp.triferNoter.importer.Checkpoints
@@ -13,11 +14,14 @@ import java.io.RandomAccessFile
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.Executors
 
-enum class JobKind(val label: String) {
-    TRANSCRIBE("Transkrip"),
-    REFINE("Rapikan"),
-    SPEAKERS("Kenali pembicara"),
-    NOTES("Catatan rapat"),
+enum class JobKind(private val labelId: String, private val labelEn: String) {
+    TRANSCRIBE("Transkrip", "Transcription"),
+    REFINE("Rapikan", "Refine"),
+    SPEAKERS("Kenali pembicara", "Speaker identification"),
+    NOTES("Catatan rapat", "Meeting notes");
+
+    /** 0.2.16: mengikuti bahasa antarmuka. */
+    val label: String get() = id.tragulus.notula.desktop.tr(labelId, labelEn)
 }
 
 /** Keadaan proses yang sedang berjalan; dibaca UI berkala. */
@@ -126,7 +130,7 @@ object Jobs {
         if (!queue.remove(next)) return
         val (rec, kind) = next
         cancelId = null
-        status = JobStatus(rec.id, kind, "Menyiapkan…", 0f)
+        status = JobStatus(rec.id, kind, tr("Menyiapkan…", "Preparing…"), 0f)
         val t0 = System.currentTimeMillis()
         try {
             Log.write("proses", "${kind.label} mulai: ${rec.doc.meta.title} (${rec.id}), ${rec.doc.meta.durationMs / 60_000} menit audio")
@@ -168,7 +172,7 @@ object Jobs {
         if (model.installed) return true
         Log.write("model", "unduh ${model.id} (±${model.approxBytes / 1_000_000} MB)")
         model.download { done, total ->
-            status = JobStatus(rec.id, kind, "Mengunduh model ${model.label} ${done / 1_000_000}/${total / 1_000_000} MB", (done.toFloat() / total).coerceIn(0f, 1f))
+            status = JobStatus(rec.id, kind, tr("Mengunduh model ${model.label} ${done / 1_000_000}/${total / 1_000_000} MB", "Downloading model ${model.label} ${done / 1_000_000}/${total / 1_000_000} MB"), (done.toFloat() / total).coerceIn(0f, 1f))
             !cancelled(rec)
         }
         return model.installed
@@ -177,7 +181,7 @@ object Jobs {
     /** Transkrip (model Cepat) atau Rapikan (model pilihan Pengaturan) dengan whisper.cpp + Metal. */
     private fun runWhisper(rec: Recording, kind: JobKind, model: MacModel): Boolean {
         if (!ensureModel(rec, kind, model)) return false
-        status = JobStatus(rec.id, kind, "Memuat model…", 0f)
+        status = JobStatus(rec.id, kind, tr("Memuat model…", "Loading model…"), 0f)
         val frameDb = ChunkPlanner.frameDbFromWav(rec.wav)
         val mask = ChunkPlanner.speechMask(frameDb)
         val chunks = ChunkPlanner.plan(frameDb, maxChunkSec = MAX_CHUNK_SEC)
@@ -282,7 +286,7 @@ object Jobs {
         if (len <= 0) return true
         val part = Audio.readFloat(raf, from.toLong(), len)
         val audioCtx = minOf(FULL_AUDIO_CTX, (len * 50L / Audio.RATE).toInt() + AUDIO_CTX_MARGIN)
-        val segs = w.transcribe(part, len, threads, audioCtx) ?: return false
+        val segs = w.transcribe(part, len, threads, audioCtx, language = Settings.transcriptLanguage) ?: return false
         val baseMs = from * 1000L / Audio.RATE
         for (s in segs) {
             val absStart = baseMs + s.startMs
@@ -303,7 +307,7 @@ object Jobs {
     /** Kenali pembicara dengan sherpa-onnx (pyannote + 3D-Speaker), per jendela 3 menit dengan titik simpan. */
     private fun runSpeakers(rec: Recording): Boolean {
         if (!ensureModel(rec, JobKind.SPEAKERS, MacModel.SPEAKERS)) return false
-        status = JobStatus(rec.id, JobKind.SPEAKERS, "Memuat model pembicara…", 0f)
+        status = JobStatus(rec.id, JobKind.SPEAKERS, tr("Memuat model pembicara…", "Loading speaker model…"), 0f)
         val ckpt = ckptFile(rec, JobKind.SPEAKERS)
         val shift = SpeakerLabeler.shiftFor(rec.wav)
         val resume = Checkpoints.decodeSpeakers(runCatching { ckpt.readBytes() }.getOrDefault(ByteArray(0)))
@@ -326,7 +330,7 @@ object Jobs {
             ) { f ->
                 val el = System.currentTimeMillis() - t0
                 val eta = if (f - startFrac > 0.02f && el > 20_000) ((1 - f) * el / (f - startFrac)).toLong() else null
-                status = JobStatus(rec.id, JobKind.SPEAKERS, "Kenali pembicara", f, eta)
+                status = JobStatus(rec.id, JobKind.SPEAKERS, JobKind.SPEAKERS.label, f, eta)
                 !cancelled(rec)
             }
         } finally {

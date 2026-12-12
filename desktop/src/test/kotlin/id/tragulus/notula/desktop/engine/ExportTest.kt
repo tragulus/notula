@@ -101,4 +101,16 @@ class ExportTest {
 
     private fun createTempDirFor(name: String): File =
         File(System.getProperty("java.io.tmpdir"), "notula-test-$name-${System.nanoTime()}").apply { mkdirs() }
+
+    @Test
+    fun catatanInggrisBerjudulInggris() {
+        val en = doc.copy(notes = doc.notes.copy(language = "en"))
+        val md = Export.notesMarkdown(en, includeTranscript = false, draft = false)
+        assertTrue(md.contains("**Participants:** Pembicara 2, Pak Agil"))
+        assertTrue(md.contains("## Summary\n\nMembahas RAB."))
+        assertTrue(md.contains("## Decisions\n\n1. RAB dikirim Jumat. [00:05]"))
+        assertTrue(md.contains("| No | Task | Owner | Due | Minute |"))
+        val headings = Export.blocks(en, includeTranscript = true, draft = false).filterIsInstance<Block.Heading>().map { it.text }
+        assertEquals(listOf("Summary", "Discussion", "1. Anggaran", "Decisions", "Action Items", "Appendix: Transcript"), headings)
+    }
 }

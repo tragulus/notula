@@ -135,7 +135,8 @@ object NotesFormat {
         )
     }
 
-    fun toNotes(d: Draft, keep: MeetingNotes): MeetingNotes = keep.copy(
+    fun toNotes(d: Draft, keep: MeetingNotes, language: String = keep.language): MeetingNotes = keep.copy(
+        language = language,
         summary = summaryMarkdown(d.brief, d.topics),
         decisions = d.decisions.map { it.text.trim() + cite(it.atMs) },
         actionItems = d.actions.map { a ->
@@ -146,7 +147,7 @@ object NotesFormat {
 
     // ------------------------------------------------------------ jawaban model (JSON)
 
-    private val emptyField = setOf("", "-", "—", "tidak ada", "tidak disebut", "tidak jelas", "n/a", "null", "none")
+    private val emptyField = setOf("", "-", "—", "tidak ada", "tidak disebut", "tidak jelas", "n/a", "null", "none", "not mentioned", "unclear", "not specified", "unknown")
 
     private fun field(v: Any?): String {
         val s = (v as? String ?: v?.toString() ?: "").replace("**", "").trim()

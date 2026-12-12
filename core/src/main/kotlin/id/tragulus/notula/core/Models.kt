@@ -46,6 +46,8 @@ data class MeetingNotes(
     val decisions: List<String> = emptyList(),
     val actionItems: List<ActionItem> = emptyList(),
     val fieldNotes: List<FieldNote> = emptyList(),
+    /** 0.2.16: bahasa catatan rapat, "id" atau "en"; judul bagian ekspor mengikutinya. */
+    val language: String = "id",
 )
 
 data class ActionItem(

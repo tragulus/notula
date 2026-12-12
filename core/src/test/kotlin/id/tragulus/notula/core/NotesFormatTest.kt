@@ -89,4 +89,13 @@ class NotesFormatTest {
         val md = NotesFormat.summaryMarkdown("Singkat.", listOf(NotesFormat.Topic("Anggaran", listOf(NotesFormat.Point("Dana PRIS", 60_000)))))
         assertEquals("Singkat.\n\nAnggaran\n• Dana PRIS [01:00]", NotesFormat.toPlain(md))
     }
+
+    @Test fun bahasaCatatanTersimpan() {
+        val d = NotesFormat.parseModel("""{"ringkasan": "We agreed on the budget.", "topik": [], "keputusan": [{"teks": "Send the budget Friday", "waktu": "00:05"}], "tindak_lanjut": [{"tugas": "Send budget", "siapa": "Agil", "tenggat": "not mentioned", "waktu": ""}]}""")!!
+        val n = NotesFormat.toNotes(d, MeetingNotes(), "en")
+        assertEquals("en", n.language)
+        assertEquals("", n.actionItems.single().dueText)
+        val keep = NotesFormat.toNotes(d, n)
+        assertEquals("en", keep.language)
+    }
 }

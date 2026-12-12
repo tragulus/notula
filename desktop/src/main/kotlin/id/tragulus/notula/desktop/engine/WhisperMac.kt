@@ -16,13 +16,17 @@ class WhisperMac(modelPath: String, gpu: Boolean = true) : AutoCloseable {
 
     val systemInfo: String get() = runCatching { nativeSystemInfo() }.getOrDefault("")
 
-    fun transcribe(samples: FloatArray, n: Int, threads: Int, audioCtx: Int = 0, prompt: String = ""): List<WSeg>? {
-        val lines = nativeTranscribe(ptr, samples, n, threads, audioCtx, prompt) ?: return null
+    /** [language]: "id", "en", atau "auto" (0.2.16: tebak Indonesia/Inggris per potongan). */
+    fun transcribe(samples: FloatArray, n: Int, threads: Int, audioCtx: Int = 0, prompt: String = "", language: String = "id"): List<WSeg>? {
+        val lines = nativeTranscribe(ptr, samples, n, threads, audioCtx, prompt, language) ?: return null
         return lines.mapNotNull { line ->
             val p = line.split('|', limit = 4)
             if (p.size < 4) null else WSeg(p[0].toLongOrNull() ?: 0, p[1].toLongOrNull() ?: 0, p[2].toFloatOrNull() ?: 0f, p[3].trim())
         }
     }
+
+    /** Bahasa potongan terakhir yang ditranskrip ("id" atau "en"). */
+    val lastLanguage: String get() = runCatching { nativeLastLanguage() }.getOrDefault("id")
 
     fun abort() = nativeAbort(true)
 
@@ -38,6 +42,7 @@ class WhisperMac(modelPath: String, gpu: Boolean = true) : AutoCloseable {
     private external fun nativeAbort(abort: Boolean)
     private external fun nativeSystemInfo(): String
     private external fun nativeTranscribe(
-        ptr: Long, samples: FloatArray, nSamples: Int, threads: Int, audioCtx: Int, prompt: String,
+        ptr: Long, samples: FloatArray, nSamples: Int, threads: Int, audioCtx: Int, prompt: String, language: String,
     ): Array<String>?
+    private external fun nativeLastLanguage(): String
 }

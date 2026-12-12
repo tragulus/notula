@@ -245,9 +245,9 @@ fun dayLabel(ms: Long): String {
     c.timeInMillis = System.currentTimeMillis(); c.add(Calendar.DAY_OF_YEAR, -1)
     val yest = c.get(Calendar.YEAR) * 1000 + c.get(Calendar.DAY_OF_YEAR)
     return when (d) {
-        today -> "Hari ini"
-        yest -> "Kemarin"
-        else -> SimpleDateFormat("EEEE, d MMMM yyyy", idLocale).format(Date(ms))
+        today -> tr("Hari ini", "Today")
+        yest -> tr("Kemarin", "Yesterday")
+        else -> SimpleDateFormat(tr("EEEE, d MMMM yyyy", "EEEE, MMMM d, yyyy"), idLocale).format(Date(ms))
     }
 }
 
@@ -287,7 +287,7 @@ fun Sidebar(
         if (searching) {
             Surface(shape = RoundedCornerShape(9.dp), color = MaterialTheme.colorScheme.background, border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
                 Box(Modifier.padding(horizontal = 10.dp, vertical = 8.dp)) {
-                    if (query.isEmpty()) Text("Cari judul atau isi transkrip", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    if (query.isEmpty()) Text(tr("Cari judul atau isi transkrip", "Search titles or transcripts"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     BasicTextField(
                         value = query, onValueChange = { query = it }, singleLine = true,
                         textStyle = MaterialTheme.typography.bodySmall.copy(color = MaterialTheme.colorScheme.onSurface),
@@ -297,10 +297,10 @@ fun Sidebar(
                 }
             }
         }
-        NavRow(page == Page.All, "Semua berkas", { onGo(Page.All) }, { Glyph(18.dp, MaterialTheme.colorScheme.onSurface, draw = glyphStack) })
+        NavRow(page == Page.All, tr("Semua berkas", "All files"), { onGo(Page.All) }, { Glyph(18.dp, MaterialTheme.colorScheme.onSurface, draw = glyphStack) })
         val queued = Jobs.pending.size
         NavRow(
-            page == Page.Jobs, "Proses", { onGo(Page.Jobs) },
+            page == Page.Jobs, tr("Proses", "Jobs"), { onGo(Page.Jobs) },
             { Glyph(18.dp, MaterialTheme.colorScheme.onSurface, draw = glyphTasks) },
             trailing = if (job != null || queued > 0) dot else null,
         )
@@ -309,7 +309,7 @@ fun Sidebar(
         LazyColumn(Modifier.weight(1f).padding(top = 6.dp)) {
             if (shown.isEmpty()) item {
                 Text(
-                    if (query.isBlank()) "Belum ada rekaman." else "Tidak ada yang cocok.",
+                    if (query.isBlank()) tr("Belum ada rekaman.", "No recordings yet.") else tr("Tidak ada yang cocok.", "Nothing matches."),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(10.dp),
                 )
@@ -334,7 +334,7 @@ fun Sidebar(
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text("Notula", style = MaterialTheme.typography.titleSmall)
-                Text("${recordings.size} rekaman · ${formatDuration(recordings.sumOf { it.doc.meta.durationMs })}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                Text(tr("${recordings.size} rekaman", "${recordings.size} recordings") + " · " + formatDuration(recordings.sumOf { it.doc.meta.durationMs }), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             }
             IconButton(onClick = onSettings, modifier = Modifier.size(32.dp)) {
                 AppIcon("ic_pengaturan", 18.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -434,7 +434,7 @@ fun BottomBar(
                     Box(Modifier.size(9.dp).clip(CircleShape).background(if (recState == Recorder.State.RECORDING) RecordRed else MaterialTheme.colorScheme.onSurfaceVariant))
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        (if (recState == Recorder.State.RECORDING) "Merekam " else "Dijeda ") + formatTimestamp(recMs),
+                        (if (recState == Recorder.State.RECORDING) tr("Merekam ", "Recording ") else tr("Dijeda ", "Paused ")) + formatTimestamp(recMs),
                         style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f),
                     )
                     GlyphButton(if (recState == Recorder.State.RECORDING) glyphPause else glyphMic, onPauseRecord, size = 38.dp, glyph = 22.dp, tint = MaterialTheme.colorScheme.onSurface)
@@ -464,7 +464,7 @@ fun BottomBar(
                     Spacer(Modifier.width(10.dp))
                 } else {
                     Text(
-                        "Rekam rapat, atau seret berkas audio ke jendela ini",
+                        tr("Rekam rapat, atau seret berkas audio ke jendela ini", "Record a meeting, or drop an audio file on this window"),
                         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(start = 4.dp),
                     )
@@ -495,13 +495,13 @@ fun AllFilesPage(recordings: List<Recording>, job: JobStatus?, docTick: Int, onO
     CenteredColumn {
         LazyColumn(Modifier.fillMaxSize()) {
             item {
-                Text("Semua berkas", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 8.dp))
+                Text(tr("Semua berkas", "All files"), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 8.dp))
                 Text(
-                    "${recordings.size} rekaman · ${formatDuration(recordings.sumOf { it.doc.meta.durationMs })}",
+                    tr("${recordings.size} rekaman", "${recordings.size} recordings") + " · " + formatDuration(recordings.sumOf { it.doc.meta.durationMs }),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp, bottom = 8.dp),
                 )
                 if (recordings.isEmpty()) Text(
-                    "Tekan tombol merah untuk merekam rapat dari mikrofon Mac, atau seret berkas M4A, MP3, WAV, atau .notula ke jendela ini.",
+                    tr("Tekan tombol merah untuk merekam rapat dari mikrofon Mac, atau seret berkas M4A, MP3, WAV, atau .notula ke jendela ini.", "Press the red button to record a meeting from the Mac microphone, or drop an M4A, MP3, WAV, or .notula file on this window."),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp),
                 )
             }
@@ -532,10 +532,10 @@ fun AllFilesPage(recordings: List<Recording>, job: JobStatus?, docTick: Int, onO
                             Pill(
                                 text = when {
                                     running != null -> statusLabel(running.kind)
-                                    Jobs.pending.any { it.first == rec.id } -> "Menunggu"
-                                    doc.segments.isEmpty() -> "Belum ditranskrip"
-                                    doc.notes.summary.isNotBlank() -> "Ada catatan"
-                                    else -> "Selesai"
+                                    Jobs.pending.any { it.first == rec.id } -> tr("Menunggu", "Waiting")
+                                    doc.segments.isEmpty() -> tr("Belum ditranskrip", "Not transcribed")
+                                    doc.notes.summary.isNotBlank() -> tr("Ada catatan", "Has notes")
+                                    else -> tr("Selesai", "Done")
                                 },
                                 content = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -553,34 +553,34 @@ fun AllFilesPage(recordings: List<Recording>, job: JobStatus?, docTick: Int, onO
 fun JobsPage(recordings: List<Recording>, job: JobStatus?, onOpen: (Recording) -> Unit) {
     CenteredColumn {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Proses", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 8.dp))
+            Text(tr("Proses", "Jobs"), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 8.dp))
             Text(
-                "Transkrip, Rapikan, Kenali pembicara, dan Catatan rapat berjalan satu per satu di Mac ini. Kemajuan disimpan; bila terhenti, dilanjutkan dari titik terakhir.",
+                tr("Transkrip, Rapikan, Kenali pembicara, dan Catatan rapat berjalan satu per satu di Mac ini. Kemajuan disimpan; bila terhenti, dilanjutkan dari titik terakhir.", "Transcription, Refine, Speaker identification, and Meeting notes run one at a time on this Mac. Progress is saved; if stopped, it resumes from the last point."),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             val byId = recordings.associateBy { it.id }
             if (job == null && Jobs.pending.isEmpty()) {
-                Text("Tidak ada proses berjalan.", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 12.dp))
+                Text(tr("Tidak ada proses berjalan.", "Nothing is running."), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 12.dp))
             }
             job?.let { j ->
                 val rec = byId[j.recordingId]
                 AppCard {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(rec?.doc?.meta?.title ?: "Rekaman", style = MaterialTheme.typography.titleSmall, modifier = Modifier.clickable { rec?.let(onOpen) })
+                        Text(rec?.doc?.meta?.title ?: tr("Rekaman", "Recording"), style = MaterialTheme.typography.titleSmall, modifier = Modifier.clickable { rec?.let(onOpen) })
                         Text(j.phase, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         ThinProgress(j.fraction)
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                "${(j.fraction * 100).toInt()}%" + (j.etaMs?.let { " · perkiraan sisa ±${formatDuration(it)}" } ?: ""),
+                                "${(j.fraction * 100).toInt()}%" + (j.etaMs?.let { tr(" · perkiraan sisa ±${formatDuration(it)}", " · about ${formatDuration(it)} left") } ?: ""),
                                 style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f),
                             )
-                            OutlinedButton(onClick = { Jobs.cancel(j.recordingId) }, shape = PillShape) { Text("Batal") }
+                            OutlinedButton(onClick = { Jobs.cancel(j.recordingId) }, shape = PillShape) { Text(tr("Batal", "Cancel")) }
                         }
                     }
                 }
             }
             if (Jobs.pending.isNotEmpty()) {
-                SectionTitle("Antrean")
+                SectionTitle(tr("Antrean", "Queue"))
                 Jobs.pending.forEach { (id, kind) ->
                     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                         Glyph(16.dp, recColor(id), draw = glyphWave)
@@ -600,10 +600,10 @@ fun TranscriptPanel(rec: Recording, doc: NotulaDocument, player: Player?, posMs:
     if (doc.segments.isEmpty()) {
         AppCard(Modifier.padding(top = 12.dp)) {
             Column(Modifier.padding(18.dp)) {
-                Text("Belum ada transkrip", style = MaterialTheme.typography.titleSmall)
+                Text(tr("Belum ada transkrip", "No transcript yet"), style = MaterialTheme.typography.titleSmall)
                 Text(
-                    if (rec.wav.exists()) "Tekan Transkrip di atas. Transkrip memakai Whisper medium di GPU Mac; model diunduh saat pertama dipakai."
-                    else "Berkas audio tidak ditemukan.",
+                    if (rec.wav.exists()) tr("Tekan Transkrip di atas. Transkrip memakai Whisper medium di GPU Mac; model diunduh saat pertama dipakai.", "Press Transcribe above. Transcription uses Whisper medium on the Mac GPU; the model downloads on first use.")
+                    else tr("Berkas audio tidak ditemukan.", "Audio file not found."),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp),
                 )
             }
@@ -618,7 +618,7 @@ fun TranscriptPanel(rec: Recording, doc: NotulaDocument, player: Player?, posMs:
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 6.dp, bottom = 3.dp)) {
                     Box(Modifier.size(8.dp).clip(CircleShape).background(sp?.let { recPalette[Math.floorMod(it, recPalette.size)] } ?: MaterialTheme.colorScheme.outline))
                     Spacer(Modifier.width(6.dp))
-                    Text(sp?.let { names[it]?.takeIf { n -> n.isNotBlank() } ?: "Pembicara ${it + 1}" } ?: "Pembicara", style = MaterialTheme.typography.labelLarge)
+                    Text(sp?.let { names[it]?.takeIf { n -> n.isNotBlank() } ?: tr("Pembicara ${it + 1}", "Speaker ${it + 1}") } ?: tr("Pembicara", "Speaker"), style = MaterialTheme.typography.labelLarge)
                     Spacer(Modifier.width(8.dp))
                     Text(formatTimestamp(seg.startMs), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -642,22 +642,22 @@ fun OverviewPanel(rec: Recording, doc: NotulaDocument, onOpenNotes: () -> Unit) 
     val d = remember(doc) { NotesFormat.draftOf(doc.notes) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 12.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            StatCard("Durasi", formatDuration(doc.meta.durationMs))
-            StatCard("Segmen", doc.segments.size.toString())
-            StatCard("Pembicara", Export.participants(doc).size.toString())
-            StatCard("Keputusan", d.decisions.size.toString())
-            StatCard("Tindak lanjut", d.actions.size.toString())
+            StatCard(tr("Durasi", "Duration"), formatDuration(doc.meta.durationMs))
+            StatCard(tr("Segmen", "Segments"), doc.segments.size.toString())
+            StatCard(tr("Pembicara", "Speakers"), Export.participants(doc).size.toString())
+            StatCard(tr("Keputusan", "Decisions"), d.decisions.size.toString())
+            StatCard(tr("Tindak lanjut", "Action items"), d.actions.size.toString())
         }
         AppCard {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Ringkasan", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(tr("Ringkasan", "Summary"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 if (d.brief.isBlank()) {
-                    Text("Belum ada ringkasan. Buat catatan rapat dari transkrip di tab Catatan rapat.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    OutlinedButton(onClick = onOpenNotes, shape = PillShape) { Text("Buka Catatan rapat") }
+                    Text(tr("Belum ada ringkasan. Buat catatan rapat dari transkrip di tab Catatan rapat.", "No summary yet. Create meeting notes from the transcript in the Meeting notes tab."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    OutlinedButton(onClick = onOpenNotes, shape = PillShape) { Text(tr("Buka Catatan rapat", "Open Meeting notes")) }
                 } else {
                     Text(d.brief, style = MaterialTheme.typography.bodyMedium)
                     if (d.topics.isNotEmpty()) Text(
-                        "Topik: " + d.topics.joinToString(" · ") { it.title },
+                        tr("Topik: ", "Topics: ") + d.topics.joinToString(" · ") { it.title },
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
@@ -670,11 +670,11 @@ fun OverviewPanel(rec: Recording, doc: NotulaDocument, onOpenNotes: () -> Unit) 
         }
         if (talk.isNotEmpty()) AppCard {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Peserta dan lama bicara", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(tr("Peserta dan lama bicara", "Participants and talk time"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 val total = talk.sumOf { it.value }.coerceAtLeast(1)
                 talk.forEach { (id, ms) ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(Export.speakerName(doc, id) ?: "Pembicara", style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(150.dp))
+                        Text(Export.speakerName(doc, id) ?: tr("Pembicara", "Speaker"), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(150.dp))
                         Box(Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
                             Box(Modifier.fillMaxHeight().fillMaxWidth((ms.toFloat() / total).coerceIn(0.02f, 1f)).clip(RoundedCornerShape(4.dp)).background(recPalette[Math.floorMod(id, recPalette.size)]))
                         }
@@ -686,7 +686,7 @@ fun OverviewPanel(rec: Recording, doc: NotulaDocument, onOpenNotes: () -> Unit) 
         }
         if (d.actions.isNotEmpty()) AppCard {
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Tindak lanjut", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                Text(tr("Tindak lanjut", "Action items"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 d.actions.forEachIndexed { i, a ->
                     Text(
                         "${i + 1}. ${a.task}" + (if (a.owner.isNotBlank()) " · ${a.owner}" else "") + (if (a.due.isNotBlank()) " · ${a.due}" else ""),
@@ -749,10 +749,10 @@ fun WindowScope.RecorderPill(
                         Text(formatTimestamp(elapsedMs), style = MaterialTheme.typography.titleMedium, maxLines = 1)
                         Text(
                             when {
-                                warning != null -> "Cek izin mikrofon"
-                                state == Recorder.State.RECORDING -> "Merekam"
-                                state == Recorder.State.PAUSED -> "Dijeda"
-                                else -> "Siap merekam"
+                                warning != null -> tr("Cek izin mikrofon", "Check mic permission")
+                                state == Recorder.State.RECORDING -> tr("Merekam", "Recording")
+                                state == Recorder.State.PAUSED -> tr("Dijeda", "Paused")
+                                else -> tr("Siap merekam", "Ready")
                             },
                             style = MaterialTheme.typography.labelSmall,
                             color = if (warning != null) RecordRed else MaterialTheme.colorScheme.onSurfaceVariant,

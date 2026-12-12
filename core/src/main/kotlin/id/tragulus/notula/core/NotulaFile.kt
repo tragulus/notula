@@ -52,6 +52,7 @@ object NotulaFile {
             entry("notes.json", Json.stringify(
                 linkedMapOf(
                     "summary" to n.summary,
+                    "language" to n.language,
                     "decisions" to n.decisions,
                     "actionItems" to n.actionItems.map {
                         linkedMapOf(
@@ -128,6 +129,7 @@ object NotulaFile {
             val o = Json.parse(it.toString(Charsets.UTF_8)).asObject()
             MeetingNotes(
                 summary = o["summary"].asString(),
+                language = o["language"].asString().ifBlank { "id" },
                 decisions = o["decisions"].asList().map { d -> d.asString() },
                 actionItems = o["actionItems"].asList().map { raw ->
                     val a = raw.asObject()
