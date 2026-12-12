@@ -1,6 +1,7 @@
 name: Build Mac
 
-# Notula Mac M1: membangun aplikasi desktop (Compose Desktop) di runner macOS Apple Silicon,
+# Notula Mac M1: membangun aplikasi desktop (Compose Desktop) di runner macOS Apple Silicon (macos-15;
+# citra macos-14 sudah tidak didukung GitHub),
 # menjalankan uji unit :core, memaketkan DMG dengan jpackage, lalu tanda tangan ad-hoc
 # (tanpa akun Apple Developer) agar bisa dijalankan di Apple Silicon.
 
@@ -16,7 +17,7 @@ concurrency:
 
 jobs:
   build-mac-dmg:
-    runs-on: macos-14
+    runs-on: macos-15
     timeout-minutes: 60
     steps:
       - name: Checkout
@@ -53,7 +54,7 @@ jobs:
           find "$app" \( -name '*.dylib' -o -name '*.jnilib' \) -print0 | xargs -0 -I{} codesign --force --sign - --timestamp=none "{}"
           codesign --force --deep --sign - --timestamp=none "$app"
           codesign --verify --deep --strict --verbose=2 "$app"
-          ver=$(grep -m1 'packageVersion' desktop/build.gradle.kts | sed -E 's/.*"(.*)".*/\1/')
+          ver=$(grep -m1 'val notulaVersion' desktop/build.gradle.kts | sed -E 's/.*"(.*)".*/\1/')
           mkdir -p dist
           hdiutil create -volname Notula -srcfolder "$app" -ov -format UDZO "dist/notula-mac-$ver.dmg"
           codesign --force --sign - --timestamp=none "dist/notula-mac-$ver.dmg"

@@ -1,6 +1,9 @@
 // Notula Mac M1: aplikasi desktop Compose Multiplatform (target macOS Apple Silicon).
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 
+// Versi Mac mengikuti versi Android agar format berkas cocok (rencana Mac). Dibaca juga oleh build-mac.yml.
+val notulaVersion = "0.2.10"
+
 plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.kotlin.compose)
@@ -25,8 +28,9 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Dmg)
             packageName = "Notula"
-            // Versi Mac mengikuti versi Android agar format berkas cocok (rencana Mac).
-            packageVersion = "0.2.10"
+            // macOS menolak versi bundel dengan MAJOR 0, jadi 0.x.y ditulis 1.x.y di Info.plist.
+            // Nama DMG dan judul tetap memakai notulaVersion.
+            packageVersion = "1." + notulaVersion.substringAfter('.')
             macOS {
                 bundleID = "id.tragulus.notula"
                 // Tanpa akun Apple Developer: tanda tangan ad-hoc dilakukan di CI
