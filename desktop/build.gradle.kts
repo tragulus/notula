@@ -2,7 +2,7 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 
 // Versi Mac mengikuti versi Android agar format berkas cocok (rencana Mac). Dibaca juga oleh build-mac.yml.
-val notulaVersion = "0.2.14"
+val notulaVersion = "0.2.15"
 
 plugins {
     alias(libs.plugins.kotlin.jvm)
@@ -28,6 +28,10 @@ val sharedFiles = listOf(
     "com/k2fsa/sherpa/onnx/OfflineSpeakerDiarization.kt",
     "com/k2fsa/sherpa/onnx/SpeakerEmbeddingExtractor.kt",
     "com/k2fsa/sherpa/onnx/OnlineStream.kt",
+    // Notula Mac 0.2.15: tema HP (warna, huruf, bentuk) dipakai apa adanya agar tampilan Mac sama dengan HP.
+    "com/nousfercorp/triferNoter/ui/theme/Color.kt",
+    "com/nousfercorp/triferNoter/ui/theme/Type.kt",
+    "com/nousfercorp/triferNoter/ui/theme/Theme.kt",
 )
 val sharedOut = layout.buildDirectory.dir("generated/shared-from-app")
 val copyShared by tasks.registering(Copy::class) {
@@ -42,12 +46,31 @@ val copyShared by tasks.registering(Copy::class) {
 }
 sourceSets["main"].kotlin.srcDir(copyShared)
 
+// Notula Mac 0.2.15: ikon dan logo dari drawable HP (vektor Android), dibaca app Mac sebagai sumber daya icons/.
+val appIcons = listOf(
+    "ic_launcher_foreground", "ic_impor", "ic_putar", "ic_jeda", "ic_hapus", "ic_ekspor",
+    "ic_catatan", "ic_pengaturan", "ic_edit", "ic_salin",
+)
+val copyIcons by tasks.registering(Copy::class) {
+    from(rootProject.file("app/src/main/res/drawable")) {
+        appIcons.forEach { include("$it.xml") }
+        into("icons")
+    }
+    into(layout.buildDirectory.dir("generated/icons-from-app"))
+}
+sourceSets["main"].resources.srcDir(copyIcons)
+
 dependencies {
     implementation(project(":core"))
     implementation(compose.desktop.currentOs)
     implementation(compose.material3)
     implementation(compose.ui)
     implementation(compose.foundation)
+    testImplementation(libs.junit)
+}
+
+tasks.test {
+    useJUnit()
 }
 
 compose.desktop {
@@ -67,6 +90,8 @@ compose.desktop {
             modules("java.net.http", "java.prefs", "java.desktop", "jdk.unsupported")
             macOS {
                 bundleID = "id.tragulus.notula"
+                // Notula Mac 0.2.15: ikon app = logo HP "Titik dan baris" (desktop/icons/make_icon.py).
+                iconFile.set(project.layout.projectDirectory.file("icons/notula.icns"))
                 // Tanpa akun Apple Developer: tanda tangan ad-hoc dilakukan di CI
                 // (codesign --sign -) agar app bisa jalan di Apple Silicon.
             }

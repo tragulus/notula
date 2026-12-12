@@ -9,6 +9,11 @@ name: Build Mac
 # (osx-arm64) diambil dari rilis resminya, keduanya dibundel di Notula.app. Uji asap (--selftest) dijalankan pada app
 # hasil paket. Dipanggil juga oleh rilis.yml untuk mengunggah DMG ke rilis GitHub (input release_tag).
 
+# Notula Mac 0.2.15: dua pembantu catatan rapat ikut dibundel: notula-llm (llama.cpp dengan Metal, dari sumber resmi
+# ggml-org/llama.cpp) dan notula-ai (Swift, model bahasa Apple di perangkat lewat Foundation Models; dibangun dengan SDK
+# macOS 26 bila Xcode 26 ada di runner, ditautkan lemah sehingga tetap jalan di macOS 12–15). Model bahasa tidak diunduh
+# di CI. Ikon app dan DMG dari logo HP; DMG berisi pintasan Applications untuk diseret.
+
 on:
   push:
     branches: [main, master]
@@ -28,6 +33,7 @@ concurrency:
 env:
   WHISPER_TAG: v1.9.5
   SHERPA_VER: v1.13.8
+  LLAMA_TAG: b12939
 
 jobs:
   build-mac-dmg:
@@ -70,10 +76,46 @@ jobs:
           otool -L libsherpa-onnx-jni.dylib
           ls -l
 
+      - name: Bangun mesin catatan rapat (llama.cpp Metal)
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch "$LLAMA_TAG" https://github.com/ggml-org/llama.cpp "$RUNNER_TEMP/llama"
+          cmake -S desktop/native-llm -B "$RUNNER_TEMP/lbuild" -DCMAKE_BUILD_TYPE=Release -DLLAMA_SRC="$RUNNER_TEMP/llama"
+          cmake --build "$RUNNER_TEMP/lbuild" --config Release -j "$(sysctl -n hw.ncpu)" --target notula-llm
+          exe=$(find "$RUNNER_TEMP/lbuild" -name notula-llm -type f | head -1)
+          cp "$exe" desktop/resources/macos-arm64/notula-llm
+          chmod +x desktop/resources/macos-arm64/notula-llm
+          otool -L desktop/resources/macos-arm64/notula-llm
+          desktop/resources/macos-arm64/notula-llm --info
+          ls -l desktop/resources/macos-arm64/notula-llm
+
+      - name: Bangun pembantu Apple Intelligence (Swift)
+        run: |
+          set -euo pipefail
+          x=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1 || true)
+          if [ -n "$x" ]; then sudo xcode-select -s "$x/Contents/Developer"; fi
+          xcode-select -p
+          xcrun swiftc --version
+          sdk=$(xcrun --sdk macosx --show-sdk-path)
+          echo "SDK: $sdk"
+          flags=()
+          if [ -d "$sdk/System/Library/Frameworks/FoundationModels.framework" ]; then
+            echo "FoundationModels ada di SDK: dukungan Apple Intelligence ikut dibangun"
+            flags=(-Xfrontend -disable-autolink-framework -Xfrontend FoundationModels -Xlinker -weak_framework -Xlinker FoundationModels)
+          else
+            echo "::warning::SDK tanpa FoundationModels; notula-ai dibangun tanpa Apple Intelligence"
+          fi
+          xcrun swiftc -O -target arm64-apple-macos12 -sdk "$sdk" ${flags[@]+"${flags[@]}"} \
+            -o desktop/resources/macos-arm64/notula-ai desktop/native-ai/notula_ai.swift
+          chmod +x desktop/resources/macos-arm64/notula-ai
+          otool -L desktop/resources/macos-arm64/notula-ai
+          # Runner macOS 15 tidak punya FoundationModels: harus menjawab "tidak: …", bukan gagal dimuat.
+          desktop/resources/macos-arm64/notula-ai status
+
       - name: Unit test :core
         run: chmod +x gradlew && ./gradlew :core:test --stacktrace
 
-      - name: Build :desktop
+      - name: Build :desktop (termasuk uji unit catatan rapat)
         run: ./gradlew :desktop:build --stacktrace
 
       - name: Package DMG
@@ -92,12 +134,34 @@ jobs:
             app=$(find "$out" -maxdepth 3 -name '*.app' -type d | head -1)
           fi
           find "$app" \( -name '*.dylib' -o -name '*.jnilib' \) -print0 | xargs -0 -I{} codesign --force --sign - --timestamp=none "{}"
+          # Pembantu catatan rapat: pastikan bisa dijalankan, lalu tandatangani sebelum app.
+          for h in notula-llm notula-ai; do
+            f=$(find "$app" -name "$h" -type f | head -1)
+            test -n "$f" || { echo "::error::$h tidak ada di app"; exit 1; }
+            chmod +x "$f"
+            codesign --force --sign - --timestamp=none "$f"
+            echo "$h: $f"
+          done
           codesign --force --deep --sign - --timestamp=none "$app"
           codesign --verify --deep --strict --verbose=2 "$app"
           echo "APP=$app" >> "$GITHUB_ENV"
           ver=$(grep -m1 'val notulaVersion' desktop/build.gradle.kts | sed -E 's/.*"(.*)".*/\1/')
           mkdir -p dist
-          hdiutil create -volname Notula -srcfolder "$app" -ov -format UDZO "dist/notula-mac-$ver.dmg"
+          # DMG: Notula.app + pintasan Applications, ikon volume = ikon app.
+          stage="$RUNNER_TEMP/dmg"
+          rm -rf "$stage"; mkdir -p "$stage"
+          ditto "$app" "$stage/Notula.app"
+          ln -s /Applications "$stage/Applications"
+          hdiutil create -volname Notula -srcfolder "$stage" -ov -format UDRW "$RUNNER_TEMP/rw.dmg"
+          mnt=$(hdiutil attach -nobrowse -noverify -noautoopen "$RUNNER_TEMP/rw.dmg" | awk -F'\t' '/\/Volumes\//{print $NF}' | tail -1)
+          echo "mnt=$mnt"
+          if [ -n "$mnt" ]; then
+            cp desktop/icons/notula.icns "$mnt/.VolumeIcon.icns"
+            (xcrun SetFile -a C "$mnt" || SetFile -a C "$mnt" || echo "::warning::ikon volume DMG tidak terpasang") 2>/dev/null
+            sync
+            hdiutil detach "$mnt" -force
+          fi
+          hdiutil convert "$RUNNER_TEMP/rw.dmg" -format UDZO -ov -o "dist/notula-mac-$ver.dmg"
           codesign --force --sign - --timestamp=none "dist/notula-mac-$ver.dmg"
           ls -l dist
           echo "VER=$ver" >> "$GITHUB_ENV"

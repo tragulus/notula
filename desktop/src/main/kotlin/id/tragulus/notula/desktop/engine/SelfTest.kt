@@ -25,8 +25,23 @@ object SelfTest {
             "nativeInit tersambung"
         }
         step("sherpa-onnx dylib") { NativeLibs.load("sherpa-onnx-jni"); "termuat" }
+        // Notula Mac 0.2.15: kedua pembantu catatan rapat ikut terbundel dan bisa dijalankan. Model bahasa tidak diunduh
+        // di CI, jadi mutu dan kecepatan catatan tidak diuji di sini.
+        step("notula-llm (llama.cpp Metal)") {
+            val exe = Notes.helper("notula-llm") ?: error("tidak ada di bundel")
+            check(exe.canExecute()) { "tidak bisa dijalankan" }
+            val p = ProcessBuilder(exe.path, "--info").redirectErrorStream(true).start()
+            val out = p.inputStream.bufferedReader().readText().trim()
+            check(p.waitFor() == 0 && out.contains("siap")) { "keluar ${p.exitValue()}: ${out.take(300)}" }
+            out.take(300)
+        }
+        step("notula-ai (Apple Intelligence)") {
+            val exe = Notes.helper("notula-ai") ?: error("tidak ada di bundel")
+            check(exe.canExecute()) { "tidak bisa dijalankan" }
+            Notes.appleStatus(refresh = true).also { check(it.startsWith("tersedia") || it.startsWith("tidak")) { "jawaban aneh: $it" } }
+        }
         step("perbandingan versi") {
-            check(Update.compare("0.2.14", "0.2.13") > 0 && Update.compare("0.2.9", "0.2.10") < 0 && Update.compare("v1.0", "1.0.0") == 0)
+            check(Update.compare("0.2.15", "0.2.14") > 0 && Update.compare("0.2.9", "0.2.10") < 0 && Update.compare("v1.0", "1.0.0") == 0)
             "benar"
         }
         args.firstOrNull()?.let { path ->
