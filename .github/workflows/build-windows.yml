@@ -71,7 +71,7 @@ jobs:
           name="sherpa-onnx-${SHERPA_VER}-win-x64-jni"
           curl -fsSL -o "$T/sherpa.tar.bz2" "https://github.com/k2-fsa/sherpa-onnx/releases/download/${SHERPA_VER}/${name}.tar.bz2"
           mkdir -p "$T/sherpa"
-          tar -xjf "$T/sherpa.tar.bz2" -C "$T/sherpa"
+          tar --force-local -xjf "$T/sherpa.tar.bz2" -C "$T/sherpa"
           find "$T/sherpa" -name '*.dll' -print
           find "$T/sherpa" -name '*.dll' -exec cp {} desktop/resources/windows-x64/ \;
           for f in sherpa-onnx-jni.dll onnxruntime.dll onnxruntime_providers_shared.dll; do
