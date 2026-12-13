@@ -401,6 +401,14 @@ fun DetailScreen(
                     recordingId = current.id,
                     hasAudio = current.audioPath != null,
                     hasTranscript = segments.isNotEmpty(),
+                    // Notula 0.3.2: Rapikan juga bisa dipilih di HP dari kartu ini, tidak selalu ke komputer.
+                    onRefineHere = onRefine.takeIf { canRefine && WhisperSupport.isSupported && whisperState is ModelState.Ready },
+                    refineHereHint = when {
+                        !WhisperSupport.isSupported -> stringResource(R.string.sync_refine_here_unsupported)
+                        !canRefine -> stringResource(R.string.sync_refine_here_busy)
+                        whisperState !is ModelState.Ready -> stringResource(R.string.sync_refine_here_need_model)
+                        else -> null
+                    },
                 )
             }
 

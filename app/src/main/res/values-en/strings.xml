@@ -435,4 +435,12 @@
     <string name="sync_process_refine">Refine</string>
     <string name="sync_process_notes">Meeting notes</string>
     <string name="sync_process_state">On the computer: %1$s</string>
+    <!-- Notula 0.3.2: choose Refine on the phone or on the computer -->
+    <string name="sync_process_title_choice">Process this recording</string>
+    <string name="sync_process_body_choice">Choose where to process. On the phone works without a network; on %1$s is usually faster, and the result comes back to the phone with sync.</string>
+    <string name="sync_process_on_phone">On phone</string>
+    <string name="sync_process_on_desk">On %1$s</string>
+    <string name="sync_refine_here_need_model">To refine on the phone, first download the Whisper model in the Refine card on the Source tab.</string>
+    <string name="sync_refine_here_busy">Refine on the phone can be chosen once the other job on the phone finishes.</string>
+    <string name="sync_refine_here_unsupported">This phone does not support Refine.</string>
 </resources>

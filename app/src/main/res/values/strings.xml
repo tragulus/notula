@@ -470,4 +470,12 @@
     <string name="sync_process_refine">Rapikan</string>
     <string name="sync_process_notes">Catatan rapat</string>
     <string name="sync_process_state">Di komputer: %1$s</string>
+    <!-- Notula 0.3.2: pilih Rapikan di HP atau di komputer -->
+    <string name="sync_process_title_choice">Proses rekaman ini</string>
+    <string name="sync_process_body_choice">Pilih tempat memproses. Di HP berjalan tanpa jaringan; di %1$s biasanya lebih cepat, hasilnya kembali ke HP lewat sinkron.</string>
+    <string name="sync_process_on_phone">Di HP</string>
+    <string name="sync_process_on_desk">Di %1$s</string>
+    <string name="sync_refine_here_need_model">Untuk Rapikan di HP, unduh dulu model Whisper di kartu Rapikan pada tab Sumber.</string>
+    <string name="sync_refine_here_busy">Rapikan di HP bisa dipilih setelah proses lain di HP selesai.</string>
+    <string name="sync_refine_here_unsupported">HP ini tidak mendukung Rapikan.</string>
 </resources>

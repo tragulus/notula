@@ -124,9 +124,20 @@ fun PhoneSyncSettings() {
     }
 }
 
-/** Notula 0.3.0: di layar rekaman, minta komputer yang dipasangkan menjalankan Rapikan atau Catatan rapat. */
+/**
+ * Notula 0.3.0: di layar rekaman, minta komputer yang dipasangkan menjalankan Rapikan atau Catatan rapat.
+ * Notula 0.3.2: Rapikan bisa dipilih di HP atau di komputer. Sebelumnya tombol Rapikan di kartu ini selalu mengirim ke
+ * komputer, sehingga saat HP terpasang Rapikan di HP tidak terlihat sebagai pilihan. [onRefineHere] null = Rapikan di
+ * HP belum bisa (alasannya di [refineHereHint]).
+ */
 @Composable
-fun ComputerProcessCard(recordingId: Long, hasAudio: Boolean, hasTranscript: Boolean) {
+fun ComputerProcessCard(
+    recordingId: Long,
+    hasAudio: Boolean,
+    hasTranscript: Boolean,
+    onRefineHere: (() -> Unit)? = null,
+    refineHereHint: String? = null,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val st by PhoneSync.state.collectAsState()
@@ -140,18 +151,27 @@ fun ComputerProcessCard(recordingId: Long, hasAudio: Boolean, hasTranscript: Boo
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.sync_process_title, st.deskName), style = MaterialTheme.typography.titleSmall)
-            Text(stringResource(R.string.sync_process_body), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.sync_process_title_choice), style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.sync_process_body_choice, st.deskName), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(stringResource(R.string.sync_process_refine), style = MaterialTheme.typography.labelLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    enabled = onRefineHere != null && hasAudio, shape = RoundedCornerShape(50),
+                    onClick = { onRefineHere?.invoke() },
+                ) { Text(stringResource(R.string.sync_process_on_phone)) }
                 OutlinedButton(
                     enabled = !st.running && hasAudio, shape = RoundedCornerShape(50),
                     onClick = { scope.launch { reply = PhoneSync.requestJob(context, recordingId, "rapikan") } },
-                ) { Text(stringResource(R.string.sync_process_refine)) }
-                OutlinedButton(
-                    enabled = !st.running && (hasTranscript || hasAudio), shape = RoundedCornerShape(50),
-                    onClick = { scope.launch { reply = PhoneSync.requestJob(context, recordingId, "catatan") } },
-                ) { Text(stringResource(R.string.sync_process_notes)) }
+                ) { Text(stringResource(R.string.sync_process_on_desk, st.deskName), maxLines = 1) }
             }
+            if (onRefineHere == null && hasAudio && !refineHereHint.isNullOrBlank()) {
+                Text(refineHereHint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Text(stringResource(R.string.sync_process_notes), style = MaterialTheme.typography.labelLarge)
+            OutlinedButton(
+                enabled = !st.running && (hasTranscript || hasAudio), shape = RoundedCornerShape(50),
+                onClick = { scope.launch { reply = PhoneSync.requestJob(context, recordingId, "catatan") } },
+            ) { Text(stringResource(R.string.sync_process_on_desk, st.deskName), maxLines = 1) }
             if (st.running) Text(st.progress, style = MaterialTheme.typography.bodySmall)
             else (remote?.let { stringResource(R.string.sync_process_state, it) } ?: reply.takeIf { it.isNotBlank() })?.let {
                 Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
