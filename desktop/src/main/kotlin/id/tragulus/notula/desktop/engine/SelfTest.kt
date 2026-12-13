@@ -51,7 +51,7 @@ object SelfTest {
             Notes.appleStatus(refresh = true).also { check(it.startsWith("tersedia") || it.startsWith("tidak")) { "jawaban aneh: $it" } }
         }
         step("perbandingan versi") {
-            check(Update.compare("0.2.17", "0.2.16") > 0 && Update.compare("0.2.9", "0.2.10") < 0 && Update.compare("v1.0", "1.0.0") == 0)
+            check(Update.compare("0.2.18", "0.2.17") > 0 && Update.compare("0.2.9", "0.2.10") < 0 && Update.compare("v1.0", "1.0.0") == 0)
             "benar"
         }
         step("transkrip live (tanpa model)") {

@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Notula 0.2.18: logo "titik dan baris" beranimasi untuk layar pembuka. Sistem mematikan animasi ini sendiri bila
+     pengguna mengurangi gerakan. -->
+<animated-vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt">
+    <aapt:attr name="android:drawable">
+        <vector
+            android:width="108dp"
+            android:height="108dp"
+            android:viewportWidth="108"
+            android:viewportHeight="108">
+            <group android:name="dot" android:pivotX="39.6" android:pivotY="42.8">
+                <path android:fillColor="#FFE5484D" android:pathData="M33.2,42.8 A6.4,6.4 0 1 1 46.0,42.8 A6.4,6.4 0 1 1 33.2,42.8 Z" />
+            </group>
+            <group android:name="bar1" android:pivotX="50.8" android:pivotY="42.8" android:scaleX="0.2">
+                <path android:fillColor="#FF111111" android:pathData="M54,39.6 H71.6 A3.2,3.2 0 0 1 71.6,46 H54 A3.2,3.2 0 0 1 54,39.6 Z" />
+            </group>
+            <group android:name="bar2" android:pivotX="33.2" android:pivotY="57.2" android:scaleX="0.15">
+                <path android:fillColor="#FF111111" android:pathData="M36.4,54 H71.6 A3.2,3.2 0 0 1 71.6,60.4 H36.4 A3.2,3.2 0 0 1 36.4,54 Z" />
+            </group>
+            <group android:name="bar3" android:pivotX="33.2" android:pivotY="70" android:scaleX="0.2">
+                <path android:fillColor="#FF111111" android:pathData="M36.4,66.8 H58.8 A3.2,3.2 0 0 1 58.8,73.2 H36.4 A3.2,3.2 0 0 1 36.4,66.8 Z" />
+            </group>
+        </vector>
+    </aapt:attr>
+    <target android:name="dot">
+        <aapt:attr name="android:animation">
+            <set>
+                <objectAnimator android:propertyName="scaleX" android:duration="500" android:valueFrom="1" android:valueTo="1.22" android:repeatCount="1" android:repeatMode="reverse" android:interpolator="@android:interpolator/fast_out_slow_in" />
+                <objectAnimator android:propertyName="scaleY" android:duration="500" android:valueFrom="1" android:valueTo="1.22" android:repeatCount="1" android:repeatMode="reverse" android:interpolator="@android:interpolator/fast_out_slow_in" />
+            </set>
+        </aapt:attr>
+    </target>
+    <target android:name="bar1">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:propertyName="scaleX" android:startOffset="100" android:duration="400" android:valueFrom="0.2" android:valueTo="1" android:interpolator="@android:interpolator/fast_out_slow_in" />
+        </aapt:attr>
+    </target>
+    <target android:name="bar2">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:propertyName="scaleX" android:startOffset="280" android:duration="400" android:valueFrom="0.15" android:valueTo="1" android:interpolator="@android:interpolator/fast_out_slow_in" />
+        </aapt:attr>
+    </target>
+    <target android:name="bar3">
+        <aapt:attr name="android:animation">
+            <objectAnimator android:propertyName="scaleX" android:startOffset="460" android:duration="400" android:valueFrom="0.2" android:valueTo="1" android:interpolator="@android:interpolator/fast_out_slow_in" />
+        </aapt:attr>
+    </target>
+</animated-vector>

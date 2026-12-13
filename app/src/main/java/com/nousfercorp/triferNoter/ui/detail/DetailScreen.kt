@@ -5,6 +5,7 @@ import androidx.compose.runtime.produceState
 import kotlinx.coroutines.delay
 import com.nousfercorp.triferNoter.importer.Jobs
 import androidx.compose.foundation.background
+import com.nousfercorp.triferNoter.ui.components.CircleButton
 import com.nousfercorp.triferNoter.ui.components.FloatingBar
 import com.nousfercorp.triferNoter.data.db.MeetingNote
 import androidx.compose.ui.draw.clip
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -163,47 +165,47 @@ fun DetailScreen(
     // Notula 0.2.17: pemutar dipindah ke bilah bawah melayang (ala Claude Duet), jadi dibuat di luar isi layar.
     val player = rememberAudioPlayer(current?.audioPath, current?.durationMs ?: 0L)
 
+    val playerTop: (@Composable ColumnScope.() -> Unit)? =
+        if (current?.audioPath != null) {
+            { Row(verticalAlignment = Alignment.CenterVertically) { BarPlayer(player) } }
+        } else null
+
     Scaffold(
         modifier = modifier,
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
-            FloatingBar(isRecording = recState.phase != Phase.IDLE, onImport = onImportClick, onRecord = onRecordClick) {
-                BarPlayer(player)
-            }
-        },
-        topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        current?.title.orEmpty(),
-                        style = MaterialTheme.typography.titleMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background,
-                ),
-                navigationIcon = {
-                    Row {
-                        IconButton(onClick = onOpenDrawer) {
-                            Icon(painterResource(R.drawable.ic_menu), contentDescription = stringResource(R.string.drawer_open))
-                        }
-                        IconButton(onClick = onBack) {
-                            Icon(painterResource(R.drawable.ic_kembali), contentDescription = stringResource(R.string.detail_back))
-                        }
-                    }
-                },
-                actions = {
-                    IconButton(onClick = { confirmDelete = true }, enabled = current != null && !importing) {
-                        Icon(
-                            painterResource(R.drawable.ic_hapus),
-                            contentDescription = stringResource(R.string.action_delete),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                },
+            // Notula 0.2.18: pemutar di dalam kapsul input ala Claude Duet, di atas baris +, mikrofon, dan tombol rekam.
+            FloatingBar(
+                isRecording = recState.phase != Phase.IDLE,
+                onImport = onImportClick,
+                onRecord = onRecordClick,
+                hint = stringResource(if (recState.phase != Phase.IDLE) R.string.home_recording_now else R.string.bar_record_hint),
+                top = playerTop,
             )
+        },
+        // Notula 0.2.18: bilah atas dengan tombol bulat melayang (menu, kembali, judul, hapus) ala Claude Duet.
+        topBar = {
+            Row(
+                Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).statusBarsPadding()
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                CircleButton(R.drawable.ic_menu, stringResource(R.string.drawer_open), onOpenDrawer, size = 46.dp)
+                Spacer(Modifier.width(8.dp))
+                CircleButton(R.drawable.ic_kembali, stringResource(R.string.detail_back), onBack, size = 46.dp)
+                Text(
+                    current?.title.orEmpty(),
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
+                )
+                CircleButton(
+                    R.drawable.ic_hapus, stringResource(R.string.action_delete),
+                    { if (current != null && !importing) confirmDelete = true },
+                    size = 46.dp, tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         },
     ) { inner ->
         if (current == null) return@Scaffold

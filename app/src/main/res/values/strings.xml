@@ -435,7 +435,7 @@
     <string name="detail_tab_summary">Ringkasan</string>
     <string name="drawer_open">Buka daftar berkas</string>
     <string name="drawer_empty">Belum ada rekaman.</string>
-    <string name="bar_record_hint">Ketuk merah untuk merekam</string>
+    <string name="bar_record_hint">Rekam rapat</string>
     <string name="bar_import_hint">atau + untuk impor audio</string>
     <string name="summary_duration">Durasi</string>
     <string name="summary_speakers">Pembicara</string>
@@ -445,4 +445,10 @@
     <string name="summary_decisions">Keputusan</string>
     <string name="summary_open_notes">Buka Catatan rapat</string>
     <string name="summary_talk_time">Lama bicara</string>
+    <string name="nav_glossary">Kamus istilah</string>
+    <string name="jobs_title">Proses</string>
+    <string name="jobs_subtitle">%1$d proses berjalan</string>
+    <string name="jobs_empty">Tidak ada proses yang berjalan. Transkripsi, Rapikan, dan Kenali pembicara akan tampil di sini.</string>
+    <string name="drawer_new_recording">Rekaman baru</string>
+    <string name="drawer_running">Sedang diproses</string>
 </resources>
