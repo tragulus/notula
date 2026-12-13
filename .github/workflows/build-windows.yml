@@ -139,7 +139,7 @@ jobs:
           # menampilkan keluaran konsol).
           python - "$app" "$T/nada.wav" <<'PY'
           import glob, os, subprocess, sys
-          app, wav = sys.argv[1], sys.argv[2]
+          app, wav = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
           cfg = glob.glob(os.path.join(app, "app", "*.cfg"))[0]
           appdir = os.path.join(app, "app")
           cp, opts, main = [], [], None
