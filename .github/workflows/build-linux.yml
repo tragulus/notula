@@ -65,7 +65,18 @@ jobs:
         continue-on-error: true
         run: |
           set -euo pipefail
-          sudo apt-get install -y -q libvulkan-dev glslc spirv-headers || sudo apt-get install -y -q libvulkan-dev glslc
+          # Ubuntu 22.04 tidak punya paket glslc, jadi Vulkan SDK LunarG (tarball Linux) dipakai seperti di Windows;
+          # lisensinya diterima atas persetujuan pemilik aplikasi (13 Des 2026). Pemuat libvulkan.so.1 dari driver PC.
+          sudo apt-get install -y -q libvulkan-dev
+          ver=$(curl -fsSL https://vulkan.lunarg.com/sdk/latest/linux.txt | tr -d '[:space:]')
+          echo "Vulkan SDK $ver"
+          curl -fsSL -o "$RUNNER_TEMP/vksdk.tar.xz" "https://sdk.lunarg.com/sdk/download/$ver/linux/vulkansdk-linux-x86_64-$ver.tar.xz"
+          mkdir -p "$RUNNER_TEMP/vksdk"
+          tar -xJf "$RUNNER_TEMP/vksdk.tar.xz" -C "$RUNNER_TEMP/vksdk"
+          sdk=$(dirname "$(dirname "$(find "$RUNNER_TEMP/vksdk" -path '*/x86_64/bin/glslc' | head -1)")")
+          test -x "$sdk/bin/glslc"
+          export VULKAN_SDK="$sdk" PATH="$sdk/bin:$PATH"
+          glslc --version | head -1
           cmake -S desktop/native -B "$RUNNER_TEMP/wvbuild" -G Ninja -DCMAKE_BUILD_TYPE=Release -DWHISPER_SRC="$RUNNER_TEMP/whisper.cpp" -DJNI_INCLUDE="$JAVA_HOME/include" -DNOTULA_VULKAN=ON
           cmake --build "$RUNNER_TEMP/wvbuild" -j "$(nproc)" --target notula_whisper
           lib=$(find "$RUNNER_TEMP/wvbuild" -name 'libnotula_whisper_vk.so' | head -1)
