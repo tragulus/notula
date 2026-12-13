@@ -93,8 +93,8 @@ jobs:
           test -n "$lib"
           cp "$lib" desktop/resources/windows-x64/
           # Harus memerlukan vulkan-1.dll (dari driver), bukan pustaka lain di luar Windows.
-          dumpbin=$(find "/c/Program Files/Microsoft Visual Studio" -name dumpbin.exe -path '*Hostx64/x64*' | head -1)
-          if [ -n "$dumpbin" ]; then "$dumpbin" /dependents "$lib" | grep -i '\.dll'; fi
+          dumpbin=$( (find "/c/Program Files/Microsoft Visual Studio" -name dumpbin.exe -path '*Hostx64/x64*' 2>/dev/null || true) | head -1)
+          if [ -n "$dumpbin" ]; then "$dumpbin" /dependents "$lib" | grep -i '\.dll' || true; fi
           ls -l desktop/resources/windows-x64
 
       - name: Ambil pustaka JNI sherpa-onnx (win-x64)
