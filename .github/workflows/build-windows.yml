@@ -148,12 +148,22 @@ jobs:
               if line.startswith("app.classpath="): cp.append(line.split("=", 1)[1])
               elif line.startswith("app.mainclass="): main = line.split("=", 1)[1]
               elif line.startswith("java-options="): opts.append(line.split("=", 1)[1])
+          def run(cmd):
+              print(" ".join(cmd), flush=True)
+              r = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", timeout=600)
+              print(r.stdout, flush=True)
+              print("kode keluar", r.returncode, flush=True)
+              return r.returncode == 0 and "SELFTEST LULUS" in r.stdout
+          # 1) Peluncur Notula.exe sendiri (runtime hasil jlink). Peluncur GUI bisa saja tidak meneruskan keluaran konsol.
+          launcher = glob.glob(os.path.join(app, "*.exe"))[0]
+          if run([launcher, "--selftest", wav]):
+              sys.exit(0)
+          # 2) Kelas utama dengan jar dan opsi dari Notula.cfg, memakai java dari runtime app bila ada (jpackage biasanya
+          # membuang java.exe), atau dari JDK CI.
           java = os.path.join(app, "runtime", "bin", "java.exe")
-          cmd = [java] + opts + ["-cp", os.pathsep.join(cp), main, "--selftest", wav]
-          print(" ".join(cmd), flush=True)
-          r = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", timeout=600)
-          print(r.stdout)
-          sys.exit(0 if r.returncode == 0 and "SELFTEST LULUS" in r.stdout else 1)
+          if not os.path.isfile(java):
+              java = os.path.join(os.environ["JAVA_HOME"], "bin", "java.exe")
+          sys.exit(0 if run([java] + opts + ["-cp", os.pathsep.join(cp), main, "--selftest", wav]) else 1)
           PY
 
       - name: Upload installer artifact
