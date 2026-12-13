@@ -5,6 +5,12 @@ import androidx.compose.runtime.produceState
 import kotlinx.coroutines.delay
 import com.nousfercorp.triferNoter.importer.Jobs
 import androidx.compose.foundation.background
+import com.nousfercorp.triferNoter.ui.components.FloatingBar
+import com.nousfercorp.triferNoter.data.db.MeetingNote
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -124,6 +130,9 @@ fun DetailScreen(
     onRefineModelChange: (String) -> Unit = {},
     onContinueTranscript: () -> Unit = {},
     onRefineRange: (RefineRange) -> Unit = {},
+    onOpenDrawer: () -> Unit = {},
+    onRecordClick: () -> Unit = {},
+    onImportClick: () -> Unit = {},
 ) {
     val rec by viewModel.recording.collectAsState()
     val segments by viewModel.segments.collectAsState()
@@ -151,18 +160,38 @@ fun DetailScreen(
     fun speakerLabel(s: Int?): String? =
         s?.let { idx -> speakerNames.firstOrNull { it.speaker == idx }?.name ?: "$defaultSpeaker ${idx + 1}" }
 
+    // Notula 0.2.17: pemutar dipindah ke bilah bawah melayang (ala Claude Duet), jadi dibuat di luar isi layar.
+    val player = rememberAudioPlayer(current?.audioPath, current?.durationMs ?: 0L)
+
     Scaffold(
         modifier = modifier,
         containerColor = MaterialTheme.colorScheme.background,
+        bottomBar = {
+            FloatingBar(isRecording = recState.phase != Phase.IDLE, onImport = onImportClick, onRecord = onRecordClick) {
+                BarPlayer(player)
+            }
+        },
         topBar = {
             TopAppBar(
-                title = {},
+                title = {
+                    Text(
+                        current?.title.orEmpty(),
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.background,
                 ),
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(painterResource(R.drawable.ic_kembali), contentDescription = stringResource(R.string.detail_back))
+                    Row {
+                        IconButton(onClick = onOpenDrawer) {
+                            Icon(painterResource(R.drawable.ic_menu), contentDescription = stringResource(R.string.drawer_open))
+                        }
+                        IconButton(onClick = onBack) {
+                            Icon(painterResource(R.drawable.ic_kembali), contentDescription = stringResource(R.string.detail_back))
+                        }
                     }
                 },
                 actions = {
@@ -178,7 +207,6 @@ fun DetailScreen(
         },
     ) { inner ->
         if (current == null) return@Scaffold
-        val player = rememberAudioPlayer(current.audioPath, current.durationMs)
         val idle = importProgress[current.id] == null &&
             !ImportController.hasAny() &&
             recState.phase == Phase.IDLE &&
@@ -215,7 +243,7 @@ fun DetailScreen(
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize().padding(inner),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 36.dp),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             item { DetailHeader(current) }
@@ -368,7 +396,15 @@ fun DetailScreen(
             item { DetailTabs(selected = tab, onSelect = { tab = it }) }
 
             if (tab == 0) {
-                item { PlayerBlock(player) }
+                if (player.error) {
+                    item {
+                        Text(
+                            stringResource(R.string.detail_audio_missing),
+                            color = MaterialTheme.colorScheme.error,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
                 item { FieldToolRow(onPhoto = field.takePhoto, onLocation = field.addLocation, onNote = field.addNote) }
                 item {
                     if (segments.isNotEmpty() && current.audioPath != null) {
@@ -470,8 +506,18 @@ fun DetailScreen(
                                 onDelete = { viewModel.deleteFieldNote(entry) },
                             )
                         }
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     }
+                }
+            } else if (tab == 2) {
+                item {
+                    SummaryTab(
+                        rec = current,
+                        segments = segments,
+                        speakerLabel = { speakerLabel(it) ?: "" },
+                        note = note,
+                        actionCount = actions.size,
+                        onOpenNotes = { tab = 1 },
+                    )
                 }
             } else {
                 item {
@@ -577,91 +623,146 @@ fun DetailScreen(
     }
 }
 
-/** Tab bergaris bawah: Sumber (audio + transkrip) dan Catatan (notulen + Rapikan). */
+/** Notula 0.2.17: tab ala Claude Duet: Transkrip | Catatan rapat | Ringkasan dalam wadah membulat. */
 @Composable
 private fun DetailTabs(selected: Int, onSelect: (Int) -> Unit) {
-    val labels = listOf(R.string.detail_tab_source, R.string.detail_tab_notes)
-    Column {
-        Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
-            labels.forEachIndexed { index, labelRes ->
-                val isSelected = index == selected
-                Column(
-                    modifier = Modifier.clickable { onSelect(index) },
-                    horizontalAlignment = Alignment.Start,
-                ) {
-                    Text(
-                        text = stringResource(labelRes),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = if (isSelected) MaterialTheme.colorScheme.onBackground
-                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(bottom = 8.dp),
-                    )
-                    Box(
-                        Modifier
-                            .height(2.dp)
-                            .width(44.dp)
-                            .background(
-                                if (isSelected) MaterialTheme.colorScheme.onBackground
-                                else MaterialTheme.colorScheme.background,
-                            ),
-                    )
-                }
-            }
-        }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-    }
-}
-
-/** Pemutar datar di atas permukaan abu-abu muda, tombol putar hitam. */
-@Composable
-private fun PlayerBlock(player: AudioPlayerState) {
-    Surface(
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        modifier = Modifier.fillMaxWidth(),
+    val labels = listOf(R.string.detail_tab_source, R.string.detail_tab_notes, R.string.detail_tab_summary)
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(4.dp),
     ) {
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                FilledIconButton(
-                    onClick = { player.toggle() },
-                    modifier = Modifier.size(48.dp),
-                    colors = IconButtonDefaults.filledIconButtonColors(
-                        containerColor = MaterialTheme.colorScheme.onBackground,
-                        contentColor = MaterialTheme.colorScheme.background,
-                    ),
-                ) {
-                    Icon(
-                        painterResource(if (player.isPlaying) R.drawable.ic_jeda else R.drawable.ic_putar),
-                        contentDescription = stringResource(if (player.isPlaying) R.string.record_pause else R.string.detail_play),
-                    )
-                }
-                Column(Modifier.weight(1f)) {
-                    val total = maxOf(player.durationMs, 1L)
-                    Slider(
-                        value = player.positionMs.toFloat().coerceIn(0f, total.toFloat()),
-                        onValueChange = { player.seekTo(it.toLong()) },
-                        valueRange = 0f..total.toFloat(),
-                        colors = SliderDefaults.colors(
-                            thumbColor = MaterialTheme.colorScheme.onBackground,
-                            activeTrackColor = MaterialTheme.colorScheme.onBackground,
-                            inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant,
-                        ),
-                    )
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(formatClock(player.positionMs), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Text(formatClock(player.durationMs), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    }
-                }
-            }
-            if (player.error) {
+        labels.forEachIndexed { index, labelRes ->
+            val isSelected = index == selected
+            Box(
+                Modifier.weight(1f).height(36.dp).clip(RoundedCornerShape(18.dp))
+                    .background(if (isSelected) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceVariant)
+                    .clickable { onSelect(index) },
+                contentAlignment = Alignment.Center,
+            ) {
                 Text(
-                    stringResource(R.string.detail_audio_missing),
-                    color = MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.bodySmall,
-                    modifier = Modifier.padding(top = 8.dp),
+                    text = stringResource(labelRes),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (isSelected) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
                 )
             }
         }
+    }
+}
+
+/** Notula 0.2.17: pemutar ringkas di bilah bawah melayang: putar/jeda, penggeser, dan waktu. */
+@Composable
+private fun RowScope.BarPlayer(player: AudioPlayerState) {
+    FilledIconButton(
+        onClick = { player.toggle() },
+        enabled = !player.error,
+        modifier = Modifier.size(40.dp),
+        colors = IconButtonDefaults.filledIconButtonColors(
+            containerColor = MaterialTheme.colorScheme.onBackground,
+            contentColor = MaterialTheme.colorScheme.background,
+        ),
+    ) {
+        Icon(
+            painterResource(if (player.isPlaying) R.drawable.ic_jeda else R.drawable.ic_putar),
+            contentDescription = stringResource(if (player.isPlaying) R.string.record_pause else R.string.detail_play),
+            modifier = Modifier.size(18.dp),
+        )
+    }
+    Spacer(Modifier.width(6.dp))
+    Column(Modifier.weight(1f)) {
+        val total = maxOf(player.durationMs, 1L)
+        Slider(
+            value = player.positionMs.toFloat().coerceIn(0f, total.toFloat()),
+            onValueChange = { player.seekTo(it.toLong()) },
+            valueRange = 0f..total.toFloat(),
+            modifier = Modifier.height(26.dp),
+            colors = SliderDefaults.colors(
+                thumbColor = MaterialTheme.colorScheme.onBackground,
+                activeTrackColor = MaterialTheme.colorScheme.onBackground,
+                inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant,
+            ),
+        )
+        Text(
+            "${formatClock(player.positionMs)} / ${formatClock(player.durationMs)}",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+        )
+    }
+}
+
+/** Notula 0.2.17: tab Ringkasan: angka rapat, lama bicara tiap pembicara, dan isi pembahasan/keputusan. */
+@Composable
+private fun SummaryTab(
+    rec: Recording,
+    segments: List<Segment>,
+    speakerLabel: (Int?) -> String,
+    note: MeetingNote?,
+    actionCount: Int,
+    onOpenNotes: () -> Unit,
+) {
+    val talk = remember(segments) {
+        segments.filter { it.speaker != null }.groupBy { it.speaker }
+            .mapValues { (_, l) -> l.sumOf { (it.endMs - it.startMs).coerceAtLeast(0) } }
+            .entries.sortedByDescending { it.value }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            StatCard(stringResource(R.string.summary_duration), formatDurationShort(rec.durationMs), Modifier.weight(1f))
+            StatCard(stringResource(R.string.summary_speakers), if (talk.isEmpty()) "–" else talk.size.toString(), Modifier.weight(1f))
+            StatCard(stringResource(R.string.summary_actions), actionCount.toString(), Modifier.weight(1f))
+        }
+        val discussion = note?.discussion.orEmpty().trim()
+        val decisions = note?.decisions.orEmpty().trim()
+        SummaryCard {
+            Text(stringResource(R.string.summary_title), style = MaterialTheme.typography.titleSmall)
+            if (discussion.isEmpty() && decisions.isEmpty()) {
+                Text(stringResource(R.string.summary_empty), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                if (discussion.isNotEmpty()) Text(discussion.take(1200), style = MaterialTheme.typography.bodyMedium)
+                if (decisions.isNotEmpty()) {
+                    Text(stringResource(R.string.summary_decisions), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 4.dp))
+                    Text(decisions.take(800), style = MaterialTheme.typography.bodyMedium)
+                }
+            }
+            OutlinedButton(onClick = onOpenNotes, shape = RoundedCornerShape(50)) { Text(stringResource(R.string.summary_open_notes)) }
+        }
+        if (talk.isNotEmpty()) {
+            val totalTalk = talk.sumOf { it.value }.coerceAtLeast(1)
+            SummaryCard {
+                Text(stringResource(R.string.summary_talk_time), style = MaterialTheme.typography.titleSmall)
+                for ((sp, ms) in talk) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(speakerLabel(sp), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(110.dp))
+                        Box(Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.outlineVariant)) {
+                            Box(Modifier.fillMaxWidth(ms.toFloat() / totalTalk).height(8.dp).clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.onBackground))
+                        }
+                        Text(formatDurationShort(ms), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 8.dp))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatCard(label: String, value: String, modifier: Modifier = Modifier) {
+    Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = modifier) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+            Text(value, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+        }
+    }
+}
+
+@Composable
+private fun SummaryCard(content: @Composable ColumnScope.() -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
     }
 }
 
@@ -678,12 +779,8 @@ private fun SegmentRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(
-                if (highlighted) MaterialTheme.colorScheme.surfaceVariant else MaterialTheme.colorScheme.background,
-                RoundedCornerShape(8.dp),
-            )
             .clickable(onClick = onSeek)
-            .padding(vertical = 10.dp),
+            .padding(vertical = 2.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.Top,
     ) {
@@ -704,7 +801,7 @@ private fun SegmentRow(
                 )
             }
         }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (speaker != null) {
                 Text(
                     speaker,
@@ -713,7 +810,13 @@ private fun SegmentRow(
                     modifier = Modifier.clickable(onClick = onSpeaker),
                 )
             }
-            Text(s.text, style = MaterialTheme.typography.bodyLarge)
+            // Notula 0.2.17: teks dalam gelembung membulat (ala Claude Duet dan Notula Mac).
+            Surface(
+                shape = RoundedCornerShape(18.dp),
+                color = if (highlighted) MaterialTheme.colorScheme.outlineVariant else MaterialTheme.colorScheme.surfaceVariant,
+            ) {
+                Text(s.text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
+            }
         }
         IconButton(onClick = onEdit, modifier = Modifier.size(36.dp)) {
             Icon(

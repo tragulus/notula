@@ -10,9 +10,14 @@
 #include "whisper.h"
 
 namespace {
-std::atomic<bool> g_abort{false};
+// Notula 0.2.17: tiap model punya bendera batal sendiri, supaya transkrip live saat merekam dan antrean proses
+// tidak saling membatalkan.
+struct Holder {
+    whisper_context *ctx = nullptr;
+    std::atomic<bool> abort{false};
+};
 
-bool abort_cb(void *) { return g_abort.load(); }
+bool abort_cb(void *user) { return static_cast<Holder *>(user)->abort.load(); }
 
 std::string to_std(JNIEnv *env, jstring s) {
     if (s == nullptr) return {};
@@ -32,18 +37,26 @@ Java_id_tragulus_notula_desktop_engine_WhisperMac_nativeInit(JNIEnv *env, jobjec
     cparams.use_gpu = gpu == JNI_TRUE;
     cparams.flash_attn = gpu == JNI_TRUE;
     whisper_context *ctx = whisper_init_from_file_with_params(path.c_str(), cparams);
-    if (ctx == nullptr) fprintf(stderr, "notula: gagal memuat model %s\n", path.c_str());
-    return reinterpret_cast<jlong>(ctx);
+    if (ctx == nullptr) {
+        fprintf(stderr, "notula: gagal memuat model %s\n", path.c_str());
+        return 0;
+    }
+    auto *h = new Holder();
+    h->ctx = ctx;
+    return reinterpret_cast<jlong>(h);
 }
 
 JNIEXPORT void JNICALL
 Java_id_tragulus_notula_desktop_engine_WhisperMac_nativeFree(JNIEnv *, jobject, jlong ptr) {
-    if (ptr != 0) whisper_free(reinterpret_cast<whisper_context *>(ptr));
+    if (ptr == 0) return;
+    auto *h = reinterpret_cast<Holder *>(ptr);
+    whisper_free(h->ctx);
+    delete h;
 }
 
 JNIEXPORT void JNICALL
-Java_id_tragulus_notula_desktop_engine_WhisperMac_nativeAbort(JNIEnv *, jobject, jboolean abort) {
-    g_abort.store(abort == JNI_TRUE);
+Java_id_tragulus_notula_desktop_engine_WhisperMac_nativeAbort(JNIEnv *, jobject, jlong ptr, jboolean abort) {
+    if (ptr != 0) reinterpret_cast<Holder *>(ptr)->abort.store(abort == JNI_TRUE);
 }
 
 JNIEXPORT jstring JNICALL
@@ -64,8 +77,9 @@ JNIEXPORT jobjectArray JNICALL
 Java_id_tragulus_notula_desktop_engine_WhisperMac_nativeTranscribe(
         JNIEnv *env, jobject, jlong ptr, jfloatArray samples, jint nSamples, jint threads,
         jint audioCtx, jstring prompt, jstring language) {
-    auto *ctx = reinterpret_cast<whisper_context *>(ptr);
-    if (ctx == nullptr) return nullptr;
+    auto *holder = reinterpret_cast<Holder *>(ptr);
+    if (holder == nullptr || holder->ctx == nullptr) return nullptr;
+    whisper_context *ctx = holder->ctx;
 
     const std::string promptStr = to_std(env, prompt);
     // Notula 0.2.16: "id", "en", atau "auto". Auto menebak bahasa tiap potongan (<= 20 detik), hanya Indonesia atau
@@ -107,7 +121,7 @@ Java_id_tragulus_notula_desktop_engine_WhisperMac_nativeTranscribe(
     p.logprob_thold = -100.0f;
     if (!promptStr.empty()) p.initial_prompt = promptStr.c_str();
     p.abort_callback = abort_cb;
-    p.abort_callback_user_data = nullptr;
+    p.abort_callback_user_data = holder;
 
     const int rc = whisper_full(ctx, p, data, nSamples);
     env->ReleaseFloatArrayElements(samples, data, JNI_ABORT);

@@ -1,6 +1,9 @@
 package id.tragulus.notula.desktop
 
 import androidx.compose.foundation.BorderStroke
+import id.tragulus.notula.desktop.engine.LiveTranscript
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -94,6 +97,8 @@ val RecordRed = Color(0xFFE5484D)
 sealed interface Page {
     data object All : Page
     data object Jobs : Page
+    /** 0.2.17: transkrip live saat merekam. */
+    data object Live : Page
     data class Rec(val id: String) : Page
 }
 
@@ -273,6 +278,7 @@ fun Sidebar(
     onHide: () -> Unit,
     onSettings: () -> Unit,
     modifier: Modifier = Modifier,
+    recording: Boolean = false,
 ) {
     var searching by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
@@ -296,6 +302,12 @@ fun Sidebar(
                     )
                 }
             }
+        }
+        if (recording) {
+            NavRow(
+                page == Page.Live, tr("Sedang merekam", "Recording now"), { onGo(Page.Live) },
+                { Box(Modifier.size(10.dp).clip(CircleShape).background(RecordRed)) },
+            )
         }
         NavRow(page == Page.All, tr("Semua berkas", "All files"), { onGo(Page.All) }, { Glyph(18.dp, MaterialTheme.colorScheme.onSurface, draw = glyphStack) })
         val queued = Jobs.pending.size
@@ -711,6 +723,80 @@ private fun StatCard(label: String, value: String) {
 // ------------------------------------------------------------------ pil perekam melayang
 
 /** Isi pil perekam: tombol rekam/jeda, waktu dan gelombang (area untuk menggeser), berhenti, buka Notula, tutup. */
+/** 0.2.17: transkrip langsung saat merekam, seperti layar rekam di HP. */
+@Composable
+fun LivePage(
+    recState: Recorder.State,
+    recMs: Long,
+    lines: List<LiveTranscript.Line>,
+    partial: String,
+    status: LiveTranscript.Status,
+    lagMs: Long,
+    error: String?,
+) {
+    val listState = rememberLazyListState()
+    LaunchedEffect(lines.size, partial) {
+        val last = lines.size + (if (partial.isNotBlank()) 1 else 0)
+        if (last > 0) runCatching { listState.animateScrollToItem(last) }
+    }
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+        Column(Modifier.widthIn(max = 820.dp).fillMaxSize().padding(horizontal = 24.dp)) {
+            Row(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(10.dp).clip(CircleShape).background(if (recState == Recorder.State.RECORDING) RecordRed else MaterialTheme.colorScheme.outline))
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    when (recState) {
+                        Recorder.State.RECORDING -> tr("Merekam ${formatTimestamp(recMs)}", "Recording ${formatTimestamp(recMs)}")
+                        Recorder.State.PAUSED -> tr("Dijeda ${formatTimestamp(recMs)}", "Paused ${formatTimestamp(recMs)}")
+                        Recorder.State.IDLE -> tr("Tidak sedang merekam", "Not recording")
+                    },
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                Spacer(Modifier.weight(1f))
+                val hint = when (status) {
+                    LiveTranscript.Status.LOADING -> tr("Memuat model transkrip…", "Loading transcription model…")
+                    LiveTranscript.Status.NO_MODEL -> tr("Transkrip dibuat setelah rekaman selesai", "Transcript is made after recording")
+                    LiveTranscript.Status.ERROR -> tr("Transkrip live berhenti", "Live transcript stopped")
+                    LiveTranscript.Status.ACTIVE -> if (lagMs >= 8_000) tr("Mengejar ${lagMs / 1000} dtk", "Catching up ${lagMs / 1000} s") else tr("Transkrip live", "Live transcript")
+                    LiveTranscript.Status.OFF -> ""
+                }
+                Text(hint, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (status == LiveTranscript.Status.NO_MODEL || status == LiveTranscript.Status.ERROR) {
+                AppCard(Modifier.padding(bottom = 8.dp)) {
+                    Text(
+                        if (status == LiveTranscript.Status.NO_MODEL) tr(
+                            "Transkrip live memakai model Cepat (Whisper medium) yang belum terpasang. Rekaman tetap berjalan; transkrip dibuat setelah Berhenti, dan model diunduh saat itu.",
+                            "The live transcript uses the Fast model (Whisper medium), which isn't installed yet. Recording continues; the transcript is made after you stop, and the model downloads then.",
+                        ) else tr("Transkrip live berhenti (${error ?: "galat"}). Rekaman tetap berjalan; transkrip dibuat setelah Berhenti.", "The live transcript stopped (${error ?: "error"}). Recording continues; the transcript is made after you stop."),
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(14.dp),
+                    )
+                }
+            }
+            LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = listState) {
+                if (lines.isEmpty() && partial.isBlank() && status == LiveTranscript.Status.ACTIVE) item {
+                    Text(tr("Mulai bicara; teks muncul di sini.", "Start speaking; text appears here."), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(6.dp))
+                }
+                items(lines) { l ->
+                    Column(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
+                        Text(formatTimestamp(l.startMs), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = 6.dp, bottom = 3.dp))
+                        Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                            Text(l.text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
+                        }
+                    }
+                }
+                if (partial.isNotBlank()) item {
+                    Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f), modifier = Modifier.padding(vertical = 5.dp)) {
+                        Text(partial, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant, fontStyle = FontStyle.Italic, modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp))
+                    }
+                }
+                item { Spacer(Modifier.height(8.dp)) }
+            }
+        }
+    }
+}
+
 @Composable
 fun WindowScope.RecorderPill(
     state: Recorder.State,
@@ -721,12 +807,15 @@ fun WindowScope.RecorderPill(
     onStop: () -> Unit,
     onOpenMain: () -> Unit,
     onHide: () -> Unit,
+    liveText: String = "",
+    liveIsPartial: Boolean = false,
 ) {
+    Column(Modifier.fillMaxSize()) {
     Surface(
         shape = PillShape,
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxWidth().height(64.dp),
     ) {
         Row(Modifier.fillMaxSize().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Surface(
@@ -775,6 +864,26 @@ fun WindowScope.RecorderPill(
             GlyphButton(glyphOpen, onOpenMain, size = 34.dp, glyph = 17.dp)
             GlyphButton(glyphClose, onHide, size = 30.dp, glyph = 15.dp)
         }
+    }
+    // 0.2.17: kalimat terakhir transkrip live, ringkas di bawah pil.
+    if (liveText.isNotBlank()) {
+        Spacer(Modifier.height(6.dp))
+        Surface(
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = Modifier.fillMaxWidth().clickable(onClick = onOpenMain),
+        ) {
+            Text(
+                liveText,
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (liveIsPartial) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface,
+                fontStyle = if (liveIsPartial) FontStyle.Italic else FontStyle.Normal,
+                maxLines = 2, overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+            )
+        }
+    }
     }
 }
 
