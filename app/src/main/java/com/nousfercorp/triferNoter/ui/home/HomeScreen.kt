@@ -183,6 +183,7 @@ fun HomeContent(
                 rightLabel = stringResource(R.string.search_title),
                 onRight = onOpenSearch,
                 modifier = Modifier.statusBarsPadding(),
+                busy = jobs.isNotEmpty() || modelState is ModelState.Downloading,
             )
         },
         // Notula 0.2.18: kapsul input (+, keterangan, mikrofon, tombol gelombang putih) dan kapsul navigasi bawah.

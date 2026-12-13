@@ -725,9 +725,10 @@ internal fun jobName(kind: JobKind): String = when (kind) {
 
 /** Logo HP di petak putih (titik merah dan baris hitam tetap terbaca di mode gelap). */
 @Composable
-internal fun LogoTile(size: androidx.compose.ui.unit.Dp) {
+internal fun LogoTile(size: androidx.compose.ui.unit.Dp, animating: Boolean = false) {
     Surface(shape = RoundedCornerShape(size * 0.22f), color = Color.White, modifier = Modifier.size(size)) {
-        Box(contentAlignment = Alignment.Center) { AppLogo(size * 1.5f) }
+        // Notula 0.2.18: logo digambar ulang agar bisa beranimasi saat memuat atau memproses.
+        Box(contentAlignment = Alignment.Center) { LogoMark(size * 0.66f, animating) }
     }
 }
 

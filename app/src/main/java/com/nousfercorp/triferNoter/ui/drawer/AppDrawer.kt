@@ -42,6 +42,7 @@ import com.nousfercorp.triferNoter.R
 import com.nousfercorp.triferNoter.data.db.Recording
 import com.nousfercorp.triferNoter.importer.JobState
 import com.nousfercorp.triferNoter.ui.components.CircleButton
+import com.nousfercorp.triferNoter.ui.components.LogoCircle
 import com.nousfercorp.triferNoter.ui.home.groupByDate
 import com.nousfercorp.triferNoter.ui.theme.TriferTheme
 import com.nousfercorp.triferNoter.util.formatDurationShort
@@ -72,10 +73,7 @@ fun AppDrawer(
     ) {
         Column(Modifier.fillMaxHeight().statusBarsPadding().navigationBarsPadding().padding(horizontal = 14.dp)) {
             Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 16.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(34.dp).clip(CircleShape)) {
-                    Image(painterResource(R.drawable.ic_launcher_background), contentDescription = null, modifier = Modifier.fillMaxSize())
-                    Image(painterResource(R.drawable.ic_launcher_foreground), contentDescription = null, modifier = Modifier.fillMaxSize())
-                }
+                LogoCircle(34.dp, animating = jobs.isNotEmpty())
                 Spacer(Modifier.width(12.dp))
                 Text("Notula", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                 IconButton(onClick = onSearch) {

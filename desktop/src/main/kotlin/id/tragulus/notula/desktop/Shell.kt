@@ -342,7 +342,7 @@ fun Sidebar(
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         Row(Modifier.fillMaxWidth().padding(vertical = 10.dp, horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            LogoTile(24.dp)
+            LogoTile(24.dp, animating = job != null || recording)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Text("Notula", style = MaterialTheme.typography.titleSmall)
@@ -389,7 +389,7 @@ fun TopBar(
             GlyphButton(glyphChevron(1), onForward, enabled = canForward)
             Spacer(Modifier.width(8.dp))
         }
-        if (accent != null) Glyph(20.dp, accent, draw = glyphWave) else LogoTile(22.dp)
+        if (accent != null) Glyph(20.dp, accent, draw = glyphWave) else LogoTile(22.dp, animating = job != null)
         Spacer(Modifier.width(10.dp))
         Box(Modifier.weight(1f, fill = false)) {
             Row(
@@ -753,6 +753,10 @@ fun LivePage(
                     style = MaterialTheme.typography.titleSmall,
                 )
                 Spacer(Modifier.weight(1f))
+                if (status == LiveTranscript.Status.LOADING) {
+                    LogoTile(20.dp, animating = true)
+                    Spacer(Modifier.width(8.dp))
+                }
                 val hint = when (status) {
                     LiveTranscript.Status.LOADING -> tr("Memuat model transkrip…", "Loading transcription model…")
                     LiveTranscript.Status.NO_MODEL -> tr("Transkrip dibuat setelah rekaman selesai", "Transcript is made after recording")

@@ -1,6 +1,7 @@
 package com.nousfercorp.triferNoter.ui.components
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -33,11 +34,18 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
+import android.provider.Settings
+import kotlin.math.PI
+import kotlin.math.sin
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.res.painterResource
@@ -166,21 +174,53 @@ fun CircleButton(@DrawableRes icon: Int, label: String, onClick: () -> Unit, siz
     }
 }
 
-/** Logo Notula dalam lingkaran (tengah bilah atas, kepala laci). */
+/** Logo Notula dalam lingkaran (tengah bilah atas, kepala laci). Beranimasi kecil saat [animating]. */
 @Composable
-fun LogoCircle(size: Dp = 52.dp) {
-    Box(Modifier.size(size).clip(CircleShape)) {
-        Image(painterResource(R.drawable.ic_launcher_background), contentDescription = null, modifier = Modifier.fillMaxSize())
-        Image(painterResource(R.drawable.ic_launcher_foreground), contentDescription = null, modifier = Modifier.fillMaxSize())
+fun LogoCircle(size: Dp = 52.dp, animating: Boolean = false) {
+    Box(Modifier.size(size).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
+        LogoMark(size * 0.6f, animating)
+    }
+}
+
+/**
+ * Notula 0.2.18: logo "titik dan baris" digambar langsung agar bisa beranimasi saat memuat atau memproses: titik
+ * merah berdenyut pelan dan tiga baris muncul berurutan, sekitar 1,2 detik, berulang. Diam bila animasi sistem
+ * dimatikan (Opsi pengembang atau setelan aksesibilitas hapus animasi).
+ */
+@Composable
+fun LogoMark(size: Dp, animating: Boolean, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val motionOff = remember {
+        runCatching { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }.getOrDefault(false)
+    }
+    val t = if (animating && !motionOff) {
+        rememberInfiniteTransition(label = "logo").animateFloat(
+            0f, 1f, infiniteRepeatable(tween(1200, easing = LinearEasing), RepeatMode.Restart), label = "t",
+        ).value
+    } else -1f
+    Canvas(modifier.size(size)) {
+        // Koordinat logo asli 108×108; bagian yang terlihat 33..76, jadi diperbesar agar mengisi kotak.
+        val s = this.size.width / 46f
+        fun x(v: Float) = (v - 31f) * s
+        val red = Color(0xFFE5484D)
+        val ink = Color(0xFF111111)
+        val pulse = if (t < 0f) 0f else sin(t * PI).toFloat()
+        drawCircle(red.copy(alpha = 1f - 0.25f * pulse), radius = 6.4f * s * (1f + 0.22f * pulse), center = Offset(x(39.6f), x(42.8f)))
+        val bars = listOf(Triple(50.8f, 39.6f, 74.8f), Triple(33.2f, 54f, 74.8f), Triple(33.2f, 66.8f, 62f))
+        bars.forEachIndexed { i, (l, top, r) ->
+            val p = if (t < 0f) 1f else ((t - i * 0.18f) / 0.4f).coerceIn(0f, 1f)
+            val w = 6.4f + (r - l - 6.4f) * p
+            drawRoundRect(ink, topLeft = Offset(x(l), x(top)), size = Size(w * s, 6.4f * s), cornerRadius = CornerRadius(3.2f * s))
+        }
     }
 }
 
 /** Bilah atas melayang: menu di kiri, logo di tengah, tombol bulat di kanan. */
 @Composable
-fun FloatingTopBar(onMenu: () -> Unit, @DrawableRes rightIcon: Int, rightLabel: String, onRight: () -> Unit, modifier: Modifier = Modifier) {
+fun FloatingTopBar(onMenu: () -> Unit, @DrawableRes rightIcon: Int, rightLabel: String, onRight: () -> Unit, modifier: Modifier = Modifier, busy: Boolean = false) {
     Row(modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         CircleButton(R.drawable.ic_menu, stringResource(R.string.drawer_open), onMenu)
-        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { LogoCircle(56.dp) }
+        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { LogoCircle(56.dp, animating = busy) }
         CircleButton(rightIcon, rightLabel, onRight)
     }
 }

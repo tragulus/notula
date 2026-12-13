@@ -8,7 +8,7 @@ perubahan yang dibuat di fork ini, sesuai ketentuan Apache License 2.0.
 ## 0.2.18 — Tampilan HP mengikuti Claude Duet Android (13 Desember 2026)
 
 Versi 0.2.18 (versionCode 22). Penyempurnaan tampilan HP berdasarkan tangkapan layar Claude Duet Android dari pemilik
-aplikasi. Mac tidak berubah selain nomor versi. Logo dan warna aksen tetap milik Notula.
+aplikasi, ditambah animasi kecil logo saat memuat di HP dan Mac. Logo dan warna aksen tetap milik Notula.
 
 - Bilah atas melayang di Beranda: tombol bulat menu di kiri, logo Notula dalam lingkaran di tengah, tombol bulat Cari
   di kanan. Kotak cari di daftar diganti tombol ini.
@@ -24,6 +24,10 @@ aplikasi. Mac tidak berubah selain nomor versi. Logo dan warna aksen tetap milik
 - Layar Proses baru: semua proses berjalan (transkripsi, Rapikan, Kenali pembicara) dengan kemajuan, Batal (titik
   lanjut tetap disimpan), dan tombol Mode proses.
 - Bilah atas layar rekaman memakai tombol bulat (menu, kembali, judul, hapus).
+- Logo beranimasi kecil saat memuat: titik merah berdenyut pelan dan tiga baris muncul berurutan (sekitar 1 detik).
+  Di HP pada layar pembuka (Android 12 ke atas), logo bilah atas dan logo laci saat ada proses atau unduhan model.
+  Di Mac pada logo bilah atas dan bilah samping saat ada proses, serta saat model transkrip live dimuat. Animasi diam
+  bila animasi sistem dimatikan (HP) atau "Kurangi gerakan" menyala (Mac).
 - Semua fitur lama tetap ada: Mode proses, lanjut dari titik terakhir, Cek Pembaruan, Rapikan, Kenali pembicara,
   Kirim ke AI, Ekspor.
 
