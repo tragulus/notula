@@ -400,7 +400,7 @@
     <string name="detail_tab_summary">Summary</string>
     <string name="drawer_open">Open file list</string>
     <string name="drawer_empty">No recordings yet.</string>
-    <string name="bar_record_hint">Tap red to record</string>
+    <string name="bar_record_hint">Record a meeting</string>
     <string name="bar_import_hint">or + to import audio</string>
     <string name="summary_duration">Duration</string>
     <string name="summary_speakers">Speakers</string>
@@ -410,4 +410,10 @@
     <string name="summary_decisions">Decisions</string>
     <string name="summary_open_notes">Open Meeting notes</string>
     <string name="summary_talk_time">Talk time</string>
+    <string name="nav_glossary">Glossary</string>
+    <string name="jobs_title">Processes</string>
+    <string name="jobs_subtitle">%1$d running</string>
+    <string name="jobs_empty">Nothing is running. Transcription, Tidy up and Identify speakers show up here.</string>
+    <string name="drawer_new_recording">New recording</string>
+    <string name="drawer_running">Processing</string>
 </resources>

@@ -5,6 +5,28 @@ Nousfercorp (rilis 1.3, lisensi Apache-2.0). Lisensi dan atribusi asli dipertaha
 lihat `LICENSE`, `NOTICE`, dan layar Tentang/kredit di dalam aplikasi. Berkas ini mencatat
 perubahan yang dibuat di fork ini, sesuai ketentuan Apache License 2.0.
 
+## 0.2.18 — Tampilan HP mengikuti Claude Duet Android (13 Desember 2026)
+
+Versi 0.2.18 (versionCode 22). Penyempurnaan tampilan HP berdasarkan tangkapan layar Claude Duet Android dari pemilik
+aplikasi. Mac tidak berubah selain nomor versi. Logo dan warna aksen tetap milik Notula.
+
+- Bilah atas melayang di Beranda: tombol bulat menu di kiri, logo Notula dalam lingkaran di tengah, tombol bulat Cari
+  di kanan. Kotak cari di daftar diganti tombol ini.
+- Laci samping baru: logo dan nama di atas dengan garis pemisah, kapsul "Semua berkas" dengan jumlah dan durasi,
+  rekaman per tanggal sebagai anak bergaris sudut dengan ikon berwarna dan titik merah bila sedang diproses,
+  "+ Rekaman baru", dan tombol bulat Pengaturan di pojok kiri bawah. HP belum punya fitur folder, jadi "+ Folder baru"
+  pada Duet menjadi "+ Rekaman baru".
+- Daftar rekaman sebagai kartu gelap membulat besar tanpa garis pemisah.
+- Bilah input melayang berbentuk kapsul: tombol + (impor), keterangan, ikon mikrofon, dan tombol bulat putih bergambar
+  gelombang suara untuk mulai merekam (merah berdenyut saat merekam). Di layar rekaman, pemutar audio ada di dalam
+  kapsul ini.
+- Kapsul navigasi bawah di Beranda: Berkas, Proses, Kamus istilah, dan tombol bulat Pengaturan terpisah di kanan.
+- Layar Proses baru: semua proses berjalan (transkripsi, Rapikan, Kenali pembicara) dengan kemajuan, Batal (titik
+  lanjut tetap disimpan), dan tombol Mode proses.
+- Bilah atas layar rekaman memakai tombol bulat (menu, kembali, judul, hapus).
+- Semua fitur lama tetap ada: Mode proses, lanjut dari titik terakhir, Cek Pembaruan, Rapikan, Kenali pembicara,
+  Kirim ke AI, Ekspor.
+
 ## 0.2.17 — Transkrip live di Mac dan tampilan HP ala Claude Duet (13 Desember 2026)
 
 Versi 0.2.17 (versionCode 21). Satu rilis untuk HP dan Mac.

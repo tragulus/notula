@@ -64,6 +64,8 @@ import com.nousfercorp.triferNoter.ui.settings.ModelEntry
 import com.nousfercorp.triferNoter.ui.settings.SettingsScreen
 import com.nousfercorp.triferNoter.speakers.SpeakerService
 import com.nousfercorp.triferNoter.ui.glossary.GlossaryScreen
+import com.nousfercorp.triferNoter.ui.jobs.JobsScreen
+import com.nousfercorp.triferNoter.ui.process.ProcessModeActivity
 import com.nousfercorp.triferNoter.ui.search.SearchScreen
 import com.nousfercorp.triferNoter.ui.speakers.VoiceProfilesScreen
 
@@ -211,6 +213,7 @@ class MainActivity : ComponentActivity() {
                             },
                             onRecording = { fromDrawer { navController.navigate(ROUTE_RECORD) { launchSingleTop = true } } },
                             onSettings = { fromDrawer { navController.navigate(ROUTE_SETTINGS) { launchSingleTop = true } } },
+                            onNewRecording = { fromDrawer { recordClick() } },
                         )
                     },
                 ) {
@@ -234,6 +237,19 @@ class MainActivity : ComponentActivity() {
                             onOpenAbout = { navController.navigate(ROUTE_SETTINGS) { launchSingleTop = true } },
                             onOpenSettings = { openAppPermissions() },
                             onOpenSearch = { navController.navigate(ROUTE_SEARCH) { launchSingleTop = true } },
+                            onOpenJobs = { navController.navigate(ROUTE_JOBS) { launchSingleTop = true } },
+                            onOpenGlossary = { navController.navigate(ROUTE_GLOSSARY) { launchSingleTop = true } },
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
+                    // Notula 0.2.18: layar Proses dari kapsul navigasi bawah.
+                    composable(ROUTE_JOBS) {
+                        JobsScreen(
+                            recordings = drawerRecs,
+                            onBack = { navController.popBackStack() },
+                            onOpenRecording = { id -> navController.navigate("$ROUTE_DETAIL/$id") },
+                            onCancel = { id, kind -> Jobs.cancel(this@MainActivity, id, kind) },
+                            onProcessMode = { ProcessModeActivity.open(this@MainActivity) },
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
@@ -486,5 +502,6 @@ class MainActivity : ComponentActivity() {
         const val ROUTE_SEARCH = "search"
         const val ROUTE_GLOSSARY = "glossary"
         const val ROUTE_PROFILES = "profiles"
+        const val ROUTE_JOBS = "jobs"
     }
 }

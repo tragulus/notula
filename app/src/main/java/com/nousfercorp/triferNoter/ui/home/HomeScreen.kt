@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -59,6 +60,9 @@ import com.nousfercorp.triferNoter.data.db.Recording
 import com.nousfercorp.triferNoter.data.db.RecordingStatus
 import com.nousfercorp.triferNoter.importer.ImportController
 import com.nousfercorp.triferNoter.ui.components.FloatingBar
+import com.nousfercorp.triferNoter.ui.components.FloatingTopBar
+import com.nousfercorp.triferNoter.ui.components.NavCapsule
+import com.nousfercorp.triferNoter.ui.components.NavItem
 import com.nousfercorp.triferNoter.importer.JobKind
 import com.nousfercorp.triferNoter.importer.JobState
 import com.nousfercorp.triferNoter.recording.Phase
@@ -94,6 +98,8 @@ fun HomeScreen(
     modifier: Modifier = Modifier,
     onOpenSearch: () -> Unit = {},
     onOpenDrawer: () -> Unit = {},
+    onOpenJobs: () -> Unit = {},
+    onOpenGlossary: () -> Unit = {},
 ) {
     val recordings by viewModel.recordings.collectAsState()
     val jobs by ImportController.progress.collectAsState()
@@ -119,6 +125,8 @@ fun HomeScreen(
         modifier = modifier,
         onOpenSearch = onOpenSearch,
         onOpenDrawer = onOpenDrawer,
+        onOpenJobs = onOpenJobs,
+        onOpenGlossary = onOpenGlossary,
     )
 
     toDelete?.let { target ->
@@ -161,28 +169,41 @@ fun HomeContent(
     nowMs: Long = System.currentTimeMillis(),
     onOpenSearch: () -> Unit = {},
     onOpenDrawer: () -> Unit = {},
+    onOpenJobs: () -> Unit = {},
+    onOpenGlossary: () -> Unit = {},
 ) {
     Scaffold(
         modifier = modifier,
         containerColor = MaterialTheme.colorScheme.background,
-        // Notula 0.2.17: bilah bawah melayang ala Claude Duet (impor, keterangan, rekam).
+        // Notula 0.2.18: bilah atas melayang ala Claude Duet Android: menu, logo dalam lingkaran, cari.
+        topBar = {
+            FloatingTopBar(
+                onMenu = onOpenDrawer,
+                rightIcon = R.drawable.ic_cari,
+                rightLabel = stringResource(R.string.search_title),
+                onRight = onOpenSearch,
+                modifier = Modifier.statusBarsPadding(),
+            )
+        },
+        // Notula 0.2.18: kapsul input (+, keterangan, mikrofon, tombol gelombang putih) dan kapsul navigasi bawah.
         bottomBar = {
-            FloatingBar(isRecording = isRecording, onImport = onImportClick, onRecord = onRecordClick) {
-                Column {
-                    Text(
-                        stringResource(if (isRecording) R.string.home_recording_now else R.string.bar_record_hint),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (isRecording) TriferTheme.extra.recording else MaterialTheme.colorScheme.onSurface,
-                        maxLines = 1,
+            FloatingBar(
+                isRecording = isRecording,
+                onImport = onImportClick,
+                onRecord = onRecordClick,
+                hint = stringResource(if (isRecording) R.string.home_recording_now else R.string.bar_record_hint),
+                nav = {
+                    NavCapsule(
+                        items = listOf(
+                            NavItem(R.drawable.ic_catatan, stringResource(R.string.nav_files), onClick = {}),
+                            NavItem(R.drawable.ic_proses, stringResource(R.string.jobs_title), dot = jobs.isNotEmpty(), onClick = onOpenJobs),
+                            NavItem(R.drawable.ic_edit, stringResource(R.string.nav_glossary), onClick = onOpenGlossary),
+                        ),
+                        selected = 0,
+                        side = NavItem(R.drawable.ic_pengaturan, stringResource(R.string.nav_me), onClick = onOpenAbout),
                     )
-                    Text(
-                        stringResource(R.string.bar_import_hint),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                    )
-                }
-            }
+                },
+            )
         },
     ) { innerPadding ->
         LazyColumn(
@@ -193,15 +214,7 @@ fun HomeContent(
             ),
         ) {
             item(key = "header") {
-                HomeHeader(
-                    count = recordings.size,
-                    totalMs = recordings.sumOf { it.durationMs },
-                    onOpenDrawer = onOpenDrawer,
-                    onOpenSettings = onOpenAbout,
-                )
-            }
-            if (recordings.isNotEmpty()) {
-                item(key = "search") { SearchBox(onClick = onOpenSearch) }
+                HomeHeader(count = recordings.size, totalMs = recordings.sumOf { it.durationMs })
             }
             if (micDenied) {
                 item(key = "mic") {
@@ -283,43 +296,20 @@ private fun SearchBox(onClick: () -> Unit) {
 }
 
 @Composable
-private fun HomeHeader(count: Int, totalMs: Long, onOpenDrawer: () -> Unit, onOpenSettings: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        // Notula 0.2.17: tombol laci samping (daftar berkas per tanggal), ala Claude Duet.
-        IconButton(onClick = onOpenDrawer, modifier = Modifier.padding(end = 6.dp)) {
-            Icon(
-                painterResource(R.drawable.ic_menu),
-                contentDescription = stringResource(R.string.drawer_open),
-                tint = MaterialTheme.colorScheme.onSurface,
-            )
-        }
-        Column(Modifier.weight(1f)) {
+private fun HomeHeader(count: Int, totalMs: Long) {
+    Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp)) {
+        Text(
+            stringResource(R.string.home_all_files),
+            style = MaterialTheme.typography.headlineMedium,
+            color = MaterialTheme.colorScheme.onBackground,
+        )
+        if (count > 0) {
             Text(
-                stringResource(R.string.home_all_files),
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onBackground,
+                stringResource(R.string.home_summary, count, formatDurationShort(totalMs)),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 2.dp),
             )
-            if (count > 0) {
-                Text(
-                    stringResource(R.string.home_summary, count, formatDurationShort(totalMs)),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(top = 2.dp),
-                )
-            }
-        }
-        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant) {
-            IconButton(onClick = onOpenSettings) {
-                Icon(
-                    painterResource(R.drawable.ic_pengaturan),
-                    contentDescription = stringResource(R.string.nav_me),
-                    tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
         }
     }
 }
@@ -426,7 +416,7 @@ private fun ModelBanner(state: ModelState, onDownload: () -> Unit) {
     }
 }
 
-/** Satu berkas rekaman: baris polos dengan garis pemisah tipis di bawahnya. */
+/** Satu berkas rekaman. Notula 0.2.18: kartu gelap membulat besar ala Claude Duet, tanpa garis pemisah. */
 @Composable
 private fun RecordingRow(
     rec: Recording,
@@ -438,9 +428,14 @@ private fun RecordingRow(
     onCancel: () -> Unit,
 ) {
     val recordingNow = runCatching { RecordingStatus.valueOf(rec.status) }.getOrNull() == RecordingStatus.MEREKAM
-    Column(modifier = Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .clickable(onClick = onClick),
+    ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp),
+            modifier = Modifier.fillMaxWidth().padding(start = 18.dp, end = 8.dp, top = 16.dp, bottom = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -496,7 +491,6 @@ private fun RecordingRow(
                 }
             }
         }
-        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
 }
 
