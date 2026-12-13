@@ -367,7 +367,7 @@ object Notes {
         // Model Apple punya konteks ±4.000 token; model llama.cpp dijalankan dengan 8.192 token.
         val maxChars = if (engine == Engine.APPLE) 4_500 else 12_000
         val chunks = chunk(lines, maxChars)
-        val lang = if (Settings.notesLanguage == "en") "en" else "id"
+        val lang = NotesLanguage.resolve(doc)
         val key = "${engine.id}-j$lang-${Integer.toHexString(lines.hashCode())}-${chunks.size}"
         rec.dir.listFiles().orEmpty().filter { it.name.startsWith("catatan-bagian-") && !it.name.startsWith("catatan-bagian-$key-") }.forEach { it.delete() }
         Log.write("catatan", "mulai: ${engine.label}, ${lines.size} baris, ${chunks.size} bagian (${doc.segments.size} segmen)")

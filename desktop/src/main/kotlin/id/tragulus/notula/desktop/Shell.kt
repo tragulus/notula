@@ -53,6 +53,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -626,15 +630,29 @@ fun TranscriptPanel(rec: Recording, doc: NotulaDocument, player: Player?, posMs:
         }
         return
     }
+    var renaming by remember(rec.id) { mutableStateOf<Int?>(null) }
+    renaming?.let { SpeakerRenameDialog(rec, it) { renaming = null } }
     LazyColumn(Modifier.fillMaxSize(), state = listState) {
         items(doc.segments) { seg ->
             val active = player?.playing == true && posMs in seg.startMs until seg.endMs
             val sp = seg.speakerId
             Column(Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 6.dp, bottom = 3.dp)) {
-                    Box(Modifier.size(8.dp).clip(CircleShape).background(sp?.let { recPalette[Math.floorMod(it, recPalette.size)] } ?: MaterialTheme.colorScheme.outline))
-                    Spacer(Modifier.width(6.dp))
-                    Text(sp?.let { names[it]?.takeIf { n -> n.isNotBlank() } ?: tr("Pembicara ${it + 1}", "Speaker ${it + 1}") } ?: tr("Pembicara", "Speaker"), style = MaterialTheme.typography.labelLarge)
+                    // 0.3.1: nama pembicara bisa diklik untuk diganti (ikon pensil kecil sebagai petunjuk).
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.clip(RoundedCornerShape(8.dp))
+                            .then(if (sp != null) Modifier.clickable { renaming = sp } else Modifier)
+                            .padding(horizontal = 4.dp, vertical = 2.dp),
+                    ) {
+                        Box(Modifier.size(8.dp).clip(CircleShape).background(sp?.let { recPalette[Math.floorMod(it, recPalette.size)] } ?: MaterialTheme.colorScheme.outline))
+                        Spacer(Modifier.width(6.dp))
+                        Text(sp?.let { names[it]?.takeIf { n -> n.isNotBlank() } ?: tr("Pembicara ${it + 1}", "Speaker ${it + 1}") } ?: tr("Pembicara", "Speaker"), style = MaterialTheme.typography.labelLarge)
+                        if (sp != null) {
+                            Spacer(Modifier.width(4.dp))
+                            Text("\u270E", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
                     Spacer(Modifier.width(8.dp))
                     Text(formatTimestamp(seg.startMs), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
@@ -656,6 +674,8 @@ fun TranscriptPanel(rec: Recording, doc: NotulaDocument, player: Player?, posMs:
 @Composable
 fun OverviewPanel(rec: Recording, doc: NotulaDocument, onOpenNotes: () -> Unit) {
     val d = remember(doc) { NotesFormat.draftOf(doc.notes) }
+    var renaming by remember(rec.id) { mutableStateOf<Int?>(null) }
+    renaming?.let { SpeakerRenameDialog(rec, it) { renaming = null } }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(top = 12.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             StatCard(tr("Durasi", "Duration"), formatDuration(doc.meta.durationMs))
@@ -688,9 +708,14 @@ fun OverviewPanel(rec: Recording, doc: NotulaDocument, onOpenNotes: () -> Unit) 
             Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(tr("Peserta dan lama bicara", "Participants and talk time"), style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 val total = talk.sumOf { it.value }.coerceAtLeast(1)
+                Text(tr("Klik nama untuk menggantinya.", "Click a name to rename the speaker."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 talk.forEach { (id, ms) ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(Export.speakerName(doc, id) ?: tr("Pembicara", "Speaker"), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.width(150.dp))
+                        Text(
+                            (Export.speakerName(doc, id) ?: tr("Pembicara", "Speaker")) + " \u270E",
+                            style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.width(150.dp).clip(RoundedCornerShape(6.dp)).clickable { renaming = id },
+                        )
                         Box(Modifier.weight(1f).height(8.dp).clip(RoundedCornerShape(4.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
                             Box(Modifier.fillMaxHeight().fillMaxWidth((ms.toFloat() / total).coerceIn(0.02f, 1f)).clip(RoundedCornerShape(4.dp)).background(recPalette[Math.floorMod(id, recPalette.size)]))
                         }
@@ -901,3 +926,65 @@ fun MirroredBack(content: @Composable () -> Unit) = Box(Modifier.graphicsLayer(s
 
 /** Garis tepi tipis untuk kotak isi. */
 fun Modifier.hairline(shape: RoundedCornerShape = RoundedCornerShape(16.dp)): Modifier = this.then(Modifier.border(1.dp, Color.Gray.copy(alpha = 0.2f), shape))
+
+
+/**
+ * Notula 0.3.1: dialog ganti nama pembicara. Berlaku untuk semua ucapan pembicara itu, catatan rapat, ekspor, dan ikut
+ * tersinkron ke HP. Nama yang pernah dipakai di rekaman lain bisa dipilih langsung; kosong = kembali ke "Pembicara N".
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun SpeakerRenameDialog(rec: Recording, speakerId: Int, onDismiss: () -> Unit) {
+    val current = remember(rec.id, speakerId) { rec.doc.speakers.firstOrNull { it.id == speakerId }?.name.orEmpty() }
+    var text by remember(rec.id, speakerId) {
+        mutableStateOf(androidx.compose.ui.text.input.TextFieldValue(current, androidx.compose.ui.text.TextRange(0, current.length)))
+    }
+    val used = remember(rec.id) {
+        id.tragulus.notula.desktop.engine.SpeakerNames.used(id.tragulus.notula.desktop.engine.DeskSync.list(), exclude = rec.id)
+    }
+    val focus = remember { androidx.compose.ui.focus.FocusRequester() }
+    fun save(name: String) {
+        id.tragulus.notula.desktop.engine.SpeakerNames.rename(rec, speakerId, name)
+        onDismiss()
+    }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(tr("Ganti nama Pembicara ${speakerId + 1}", "Rename Speaker ${speakerId + 1}")) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                androidx.compose.material3.OutlinedTextField(
+                    value = text,
+                    onValueChange = { text = it },
+                    singleLine = true,
+                    label = { Text(tr("Nama", "Name")) },
+                    placeholder = { Text(tr("Pembicara ${speakerId + 1}", "Speaker ${speakerId + 1}")) },
+                    modifier = Modifier.fillMaxWidth().focusRequester(focus).onPreviewKeyEvent { e ->
+                        if (e.type == androidx.compose.ui.input.key.KeyEventType.KeyDown &&
+                            (e.key == androidx.compose.ui.input.key.Key.Enter || e.key == androidx.compose.ui.input.key.Key.NumPadEnter)
+                        ) { save(text.text); true } else false
+                    },
+                )
+                val q = text.text.trim()
+                val options = used.filter { q.isEmpty() || q == current || it.contains(q, ignoreCase = true) }.filter { it != q }.take(12)
+                if (options.isNotEmpty()) {
+                    Text(tr("Pernah dipakai", "Used before"), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        options.forEach { n ->
+                            androidx.compose.material3.SuggestionChip(onClick = { save(n) }, label = { Text(n) })
+                        }
+                    }
+                }
+                Text(
+                    tr(
+                        "Berlaku untuk semua ucapan pembicara ini, catatan rapat, dan ekspor, dan ikut tersinkron ke HP. Kosongkan untuk kembali ke \"Pembicara ${speakerId + 1}\".",
+                        "Applies to everything this speaker said, the meeting notes and exports, and syncs to the phone. Leave empty to go back to \"Speaker ${speakerId + 1}\".",
+                    ),
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        confirmButton = { androidx.compose.material3.TextButton(onClick = { save(text.text) }) { Text(tr("Simpan", "Save")) } },
+        dismissButton = { androidx.compose.material3.TextButton(onClick = onDismiss) { Text(tr("Batal", "Cancel")) } },
+    )
+    LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
+}
