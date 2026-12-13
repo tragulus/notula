@@ -618,7 +618,7 @@ fun TranscriptPanel(rec: Recording, doc: NotulaDocument, player: Player?, posMs:
             Column(Modifier.padding(18.dp)) {
                 Text(tr("Belum ada transkrip", "No transcript yet"), style = MaterialTheme.typography.titleSmall)
                 Text(
-                    if (rec.wav.exists()) tr("Tekan Transkrip di atas. Transkrip memakai Whisper medium di ${if (Platform.isWindows) "CPU PC ini" else "GPU Mac"}; model diunduh saat pertama dipakai.", "Press Transcribe above. Transcription uses Whisper medium on ${if (Platform.isWindows) "this PC's CPU" else "the Mac GPU"}; the model downloads on first use.")
+                    if (rec.wav.exists()) tr("Tekan Transkrip di atas. Transkrip memakai Whisper medium di ${if (Platform.isMac) "GPU Mac" else if (id.tragulus.notula.desktop.engine.NativeLibs.whisperOnGpu) "GPU PC ini" else "CPU PC ini"}; model diunduh saat pertama dipakai.", "Press Transcribe above. Transcription uses Whisper medium on ${if (Platform.isMac) "the Mac GPU" else if (id.tragulus.notula.desktop.engine.NativeLibs.whisperOnGpu) "this PC's GPU" else "this PC's CPU"}; the model downloads on first use.")
                     else tr("Berkas audio tidak ditemukan.", "Audio file not found."),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp),
                 )

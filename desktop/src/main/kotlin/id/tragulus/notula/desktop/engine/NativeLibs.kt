@@ -38,5 +38,37 @@ object NativeLibs {
         Log.write("native", "pustaka $name dimuat dari ${file?.absolutePath ?: "java.library.path"}")
     }
 
+    /** Notula 0.2.20: varian whisper yang dimuat: "metal" (Mac), "vulkan" atau "cpu" (Windows); kosong bila belum. */
+    @Volatile var whisperVariant: String = ""
+        private set
+
+    /**
+     * Notula 0.2.20: di Windows, varian Vulkan dimuat bila sakelar GPU menyala, pustakanya ada di app, dan PC punya
+     * pemuat Vulkan (vulkan-1.dll dari driver kartu grafis). Bila gagal dimuat, varian CPU yang dipakai. Pilihan berlaku
+     * sampai Notula ditutup, karena kedua pustaka memakai nama fungsi JNI yang sama.
+     */
+    @Synchronized
+    fun loadWhisper() {
+        if (whisperVariant.isNotEmpty()) return
+        if (Platform.isWindows && Settings.gpuEnabled && available("notula_whisper_vk") && Platform.vulkanLoader) {
+            try {
+                load("notula_whisper_vk")
+                whisperVariant = "vulkan"
+                return
+            } catch (t: Throwable) {
+                Log.write("native", "whisper Vulkan gagal dimuat, memakai CPU: ${t.message}")
+            }
+        }
+        load("notula_whisper")
+        whisperVariant = if (Platform.isMac) "metal" else "cpu"
+    }
+
+    /** Notula 0.2.20: apakah Whisper akan (atau sudah) memakai GPU, untuk teks antarmuka. */
+    val whisperOnGpu: Boolean get() = when {
+        Platform.isMac -> true
+        whisperVariant.isNotEmpty() -> whisperVariant == "vulkan" && WhisperMac.gpuName?.isNotBlank() != false
+        else -> Settings.gpuEnabled && available("notula_whisper_vk") && Platform.vulkanLoader
+    }
+
     fun available(name: String): Boolean = dir?.let { File(it, Platform.libName(name)).exists() } == true
 }

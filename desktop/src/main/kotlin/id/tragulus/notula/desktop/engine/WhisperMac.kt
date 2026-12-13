@@ -8,9 +8,18 @@ class WhisperMac(modelPath: String, gpu: Boolean = true) : AutoCloseable {
     private var ptr: Long
 
     init {
-        NativeLibs.load("notula_whisper")
+        NativeLibs.loadWhisper()
         ptr = nativeInit(modelPath, gpu)
         check(ptr != 0L) { "Gagal memuat model Whisper" }
+        if (gpuName == null) {
+            gpuName = runCatching { nativeGpuName() }.getOrDefault("")
+            Log.write("native", "whisper ${NativeLibs.whisperVariant}; GPU: ${gpuName?.ifBlank { "tidak ada, memakai CPU" }}")
+        }
+    }
+
+    companion object {
+        /** Notula 0.2.20: GPU yang dipakai Whisper (null = belum pernah dimuat, "" = hanya CPU). */
+        @Volatile var gpuName: String? = null
     }
 
     val systemInfo: String get() = runCatching { nativeSystemInfo() }.getOrDefault("")
@@ -40,6 +49,7 @@ class WhisperMac(modelPath: String, gpu: Boolean = true) : AutoCloseable {
     private external fun nativeFree(ptr: Long)
     private external fun nativeAbort(ptr: Long, abort: Boolean)
     private external fun nativeSystemInfo(): String
+    private external fun nativeGpuName(): String
     private external fun nativeTranscribe(
         ptr: Long, samples: FloatArray, nSamples: Int, threads: Int, audioCtx: Int, prompt: String, language: String,
     ): Array<String>?

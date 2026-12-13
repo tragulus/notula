@@ -5,6 +5,21 @@ Nousfercorp (rilis 1.3, lisensi Apache-2.0). Lisensi dan atribusi asli dipertaha
 lihat `LICENSE`, `NOTICE`, dan layar Tentang/kredit di dalam aplikasi. Berkas ini mencatat
 perubahan yang dibuat di fork ini, sesuai ketentuan Apache License 2.0.
 
+## 0.2.20 — GPU Vulkan di Windows (13 Desember 2026)
+
+Versi 0.2.20 (versionCode 24). Notula Windows kini bisa memakai kartu grafis untuk transkripsi. HP dan Mac tidak
+berubah selain nomor versi.
+
+- Transkrip, Rapikan, dan transkrip live di Windows memakai GPU lewat Vulkan (whisper.cpp v1.9.5 dengan backend
+  Vulkan, pustaka notula_whisper_vk.dll) bila PC punya driver Vulkan dari kartu grafis (NVIDIA, AMD, atau Intel).
+  Bila tidak ada driver Vulkan, pustaka gagal dimuat, atau tidak ada GPU yang cocok, Notula otomatis memakai CPU
+  seperti 0.2.19.
+- Pengaturan > Model suara > Akselerasi GPU (khusus Windows): Pakai GPU (Vulkan) atau Hanya CPU, dengan keterangan
+  GPU yang sedang dipakai. Perubahan berlaku setelah Notula dibuka ulang.
+- Teks di layar menyebut GPU atau CPU sesuai yang dipakai, dan log mencatat nama GPU.
+- Kenali pembicara dan Catatan rapat di Windows tetap di CPU.
+- Build Windows memasang Vulkan SDK LunarG di CI; lisensinya diterima atas persetujuan pemilik aplikasi.
+
 ## 0.2.19 — Notula untuk Windows (13 Desember 2026)
 
 Versi 0.2.19 (versionCode 23). Notula kini juga ada untuk Windows 10/11 64-bit, dari kode desktop yang sama dengan
