@@ -103,7 +103,7 @@ enum class MacModel(val id: String, val label: String, val files: List<Pair<Stri
                     instanceFollowRedirects = false
                     connectTimeout = 20_000
                     readTimeout = 60_000
-                    setRequestProperty("User-Agent", "Notula/${Paths.version} (macOS)")
+                    setRequestProperty("User-Agent", "Notula/${Paths.version} (${Platform.label})")
                     if (from > 0) setRequestProperty("Range", "bytes=$from-")
                 }
                 if (c.responseCode in 300..399) {

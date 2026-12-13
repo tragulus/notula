@@ -43,3 +43,5 @@ desktop/build/
 desktop/resources/macos-arm64/*.dylib
 desktop/resources/macos-arm64/notula-llm
 desktop/resources/macos-arm64/notula-ai
+desktop/resources/windows-x64/*.dll
+desktop/resources/windows-x64/*.exe

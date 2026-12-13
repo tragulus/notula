@@ -32,7 +32,7 @@ class Recording(val id: String, val dir: File, doc: NotulaDocument) {
 
     /** Ekspor .notula lengkap dengan audio, bisa dibuka di HP. */
     fun export(out: File) {
-        val d = doc.copy(meta = doc.meta.copy(audioEntry = "audio.wav", sourceDevice = doc.meta.sourceDevice.ifBlank { "Mac" }))
+        val d = doc.copy(meta = doc.meta.copy(audioEntry = "audio.wav", sourceDevice = doc.meta.sourceDevice.ifBlank { Platform.device }))
         out.outputStream().use { NotulaFile.write(d, wav, it) }
     }
 }
@@ -74,7 +74,7 @@ object Library {
                         title = src.nameWithoutExtension,
                         createdAtEpochMs = src.lastModified().takeIf { it > 0 } ?: System.currentTimeMillis(),
                         durationMs = Audio.durationMs(File(dir, "audio.wav")),
-                        sourceDevice = "Mac",
+                        sourceDevice = Platform.device,
                         audioEntry = "audio.wav",
                     ),
                 )

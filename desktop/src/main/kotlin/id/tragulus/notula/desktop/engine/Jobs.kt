@@ -62,12 +62,7 @@ object Jobs {
     fun isBusy(recId: String) = status?.recordingId == recId || queue.any { it.first.id == recId }
 
     /** Inti CPU berkinerja (P-core) Apple Silicon; cadangan setengah jumlah inti. */
-    val threads: Int by lazy {
-        val p = runCatching {
-            ProcessBuilder("/usr/sbin/sysctl", "-n", "hw.perflevel0.physicalcpu").start().inputStream.bufferedReader().readText().trim().toInt()
-        }.getOrNull()
-        (p ?: (Runtime.getRuntime().availableProcessors() / 2)).coerceIn(2, 8)
-    }
+    val threads: Int get() = Platform.threads
 
     fun enqueue(rec: Recording, kind: JobKind) {
         if (queue.any { it.first.id == rec.id && it.second == kind }) return

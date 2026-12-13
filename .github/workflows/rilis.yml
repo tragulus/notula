@@ -103,7 +103,7 @@ jobs:
           SHA=$(sha256sum "$APK" | cut -d' ' -f1)
           # Catatan rilis = bagian "## <versi>" di CHANGELOG_NOTULA.md.
           awk -v v="$VER" '$0 ~ "^## "v" " {f=1; next} /^## / {f=0} f' CHANGELOG_NOTULA.md > catatan.txt
-          { echo; echo "SHA-256 ${APK}: ${SHA}"; echo; echo "Mac (Apple Silicon): notula-mac-${VER}.dmg menyusul di rilis ini setelah build Mac selesai."; } >> catatan.txt
+          { echo; echo "SHA-256 ${APK}: ${SHA}"; echo; echo "Mac (Apple Silicon): notula-mac-${VER}.dmg dan Windows (x64): notula-windows-${VER}.exe menyusul di rilis ini setelah build Mac dan Windows selesai."; } >> catatan.txt
           gh release create "v${VER}" "$APK" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Notula ${VER}" --notes-file catatan.txt --latest
           echo "terbit=1" >> "$GITHUB_OUTPUT"
@@ -119,5 +119,15 @@ jobs:
     permissions:
       contents: write
     uses: ./.github/workflows/build-mac.yml
+    with:
+      release_tag: v${{ needs.rilis.outputs.ver }}
+
+  # Notula 0.2.19: installer Windows ikut rilis yang sama (notula-windows-<versi>.exe), dibaca Cek Pembaruan di Windows.
+  windows:
+    needs: rilis
+    if: needs.rilis.outputs.terbit == '1'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/build-windows.yml
     with:
       release_tag: v${{ needs.rilis.outputs.ver }}

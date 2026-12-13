@@ -50,12 +50,5 @@ fun LogoMark(size: Dp, animating: Boolean, modifier: Modifier = Modifier) {
 
 /** Setelan "Kurangi gerakan" macOS, dibaca sekali. */
 object ReduceMotion {
-    val on: Boolean by lazy {
-        runCatching {
-            val p = ProcessBuilder("defaults", "read", "com.apple.universalaccess", "reduceMotion").redirectErrorStream(true).start()
-            val out = p.inputStream.bufferedReader().readText().trim()
-            p.waitFor()
-            out == "1"
-        }.getOrDefault(false)
-    }
+    val on: Boolean get() = id.tragulus.notula.desktop.engine.Platform.reduceMotion
 }

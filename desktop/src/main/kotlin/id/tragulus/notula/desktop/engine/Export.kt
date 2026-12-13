@@ -207,7 +207,7 @@ object Export {
         participants(doc).joinToString(", ").takeIf { it.isNotBlank() }?.let { append("- Peserta: ").append(it).append('\n') }
         append('\n')
 
-        val tag = if (draft) " (draf AI di Mac, belum diperiksa)" else " (catatan pengguna)"
+        val tag = if (draft) " (draf AI di ${Platform.device}, belum diperiksa)" else " (catatan pengguna)"
         notesMarkdown(NotesFormat.draftOf(doc.notes), "##", tag)
         val field = doc.notes.fieldNotes.filter { it.text.isNotBlank() }
         if (field.isNotEmpty()) {

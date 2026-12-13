@@ -13,7 +13,7 @@ object Settings {
 
     /** Model Rapikan: "turbo" (Paling teliti, bawaan Mac karena GPU) atau "medium" (Cepat). */
     var refineModel: String
-        get() = prefs.get("refine_model", MacModel.ACCURATE.id)
+        get() = prefs.get("refine_model", if (Platform.isWindows) MacModel.FAST.id else MacModel.ACCURATE.id)
         set(v) { prefs.put("refine_model", v); prefs.flush() }
 
     /** Notula Mac 0.2.15: mesin Buat catatan rapat: "auto", "apple", "qwen", atau "gemma". */

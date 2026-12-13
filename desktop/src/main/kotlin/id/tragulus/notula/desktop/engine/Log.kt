@@ -7,7 +7,7 @@ import java.util.Locale
 
 /** Notula Mac 0.2.14: log proses di ~/Library/Logs/Notula/proses.log (tanpa isi transkrip). */
 object Log {
-    val dir = File(System.getProperty("user.home"), "Library/Logs/Notula")
+    val dir = Platform.logDir
     val file get() = File(dir, "proses.log")
     private val fmt = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.ROOT)
 
