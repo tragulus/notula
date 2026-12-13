@@ -451,4 +451,23 @@
     <string name="jobs_empty">Tidak ada proses yang berjalan. Transkripsi, Rapikan, dan Kenali pembicara akan tampil di sini.</string>
     <string name="drawer_new_recording">Rekaman baru</string>
     <string name="drawer_running">Sedang diproses</string>
+    <!-- Notula 0.3.0: sinkron Wi-Fi -->
+    <string name="sync_section">Sinkron dengan komputer</string>
+    <string name="sync_intro">Pasangkan HP sekali dengan Notula di Mac, PC, atau Linux lewat kode QR. Sesudahnya rekaman, transkrip, catatan, dan kamus istilah tersinkron otomatis dua arah selama HP dan komputer memakai Wi-Fi yang sama. Tanpa internet; data dienkripsi antara kedua perangkat. Bila sama-sama diubah, yang terbaru dipakai dan versi lain disimpan sebagai salinan.</string>
+    <string name="sync_paired_with">Terpasang dengan %1$s</string>
+    <string name="sync_last">Sinkron terakhir %1$s</string>
+    <string name="sync_now">Sinkronkan sekarang</string>
+    <string name="sync_scan">Pindai kode QR</string>
+    <string name="sync_rescan">Pasangkan ulang</string>
+    <string name="sync_scan_prompt">Arahkan kamera ke kode QR di Pengaturan Notula komputer</string>
+    <string name="sync_paste">Tempel kode</string>
+    <string name="sync_paste_hint">Di komputer: Pengaturan › HP › Pasangkan HP › Salin kode. Kirim teksnya ke HP lalu tempel di sini.</string>
+    <string name="sync_pair">Pasangkan</string>
+    <string name="sync_unpair">Lepas pasangan</string>
+    <string name="sync_unpair_body">Sinkron dengan %1$s berhenti. Rekaman di HP dan komputer tetap ada.</string>
+    <string name="sync_process_title">Proses di %1$s</string>
+    <string name="sync_process_body">Komputer biasanya lebih cepat. Rekaman dikirim dulu bila belum ada di sana; hasilnya kembali ke HP lewat sinkron.</string>
+    <string name="sync_process_refine">Rapikan</string>
+    <string name="sync_process_notes">Catatan rapat</string>
+    <string name="sync_process_state">Di komputer: %1$s</string>
 </resources>

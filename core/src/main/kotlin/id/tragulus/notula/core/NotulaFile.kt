@@ -18,9 +18,28 @@ object NotulaFile {
 
     fun write(document: NotulaDocument, audio: File?, out: OutputStream) {
         ZipOutputStream(out.buffered()).use { zip ->
-            fun entry(name: String, bytes: ByteArray) {
+            for ((name, bytes) in entries(document)) {
                 zip.putNextEntry(ZipEntry(name)); zip.write(bytes); zip.closeEntry()
             }
+            if (audio != null && audio.isFile) {
+                zip.putNextEntry(ZipEntry(document.meta.audioEntry))
+                audio.inputStream().use { it.copyTo(zip) }
+                zip.closeEntry()
+            }
+        }
+    }
+
+    /** Notula 0.3.0: dokumen tanpa audio sebagai byte .notula, untuk sinkron HP–komputer. */
+    fun toBytes(document: NotulaDocument): ByteArray =
+        java.io.ByteArrayOutputStream().also { write(document, null, it) }.toByteArray()
+
+    fun fromBytes(bytes: ByteArray): NotulaDocument = read(java.io.ByteArrayInputStream(bytes))
+
+    /** Isi JSON dokumen per berkas, urutan tetap; dipakai [write] dan sidik isi sinkron. */
+    internal fun entries(document: NotulaDocument): List<Pair<String, ByteArray>> {
+        val list = ArrayList<Pair<String, ByteArray>>()
+        fun entry(name: String, bytes: ByteArray) { list.add(name to bytes) }
+        run {
             val m = document.meta
             entry("meta.json", Json.stringify(
                 linkedMapOf(
@@ -69,12 +88,8 @@ object NotulaFile {
                     },
                 ),
             ).toByteArray(Charsets.UTF_8))
-            if (audio != null && audio.isFile) {
-                zip.putNextEntry(ZipEntry(m.audioEntry))
-                audio.inputStream().use { it.copyTo(zip) }
-                zip.closeEntry()
-            }
         }
+        return list
     }
 
     /** Baca dokumen; audio tidak dimuat ke memori, ekstrak terpisah lewat [extractAudio]. */

@@ -25,8 +25,8 @@ android {
         applicationId = "id.tragulus.notula"
         minSdk = 29
         targetSdk = 36
-        versionCode = 24
-        versionName = "0.2.20"
+        versionCode = 25
+        versionName = "0.3.0"
 
         // Pustaka native sherpa-onnx hanya disediakan untuk arm64 (PRD: ABI arm64-v8a).
         ndk {
@@ -101,6 +101,8 @@ ksp {
 dependencies {
     // Notula 0.2.15: pembaca berkas .notula (dibuat di Mac) dipakai bersama dari :core.
     implementation(project(":core"))
+    // Notula 0.3.0: pindai kode QR pasangan komputer (tanpa Google Play Services).
+    implementation("com.journeyapps:zxing-android-embedded:4.3.0")
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.activity.compose)

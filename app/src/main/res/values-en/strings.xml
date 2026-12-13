@@ -416,4 +416,23 @@
     <string name="jobs_empty">Nothing is running. Transcription, Tidy up and Identify speakers show up here.</string>
     <string name="drawer_new_recording">New recording</string>
     <string name="drawer_running">Processing</string>
+    <!-- Notula 0.3.0: sinkron Wi-Fi -->
+    <string name="sync_section">Sync with computer</string>
+    <string name="sync_intro">Pair your phone once with Notula on a Mac, PC or Linux using a QR code. After that, recordings, transcripts, notes and the glossary sync both ways automatically while the phone and computer share the same Wi-Fi. No internet; data is encrypted between the two devices. If both sides change, the newest wins and the other version is kept as a copy.</string>
+    <string name="sync_paired_with">Paired with %1$s</string>
+    <string name="sync_last">Last synced %1$s</string>
+    <string name="sync_now">Sync now</string>
+    <string name="sync_scan">Scan QR code</string>
+    <string name="sync_rescan">Pair again</string>
+    <string name="sync_scan_prompt">Point the camera at the QR code in Notula settings on the computer</string>
+    <string name="sync_paste">Paste code</string>
+    <string name="sync_paste_hint">On the computer: Settings › Phone › Pair phone › Copy code. Send the text to the phone and paste it here.</string>
+    <string name="sync_pair">Pair</string>
+    <string name="sync_unpair">Unpair</string>
+    <string name="sync_unpair_body">Syncing with %1$s stops. Recordings stay on both the phone and the computer.</string>
+    <string name="sync_process_title">Process on %1$s</string>
+    <string name="sync_process_body">The computer is usually faster. The recording is sent first if it is not there yet; the result comes back to the phone with the sync.</string>
+    <string name="sync_process_refine">Refine</string>
+    <string name="sync_process_notes">Meeting notes</string>
+    <string name="sync_process_state">On the computer: %1$s</string>
 </resources>

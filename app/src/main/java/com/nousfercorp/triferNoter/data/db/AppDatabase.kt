@@ -34,6 +34,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun meetingNoteDao(): MeetingNoteDao
     abstract fun fieldNoteDao(): FieldNoteDao
     abstract fun speakerDao(): SpeakerDao
+    abstract fun syncDao(): SyncDao
 
     companion object {
         fun build(context: Context): AppDatabase =

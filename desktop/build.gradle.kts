@@ -1,8 +1,9 @@
 // Notula Mac M1: aplikasi desktop Compose Multiplatform (target macOS Apple Silicon). 0.2.19: juga Windows x64.
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 
-// Versi Mac mengikuti versi Android agar format berkas cocok (rencana Mac). Dibaca juga oleh build-mac.yml.
-val notulaVersion = "0.2.20"
+// Versi komputer (Mac, Windows, Linux). Sejak 0.3.0 terpisah dari versi Android: rilis komputer bertag desktop-v<versi>
+// dan hanya terbit bila nilai ini berubah. Dibaca juga oleh build-mac.yml, build-windows.yml, build-linux.yml, rilis.yml.
+val notulaVersion = "0.3.0"
 
 plugins {
     alias(libs.plugins.kotlin.jvm)
@@ -73,6 +74,8 @@ dependencies {
     implementation(compose.foundation)
     // Notula Mac 0.2.15: PDF ekspor (PDF HP memakai grafik Android).
     implementation("org.apache.pdfbox:pdfbox:3.0.3")
+    // Notula 0.3.0: kode QR untuk memasangkan HP (sinkron Wi-Fi).
+    implementation("com.google.zxing:core:3.5.3")
     testImplementation(libs.junit)
 }
 
@@ -87,7 +90,8 @@ compose.desktop {
         jvmArgs += listOf("-Dnotula.version=$notulaVersion", "-Xmx2g")
         nativeDistributions {
             // Notula 0.2.19: penginstal Windows (.exe) dari kode yang sama.
-            targetFormats(TargetFormat.Dmg, TargetFormat.Exe)
+            // Notula 0.3.0: paket Linux (.deb); AppImage disusun build-linux.yml dari createDistributable.
+            targetFormats(TargetFormat.Dmg, TargetFormat.Exe, TargetFormat.Deb)
             packageName = "Notula"
             // macOS menolak versi bundel dengan MAJOR 0, jadi 0.x.y ditulis 1.x.y di Info.plist.
             // Nama DMG dan judul tetap memakai notulaVersion.
@@ -105,6 +109,8 @@ compose.desktop {
                     extraKeysRawXml = """
                         <key>NSMicrophoneUsageDescription</key>
                         <string>Notula merekam rapat dari mikrofon Mac. Audio disimpan dan diproses di Mac ini. / Notula records meetings from the Mac microphone. Audio stays on this Mac.</string>
+                        <key>NSLocalNetworkUsageDescription</key>
+                        <string>Notula menyinkronkan rekaman dengan HP Tuan lewat Wi-Fi yang sama, tanpa internet. / Notula syncs recordings with your phone over the same Wi-Fi, without the internet.</string>
                     """.trimIndent()
                 }
                 // Tanpa akun Apple Developer: tanda tangan ad-hoc dilakukan di CI
@@ -122,6 +128,17 @@ compose.desktop {
                 perUserInstall = true
                 dirChooser = false
                 upgradeUuid = "E7F63A6C-8747-525B-A3A3-0A16969EBBE8"
+            }
+            // Notula 0.3.0: Linux x64 (.deb untuk Ubuntu/Debian; AppImage untuk distro lain).
+            linux {
+                packageName = "notula"
+                packageVersion = notulaVersion
+                debPackageVersion = notulaVersion
+                debMaintainer = "Notula <noreply@github.com>"
+                iconFile.set(project.layout.projectDirectory.file("icons/notula-1024.png"))
+                menuGroup = "AudioVideo"
+                appCategory = "AudioVideo"
+                shortcut = true
             }
         }
     }

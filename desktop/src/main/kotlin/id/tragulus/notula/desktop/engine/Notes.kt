@@ -63,7 +63,7 @@ object Notes {
     fun appleStatus(refresh: Boolean = false): String {
         if (!refresh) appleCache?.let { return it }
         // Notula 0.2.19: Apple Intelligence hanya ada di Mac; di Windows catatan rapat memakai Qwen3 atau Gemma 3.
-        if (Platform.isWindows) return "tidak: Apple Intelligence hanya ada di Mac".also { appleCache = it }
+        if (Platform.isPc) return "tidak: Apple Intelligence hanya ada di Mac".also { appleCache = it }
         val exe = helper("notula-ai") ?: return "tidak: pembantu Apple Intelligence tidak ada di app ini".also { appleCache = it }
         val s = runCatching {
             val p = ProcessBuilder(exe.path, "status").redirectErrorStream(true).start()

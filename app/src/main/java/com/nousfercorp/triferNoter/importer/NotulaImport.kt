@@ -60,6 +60,16 @@ object NotulaImport {
                 status = RecordingStatus.SELESAI.name,
             ),
         )
+        fillChildren(db, id, doc, keep = null)
+        return id
+    }
+
+    /**
+     * Isi transkrip, nama pembicara, catatan rapat, tindak lanjut, dan catatan lapangan rekaman [id] dari [doc].
+     * 0.3.0: dipakai juga sinkron Wi-Fi; [keep] = catatan rapat lama yang kolom khusus HP-nya (tempat, masalah terbuka)
+     * dipertahankan.
+     */
+    suspend fun fillChildren(db: AppDatabase, id: Long, doc: NotulaDocument, keep: MeetingNote?) {
         val segs = doc.segments.filter { it.text.isNotBlank() }.map {
             Segment(recordingId = id, startMs = it.startMs, endMs = it.endMs, text = it.text.trim(), speaker = it.speakerId)
         }
@@ -69,14 +79,16 @@ object NotulaImport {
         }
         val n = doc.notes
         val participants = doc.speakingParticipants.map { it.name }.filter { it.isNotBlank() }.joinToString(", ")
-        if (n.summary.isNotBlank() || n.decisions.isNotEmpty() || participants.isNotBlank()) {
+        if (n.summary.isNotBlank() || n.decisions.isNotEmpty() || participants.isNotBlank() || keep != null) {
             db.meetingNoteDao().upsert(
                 MeetingNote(
                     recordingId = id,
-                    participants = participants,
+                    place = keep?.place.orEmpty(),
+                    participants = participants.ifBlank { keep?.participants.orEmpty() },
                     // 0.2.16: ringkasan dan Pembahasan per topik dari Mac (Markdown) jadi teks polos berbutir untuk HP.
                     discussion = NotesFormat.toPlain(n.summary).trim(),
                     decisions = n.decisions.filter { it.isNotBlank() }.joinToString("\n") { it.trim() },
+                    openIssues = keep?.openIssues.orEmpty(),
                 ),
             )
         }
@@ -85,19 +97,18 @@ object NotulaImport {
             ActionItem(recordingId = id, task = x.task + NotesFormat.cite(x.atMs), owner = x.owner, due = x.due, position = i)
         }
         if (actions.isNotEmpty()) db.meetingNoteDao().insertActions(actions)
-        for (f in n.fieldNotes.filter { it.text.isNotBlank() }) {
+        for (f in n.fieldNotes.filter { it.text.isNotBlank() || (it.latitude != null && it.longitude != null) }) {
             db.fieldNoteDao().insert(
                 FieldNote(
                     recordingId = id,
                     timeMs = f.atMs,
-                    kind = FieldKind.CATATAN.name,
+                    kind = if (f.latitude != null && f.longitude != null && f.text.isBlank()) FieldKind.LOKASI.name else FieldKind.CATATAN.name,
                     text = f.text.trim(),
                     latitude = f.latitude,
                     longitude = f.longitude,
                 ),
             )
         }
-        return id
     }
 
     private val dueRe = Regex("""\s*\(tenggat:\s*([^)]*)\)""", RegexOption.IGNORE_CASE)

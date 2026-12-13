@@ -1,0 +1,175 @@
+name: Build Linux
+
+# Notula 0.3.0: aplikasi desktop untuk Linux x64 (kode yang sama dengan versi Mac dan Windows). Di runner ubuntu-22.04
+# (glibc lama, supaya jalan di banyak distro): whisper.cpp v1.9.5 (CPU) sebagai libnotula_whisper.so dan varian Vulkan
+# libnotula_whisper_vk.so (bila bisa dibangun), pustaka JNI sherpa-onnx v1.13.8 (linux-x64) dari rilis resminya, dan
+# notula-llm (llama.cpp CPU) untuk catatan rapat. M4A/MP3 dibuka lewat ffmpeg yang terpasang di PC; WAV tanpa ffmpeg.
+# Paket: .deb (jpackage lewat Compose) dan AppImage (appimagetool resmi) yang bisa memperbarui dirinya sendiri.
+# Model tidak diunduh di CI. Dipanggil juga oleh rilis.yml untuk mengunggah berkas ke rilis desktop (input release_tag).
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      release_tag:
+        description: Tag rilis tujuan unggah paket (kosong = hanya artefak)
+        type: string
+        default: ''
+
+concurrency:
+  group: build-linux-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  WHISPER_TAG: v1.9.5
+  SHERPA_VER: v1.13.8
+  LLAMA_TAG: b12939
+
+jobs:
+  build-linux:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: Pasang alat build
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q cmake ninja-build fakeroot xvfb file
+          mkdir -p desktop/resources/linux-x64
+
+      - name: Bangun whisper.cpp (CPU) untuk JNI Linux
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch "$WHISPER_TAG" https://github.com/ggml-org/whisper.cpp "$RUNNER_TEMP/whisper.cpp"
+          cmake -S desktop/native -B "$RUNNER_TEMP/wbuild" -G Ninja -DCMAKE_BUILD_TYPE=Release -DWHISPER_SRC="$RUNNER_TEMP/whisper.cpp" -DJNI_INCLUDE="$JAVA_HOME/include"
+          cmake --build "$RUNNER_TEMP/wbuild" -j "$(nproc)" --target notula_whisper
+          lib=$(find "$RUNNER_TEMP/wbuild" -name 'libnotula_whisper.so' | head -1)
+          test -n "$lib"
+          cp "$lib" desktop/resources/linux-x64/
+          ldd desktop/resources/linux-x64/libnotula_whisper.so || true
+
+      - name: Bangun whisper.cpp (Vulkan) untuk JNI Linux
+        # Tidak wajib: tanpa varian ini app memakai CPU, dan uji asap menerimanya.
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y -q libvulkan-dev glslc spirv-headers || sudo apt-get install -y -q libvulkan-dev glslc
+          cmake -S desktop/native -B "$RUNNER_TEMP/wvbuild" -G Ninja -DCMAKE_BUILD_TYPE=Release -DWHISPER_SRC="$RUNNER_TEMP/whisper.cpp" -DJNI_INCLUDE="$JAVA_HOME/include" -DNOTULA_VULKAN=ON
+          cmake --build "$RUNNER_TEMP/wvbuild" -j "$(nproc)" --target notula_whisper
+          lib=$(find "$RUNNER_TEMP/wvbuild" -name 'libnotula_whisper_vk.so' | head -1)
+          test -n "$lib"
+          cp "$lib" desktop/resources/linux-x64/
+          ldd desktop/resources/linux-x64/libnotula_whisper_vk.so || true
+
+      - name: Ambil pustaka JNI sherpa-onnx (linux-x64)
+        run: |
+          set -euo pipefail
+          name="sherpa-onnx-${SHERPA_VER}-linux-x64-jni"
+          curl -fsSL -o "$RUNNER_TEMP/sherpa.tar.bz2" "https://github.com/k2-fsa/sherpa-onnx/releases/download/${SHERPA_VER}/${name}.tar.bz2"
+          mkdir -p "$RUNNER_TEMP/sherpa"
+          tar -xjf "$RUNNER_TEMP/sherpa.tar.bz2" -C "$RUNNER_TEMP/sherpa"
+          find "$RUNNER_TEMP/sherpa" -name '*.so*' -print
+          find "$RUNNER_TEMP/sherpa" -name '*.so*' \( -type f -o -type l \) -exec cp -L {} desktop/resources/linux-x64/ \;
+          for f in libsherpa-onnx-jni.so libonnxruntime.so; do
+            test -f "desktop/resources/linux-x64/$f" || { echo "::error::$f tidak ada"; exit 1; }
+          done
+          ls -l desktop/resources/linux-x64
+
+      - name: Bangun mesin catatan rapat (llama.cpp CPU)
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch "$LLAMA_TAG" https://github.com/ggml-org/llama.cpp "$RUNNER_TEMP/llama"
+          cmake -S desktop/native-llm -B "$RUNNER_TEMP/lbuild" -G Ninja -DCMAKE_BUILD_TYPE=Release -DLLAMA_SRC="$RUNNER_TEMP/llama"
+          cmake --build "$RUNNER_TEMP/lbuild" -j "$(nproc)" --target notula-llm
+          exe=$(find "$RUNNER_TEMP/lbuild" -name 'notula-llm' -type f | head -1)
+          test -n "$exe"
+          cp "$exe" desktop/resources/linux-x64/notula-llm
+          chmod +x desktop/resources/linux-x64/notula-llm
+          desktop/resources/linux-x64/notula-llm --info
+          ls -l desktop/resources/linux-x64
+
+      - name: Unit test :core
+        run: ./gradlew :core:test --stacktrace
+
+      - name: Build :desktop (termasuk uji unit)
+        run: ./gradlew :desktop:build --stacktrace
+
+      - name: Paket .deb dan app
+        run: ./gradlew :desktop:packageDeb :desktop:createDistributable --stacktrace
+
+      - name: Susun AppImage
+        run: |
+          set -euo pipefail
+          ver=$(grep -m1 'val notulaVersion' desktop/build.gradle.kts | sed -E 's/.*"(.*)".*/\1/')
+          echo "VER=$ver" >> "$GITHUB_ENV"
+          app=$(find desktop/build/compose/binaries/main/app -maxdepth 1 -mindepth 1 -type d | head -1)
+          test -n "$app"
+          echo "APP=$app" >> "$GITHUB_ENV"
+          find "$app" -name notula-llm -type f -exec chmod +x {} \;
+          dir="$RUNNER_TEMP/Notula.AppDir"
+          rm -rf "$dir"; mkdir -p "$dir"
+          cp -a "$app" "$dir/Notula"
+          cp desktop/icons/notula-1024.png "$dir/notula.png"
+          printf '%s\n' '#!/bin/sh' 'HERE="$(dirname "$(readlink -f "$0")")"' 'exec "$HERE/Notula/bin/Notula" "$@"' > "$dir/AppRun"
+          chmod +x "$dir/AppRun"
+          printf '%s\n' '[Desktop Entry]' 'Type=Application' 'Name=Notula' 'Comment=Rekam rapat dan transkripsi offline' \
+            'Exec=Notula %F' 'Icon=notula' 'Categories=AudioVideo;Audio;Office;' 'Terminal=false' > "$dir/notula.desktop"
+          curl -fsSL -o "$RUNNER_TEMP/appimagetool" https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+          chmod +x "$RUNNER_TEMP/appimagetool"
+          mkdir -p dist
+          ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 "$RUNNER_TEMP/appimagetool" --no-appstream "$dir" "dist/notula-linux-$ver.AppImage"
+          deb=$(find desktop/build/compose/binaries/main/deb -name '*.deb' | head -1)
+          test -n "$deb"
+          cp "$deb" "dist/notula-linux-$ver.deb"
+          ls -l dist
+
+      - name: Uji asap app hasil paket
+        run: |
+          set -euo pipefail
+          for f in libnotula_whisper.so libsherpa-onnx-jni.so libonnxruntime.so notula-llm; do
+            test -n "$(find "$APP" -name "$f" | head -1)" || { echo "::error::$f tidak ada di app"; exit 1; }
+          done
+          python3 -c "
+          import math, struct, wave
+          w = wave.open('$RUNNER_TEMP/nada.wav', 'wb'); w.setnchannels(2); w.setsampwidth(2); w.setframerate(44100)
+          w.writeframes(b''.join(struct.pack('<hh', v, v) for v in (int(8000 * math.sin(2 * math.pi * 440 * i / 44100)) for i in range(44100 * 3))))
+          w.close()"
+          xvfb-run -a "$APP/bin/Notula" --selftest "$RUNNER_TEMP/nada.wav" | tee "$RUNNER_TEMP/selftest.txt"
+          grep -q "SELFTEST LULUS" "$RUNNER_TEMP/selftest.txt"
+          # AppImage dijalankan juga, supaya AppRun dan susunannya ikut teruji.
+          APPIMAGE_EXTRACT_AND_RUN=1 xvfb-run -a "dist/notula-linux-$VER.AppImage" --selftest "$RUNNER_TEMP/nada.wav" | tail -5
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: notula-linux
+          path: |
+            dist/*.AppImage
+            dist/*.deb
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Unggah paket ke rilis
+        if: inputs.release_tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          test "desktop-v${VER}" = "$TAG" || { echo "::error::Versi Linux ${VER} tidak sama dengan tag ${TAG}"; exit 1; }
+          for f in "dist/notula-linux-${VER}.AppImage" "dist/notula-linux-${VER}.deb"; do
+            gh release upload "$TAG" "$f" --repo "$GITHUB_REPOSITORY" --clobber
+            echo "SHA-256 $(basename "$f"): $(sha256sum "$f" | cut -d' ' -f1)"
+          done

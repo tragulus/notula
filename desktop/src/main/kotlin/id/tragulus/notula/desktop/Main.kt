@@ -93,6 +93,7 @@ import id.tragulus.notula.desktop.engine.Recorder
 import id.tragulus.notula.desktop.engine.Recording
 import id.tragulus.notula.desktop.engine.SelfTest
 import id.tragulus.notula.desktop.engine.NativeLibs
+import id.tragulus.notula.desktop.engine.DeskSync
 import id.tragulus.notula.desktop.engine.Settings
 import id.tragulus.notula.desktop.engine.WhisperMac
 import id.tragulus.notula.desktop.engine.Update
@@ -146,6 +147,13 @@ private fun notulaApp() = application {
         recordings.addAll(Library.loadAll())
         Jobs.onChanged = { SwingUtilities.invokeLater { docTick++ } }
         Jobs.resumeAfterStart(recordings.toList())
+        // Notula 0.3.0: sinkron Wi-Fi dengan HP. Perubahan dari HP masuk ke daftar rekaman di layar.
+        DeskSync.list = { recordings.toList() }
+        DeskSync.onAdded = { r -> SwingUtilities.invokeAndWait { if (recordings.none { it.id == r.id }) recordings.add(0, r); docTick++ } }
+        DeskSync.onRemoved = { id -> SwingUtilities.invokeAndWait { recordings.removeAll { it.id == id }; docTick++ } }
+        DeskSync.onChanged = { _ -> SwingUtilities.invokeLater { docTick++ } }
+        DeskSync.onEvent = { m -> if (m.isNotBlank()) SwingUtilities.invokeLater { notice = m } }
+        DeskSync.startIfPaired()
         // Periksa Apple Intelligence sekali di latar, agar tombol catatan tahu mesin yang akan dipakai.
         thread(name = "notula-apple", isDaemon = true) { Notes.appleStatus(); SwingUtilities.invokeLater { docTick++ } }
         true
@@ -207,8 +215,12 @@ private fun notulaApp() = application {
                 }
             }.onSuccess {
                 SwingUtilities.invokeLater {
-                    updateState = if (Platform.isWindows) "Penginstal dibuka. Notula ditutup agar pembaruan bisa dipasang."
-                    else "DMG dibuka. Tutup Notula, lalu seret Notula ke Applications (Ganti)."
+                    updateState = when {
+                        Platform.isWindows -> "Penginstal dibuka. Notula ditutup agar pembaruan bisa dipasang."
+                        Platform.isLinux && a.name.endsWith(".AppImage") -> "Pembaruan terpasang. Tutup dan buka lagi Notula."
+                        Platform.isLinux -> "Paket .deb dibuka di pemasang aplikasi. Pasang, lalu buka lagi Notula."
+                        else -> "DMG dibuka. Tutup Notula, lalu seret Notula ke Applications (Ganti)."
+                    }
                 }
                 // Notula 0.2.19 (Windows): penginstal tidak bisa mengganti berkas yang sedang dipakai, jadi Notula
                 // menutup diri setelah penginstal terbuka. Rekaman yang berjalan disimpan dulu oleh closeForExit.
@@ -357,7 +369,7 @@ private fun notulaApp() = application {
         if (traySupported) {
             val ink = if (dark) Color.White else Color.Black
             Tray(
-                icon = remember(recState, dark) { TrayLogo(recState == Recorder.State.RECORDING, ink, tile = Platform.isWindows) },
+                icon = remember(recState, dark) { TrayLogo(recState == Recorder.State.RECORDING, ink, tile = Platform.isPc) },
                 tooltip = if (recState != Recorder.State.IDLE) tr("Notula merekam ${formatTimestamp(recMs)}", "Notula recording ${formatTimestamp(recMs)}") else "Notula",
                 onAction = { mainVisible = true; mainWindow?.toFront() },
                 menu = {
@@ -1101,11 +1113,11 @@ private fun SettingsWindow(
 
                 SectionTitle(tr("Model suara", "Speech models"))
                 Text(tr("Model Rapikan", "Refine model"), style = MaterialTheme.typography.bodyLarge)
-                Hint(if (Platform.isWindows && NativeLibs.whisperOnGpu) tr("Di PC ini keduanya berjalan di GPU (Vulkan). Paling teliti (Whisper large-v3-turbo) dianjurkan bila kartu grafis punya memori ±2 GB; Cepat (Whisper medium) sama dengan Transkrip.", "On this PC both run on the GPU (Vulkan). Most accurate (Whisper large-v3-turbo) is recommended if the graphics card has ±2 GB of memory; Fast (Whisper medium) is the same as Transcribe.") else if (Platform.isWindows) tr("Di PC ini keduanya berjalan di CPU. Cepat (Whisper medium) dianjurkan; Paling teliti (Whisper large-v3-turbo) lebih lambat.", "On this PC both run on the CPU. Fast (Whisper medium) is recommended; Most accurate (Whisper large-v3-turbo) is slower.") else tr("Di Mac keduanya berjalan di GPU. Paling teliti (Whisper large-v3-turbo) dianjurkan; Cepat (Whisper medium) sama dengan Transkrip.", "On the Mac both run on the GPU. Most accurate (Whisper large-v3-turbo) is recommended; Fast (Whisper medium) is the same as Transcribe."))
+                Hint(if (Platform.isPc && NativeLibs.whisperOnGpu) tr("Di PC ini keduanya berjalan di GPU (Vulkan). Paling teliti (Whisper large-v3-turbo) dianjurkan bila kartu grafis punya memori ±2 GB; Cepat (Whisper medium) sama dengan Transkrip.", "On this PC both run on the GPU (Vulkan). Most accurate (Whisper large-v3-turbo) is recommended if the graphics card has ±2 GB of memory; Fast (Whisper medium) is the same as Transcribe.") else if (Platform.isPc) tr("Di PC ini keduanya berjalan di CPU. Cepat (Whisper medium) dianjurkan; Paling teliti (Whisper large-v3-turbo) lebih lambat.", "On this PC both run on the CPU. Fast (Whisper medium) is recommended; Most accurate (Whisper large-v3-turbo) is slower.") else tr("Di Mac keduanya berjalan di GPU. Paling teliti (Whisper large-v3-turbo) dianjurkan; Cepat (Whisper medium) sama dengan Transkrip.", "On the Mac both run on the GPU. Most accurate (Whisper large-v3-turbo) is recommended; Fast (Whisper medium) is the same as Transcribe."))
                 Segmented(listOf(MacModel.FAST.id to tr("Cepat", "Fast"), MacModel.ACCURATE.id to tr("Paling teliti", "Most accurate")), refineModel) {
                     refineModel = it; Settings.refineModel = it
                 }
-                if (Platform.isWindows) {
+                if (Platform.isPc) {
                     Text(tr("Akselerasi GPU", "GPU acceleration"), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 6.dp))
                     Hint(gpuStatusText(gpuOn))
                     Segmented(listOf("on" to tr("Pakai GPU (Vulkan)", "Use GPU (Vulkan)"), "off" to tr("Hanya CPU", "CPU only")), if (gpuOn) "on" else "off") {
@@ -1126,11 +1138,14 @@ private fun SettingsWindow(
                 Segmented(Notes.Engine.entries.filter { it != Notes.Engine.APPLE || Platform.isMac }.map { it.id to it.label }, notesEngine) { notesEngine = it; Settings.notesEngine = it }
                 Text(tr("Bahasa catatan rapat", "Meeting notes language"), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 6.dp))
                 Segmented(listOf("id" to "Indonesia", "en" to "English"), notesLang) { notesLang = it; Settings.notesLanguage = it }
-                if (Platform.isWindows) Hint(tr("Otomatis memakai Qwen3 4B (±2,5 GB, diunduh sekali). Gemma 3 4B pilihan lain dengan ukuran serupa. Keduanya berjalan di CPU.", "Automatic uses Qwen3 4B (±2.5 GB, downloaded once). Gemma 3 4B is another option of similar size. Both run on the CPU."))
+                if (Platform.isPc) Hint(tr("Otomatis memakai Qwen3 4B (±2,5 GB, diunduh sekali). Gemma 3 4B pilihan lain dengan ukuran serupa. Keduanya berjalan di CPU.", "Automatic uses Qwen3 4B (±2.5 GB, downloaded once). Gemma 3 4B is another option of similar size. Both run on the CPU."))
                 else Hint(
                     "Apple Intelligence: " + (apple?.let { Notes.appleReadable(it) } ?: tr("memeriksa…", "checking…")) + "\n" +
                         tr("Otomatis memakai Apple Intelligence bila tersedia dan mendukung bahasa Indonesia; bila tidak, Qwen3 4B (±2,5 GB, diunduh sekali). Gemma 3 4B pilihan lain dengan ukuran serupa.", "Automatic uses Apple Intelligence when available and it supports Indonesian; otherwise Qwen3 4B (±2.5 GB, downloaded once). Gemma 3 4B is another option of similar size."),
                 )
+                Divider()
+
+                PhoneSyncSection()
                 Divider()
 
                 SectionTitle(tr("Ruang simpan", "Storage"))
@@ -1188,7 +1203,7 @@ private fun SettingsWindow(
                     LogoTile(40.dp)
                     Column {
                         Text("Notula ${Paths.version}", style = MaterialTheme.typography.titleMedium)
-                        Hint(if (Platform.isWindows) tr("untuk Windows (x64)", "for Windows (x64)") else tr("untuk Mac (Apple Silicon)", "for Mac (Apple Silicon)"))
+                        Hint(if (Platform.isWindows) tr("untuk Windows (x64)", "for Windows (x64)") else if (Platform.isLinux) tr("untuk Linux (x64)", "for Linux (x64)") else tr("untuk Mac (Apple Silicon)", "for Mac (Apple Silicon)"))
                     }
                 }
                 Hint(

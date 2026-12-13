@@ -25,21 +25,22 @@ object SelfTest {
         }
         println("Notula ${Paths.version} selftest; resources=${NativeLibs.dir}")
         // 0.2.20: di Windows varian Vulkan ikut dibundel; dimuat bila mesin punya pemuat Vulkan, selain itu varian CPU.
-        if (Platform.isWindows) step("whisper Vulkan dll") {
-            check(NativeLibs.available("notula_whisper_vk")) { "notula_whisper_vk.dll tidak ada di app" }
+        if (Platform.isPc) step("whisper Vulkan") {
+            if (!NativeLibs.available("notula_whisper_vk") && Platform.isLinux) return@step "tidak dibundel; CPU dipakai"
+            check(NativeLibs.available("notula_whisper_vk")) { "notula_whisper_vk tidak ada di app" }
             "ada; pemuat Vulkan di mesin ini: ${if (Platform.vulkanLoader) "ada" else "tidak ada"}"
         }
-        step("whisper ${if (Platform.isWindows) "dll" else "dylib"}") { NativeLibs.loadWhisper(); "termuat (${NativeLibs.whisperVariant})" }
+        step("whisper ${Platform.libName("").substringAfterLast('.')}") { NativeLibs.loadWhisper(); "termuat (${NativeLibs.whisperVariant})" }
         step("whisper JNI") {
             // Model tidak ada: nativeInit harus mengembalikan 0 dengan rapi (bukan UnsatisfiedLinkError / crash).
             val e = runCatching { WhisperMac(File("/tmp/tidak-ada.bin").path) }.exceptionOrNull()
             check(e is IllegalStateException) { "diharapkan IllegalStateException, dapat $e" }
             "nativeInit tersambung"
         }
-        step("sherpa-onnx ${if (Platform.isWindows) "dll" else "dylib"}") { NativeLibs.load("sherpa-onnx-jni"); "termuat" }
+        step("sherpa-onnx ${Platform.libName("").substringAfterLast('.')}") { NativeLibs.load("sherpa-onnx-jni"); "termuat" }
         // Notula Mac 0.2.15: kedua pembantu catatan rapat ikut terbundel dan bisa dijalankan. Model bahasa tidak diunduh
         // di CI, jadi mutu dan kecepatan catatan tidak diuji di sini.
-        step("notula-llm (llama.cpp ${if (Platform.isWindows) "CPU" else "Metal"})") {
+        step("notula-llm (llama.cpp ${if (Platform.isPc) "CPU" else "Metal"})") {
             val exe = Notes.helper("notula-llm") ?: error("tidak ada di bundel")
             check(exe.canExecute()) { "tidak bisa dijalankan" }
             // 0.2.16: sekaligus memeriksa tata bahasa GBNF catatan rapat dengan pengurai llama.cpp yang dibundel.
@@ -55,8 +56,17 @@ object SelfTest {
             check(exe.canExecute()) { "tidak bisa dijalankan" }
             Notes.appleStatus(refresh = true).also { check(it.startsWith("tersedia") || it.startsWith("tidak")) { "jawaban aneh: $it" } }
         }
+        // 0.3.0: kode QR pasangan HP dari app hasil paket (ZXing ikut terbundel).
+        step("kode QR pasangan") {
+            val img = id.tragulus.notula.desktop.QrCode.image("notula-pair://?v=1&id=uji&port=47321")
+            check(img.width > 100) { "gambar terlalu kecil" }
+            "${img.width} px"
+        }
         step("perbandingan versi") {
-            check(Update.compare("0.2.20", "0.2.19") > 0 && Update.compare("0.2.9", "0.2.10") < 0 && Update.compare("v1.0", "1.0.0") == 0)
+            check(Update.compare("0.3.0", "0.2.20") > 0 && Update.compare("0.2.9", "0.2.10") < 0 && Update.compare("v1.0", "1.0.0") == 0)
+            // 0.3.0: kanal komputer membaca desktop-v* (dan tag lama v*), tidak pernah android-v*.
+            check(Update.newestOwn(listOf("android-v0.9.0", "desktop-v0.3.1", "v0.3.0", "desktop-v0.3.10")) == "desktop-v0.3.10")
+            check(Update.newestOwn(listOf("android-v0.4.0")) == null)
             "benar"
         }
         step("transkrip live (tanpa model)") {
