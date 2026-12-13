@@ -87,6 +87,7 @@ import id.tragulus.notula.desktop.engine.MacModel
 import id.tragulus.notula.desktop.engine.Notes
 import id.tragulus.notula.desktop.engine.Paths
 import id.tragulus.notula.desktop.engine.Player
+import id.tragulus.notula.desktop.engine.LiveTranscript
 import id.tragulus.notula.desktop.engine.Recorder
 import id.tragulus.notula.desktop.engine.Recording
 import id.tragulus.notula.desktop.engine.SelfTest
@@ -240,6 +241,12 @@ private fun notulaApp() = application {
     var recMs by remember { mutableStateOf(0L) }
     var recLevels by remember { mutableStateOf(FloatArray(40)) }
     var recWarning by remember { mutableStateOf<String?>(null) }
+    // 0.2.17: transkrip live saat merekam.
+    var liveVersion by remember { mutableStateOf(-1) }
+    var liveLines by remember { mutableStateOf<List<LiveTranscript.Line>>(emptyList()) }
+    var livePartial by remember { mutableStateOf("") }
+    var liveStatus by remember { mutableStateOf(LiveTranscript.Status.OFF) }
+    var liveLag by remember { mutableStateOf(0L) }
     val traySupported = remember { runCatching { androidx.compose.ui.window.isTraySupported }.getOrDefault(false) }
     LaunchedEffect(Unit) {
         while (true) {
@@ -247,6 +254,13 @@ private fun notulaApp() = application {
             recMs = Recorder.elapsedMs
             recWarning = Recorder.warning
             if (recState != Recorder.State.IDLE) recLevels = Recorder.levels()
+            if (LiveTranscript.version != liveVersion) {
+                liveVersion = LiveTranscript.version
+                liveLines = LiveTranscript.lines.toList()
+                livePartial = LiveTranscript.partial
+                liveStatus = LiveTranscript.status
+            }
+            liveLag = LiveTranscript.lagMs
             delay(if (recState == Recorder.State.IDLE) 400 else 80)
         }
     }
@@ -269,7 +283,7 @@ private fun notulaApp() = application {
 
     fun startRecording() {
         runCatching { Recorder.start() }
-            .onSuccess { pillVisible = true; recState = Recorder.state }
+            .onSuccess { pillVisible = true; recState = Recorder.state; go(Page.Live) }
             .onFailure { e ->
                 Log.write("rekam", "gagal mulai: ${e.message}")
                 message = tr(
@@ -284,17 +298,26 @@ private fun notulaApp() = application {
         recState = Recorder.State.IDLE
         pillVisible = false
         if (wav == null) return
-        notice = tr("Menyimpan rekaman…", "Saving the recording…")
+        notice = tr("Menyimpan rekaman dan menyelesaikan transkrip live…", "Saving the recording and finishing the live transcript…")
         thread(name = "notula-rekam-simpan") {
+            // 0.2.17: sisa antrean transkrip live dituntaskan dulu; hasilnya jadi transkrip rekaman seperti di HP.
+            val live = runCatching { LiveTranscript.finish() }.getOrElse { LiveTranscript.Result(emptyList(), false) }
             runCatching { Library.import(wav) }
                 .onSuccess { rec ->
                     wav.delete()
+                    if (live.segments.isNotEmpty()) runCatching { rec.update { it.copy(segments = live.segments) } }
                     SwingUtilities.invokeLater {
                         recordings.add(0, rec)
                         go(Page.Rec(rec.id)); tab = 0
+                        backStack.removeAll { it == Page.Live }
                         mainVisible = true
-                        notice = tr("Rekaman tersimpan. Transkrip dimulai.", "Recording saved. Transcription started.")
-                        Jobs.enqueue(rec, JobKind.TRANSCRIBE)
+                        docTick++
+                        if (live.complete) {
+                            notice = tr("Rekaman dan transkrip live tersimpan.", "Recording and live transcript saved.")
+                        } else {
+                            notice = tr("Rekaman tersimpan. Transkrip dimulai.", "Recording saved. Transcription started.")
+                            Jobs.enqueue(rec, JobKind.TRANSCRIBE)
+                        }
                     }
                 }
                 .onFailure { e -> SwingUtilities.invokeLater { notice = ""; message = tr("Rekaman gagal diimpor: ${e.message}", "Couldn't import the recording: ${e.message}") } }
@@ -359,9 +382,11 @@ private fun notulaApp() = application {
         if (pillVisible) {
             val screen = remember { java.awt.Toolkit.getDefaultToolkit().screenSize }
             val pillState = rememberWindowState(
-                width = 380.dp, height = 64.dp,
-                position = WindowPosition((screen.width - 420).dp, 44.dp),
+                width = 400.dp, height = 64.dp,
+                position = WindowPosition((screen.width - 440).dp, 44.dp),
             )
+            val pillHasText = livePartial.isNotBlank() || liveLines.isNotEmpty()
+            LaunchedEffect(pillHasText) { pillState.size = DpSize(400.dp, if (pillHasText) 128.dp else 64.dp) }
             Window(
                 onCloseRequest = { pillVisible = false },
                 state = pillState,
@@ -378,6 +403,8 @@ private fun notulaApp() = application {
                     onStop = ::stopRecording,
                     onOpenMain = { mainVisible = true; mainWindow?.toFront() },
                     onHide = { pillVisible = false },
+                    liveText = livePartial.ifBlank { liveLines.lastOrNull()?.text.orEmpty() },
+                    liveIsPartial = livePartial.isNotBlank(),
                 )
             }
         }
@@ -488,6 +515,7 @@ private fun notulaApp() = application {
                                 onHide = { sidebarOpen = false },
                                 onSettings = { showSettings = true },
                                 modifier = Modifier.width(if (narrow) 230.dp else 272.dp).fillMaxHeight(),
+                                recording = recState != Recorder.State.IDLE,
                             )
                             VerticalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                         }
@@ -510,6 +538,7 @@ private fun notulaApp() = application {
                                 title = when (page) {
                                     Page.All -> tr("Semua berkas", "All files")
                                     Page.Jobs -> tr("Proses", "Jobs")
+                                    Page.Live -> tr("Rekaman baru", "New recording")
                                     is Page.Rec -> doc?.meta?.title ?: ""
                                 },
                                 sidebarOpen = showSidebar,
@@ -524,6 +553,7 @@ private fun notulaApp() = application {
                                 when (val p = page) {
                                     Page.All -> AllFilesPage(recordings, job, docTick) { go(Page.Rec(it.id)); tab = 0 }
                                     Page.Jobs -> JobsPage(recordings, job) { go(Page.Rec(it.id)); tab = 0 }
+                                    Page.Live -> LivePage(recState, recMs, liveLines, livePartial, liveStatus, liveLag, LiveTranscript.error)
                                     is Page.Rec -> if (selected == null || doc == null) {
                                         CenteredColumn { Text(tr("Rekaman tidak ditemukan.", "Recording not found."), modifier = Modifier.padding(top = 12.dp)) }
                                     } else {

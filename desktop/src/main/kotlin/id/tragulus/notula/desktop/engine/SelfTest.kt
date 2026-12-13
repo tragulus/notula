@@ -51,8 +51,18 @@ object SelfTest {
             Notes.appleStatus(refresh = true).also { check(it.startsWith("tersedia") || it.startsWith("tidak")) { "jawaban aneh: $it" } }
         }
         step("perbandingan versi") {
-            check(Update.compare("0.2.16", "0.2.15") > 0 && Update.compare("0.2.9", "0.2.10") < 0 && Update.compare("v1.0", "1.0.0") == 0)
+            check(Update.compare("0.2.17", "0.2.16") > 0 && Update.compare("0.2.9", "0.2.10") < 0 && Update.compare("v1.0", "1.0.0") == 0)
             "benar"
+        }
+        step("transkrip live (tanpa model)") {
+            // 0.2.17: di mesin CI model Cepat tidak terpasang; live harus mundur dengan rapi, transkrip penuh dipakai.
+            if (MacModel.FAST.installed) return@step "model terpasang, dilewati"
+            LiveTranscript.start(48_000)
+            check(LiveTranscript.status == LiveTranscript.Status.NO_MODEL) { "status ${LiveTranscript.status}" }
+            LiveTranscript.feed(ByteArray(9_600), 9_600)
+            val r = LiveTranscript.finish()
+            check(!r.complete && r.segments.isEmpty()) { "hasil tak terduga" }
+            "mundur ke transkrip penuh"
         }
         args.firstOrNull()?.let { path ->
             step("konversi ${File(path).extension}") {

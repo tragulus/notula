@@ -86,6 +86,8 @@ object Recorder {
         l.start()
         state = State.RECORDING
         Log.write("rekam", "mulai: $r Hz, ${l.format}")
+        // 0.2.17: transkrip live seperti di HP.
+        runCatching { LiveTranscript.start(r) }.onFailure { Log.write("live", "tidak bisa mulai: ${it.message}") }
         worker = Thread({ loop(l, r) }, "notula-rekam").apply { isDaemon = true; start() }
     }
 
@@ -99,6 +101,7 @@ object Recorder {
             if (n <= 0) { if (stopping) break; Thread.sleep(10); continue }
             if (state == State.PAUSED) continue
             try { out?.write(buf, 0, n) } catch (e: Throwable) { warning = "Gagal menulis rekaman: ${e.message}"; break }
+            LiveTranscript.feed(buf, n)
             var sum = 0.0
             var nonZero = false
             val bb = ByteBuffer.wrap(buf, 0, n).order(ByteOrder.LITTLE_ENDIAN)
@@ -172,6 +175,7 @@ object Recorder {
         stopping = true
         runCatching { line?.stop(); line?.close() }
         runCatching { out?.flush(); out?.close() }
+        runCatching { LiveTranscript.cancel() }
     }
 
     private val nameFormat = SimpleDateFormat("d MMM yyyy HH.mm", Locale.forLanguageTag("id-ID"))

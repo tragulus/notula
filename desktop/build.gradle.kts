@@ -2,7 +2,7 @@
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 
 // Versi Mac mengikuti versi Android agar format berkas cocok (rencana Mac). Dibaca juga oleh build-mac.yml.
-val notulaVersion = "0.2.16"
+val notulaVersion = "0.2.17"
 
 plugins {
     alias(libs.plugins.kotlin.jvm)

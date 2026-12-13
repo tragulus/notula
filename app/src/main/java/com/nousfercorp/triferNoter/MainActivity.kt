@@ -17,6 +17,12 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.rememberDrawerState
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.navigation.compose.currentBackStackEntryAsState
+import com.nousfercorp.triferNoter.ui.drawer.AppDrawer
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.res.stringResource
@@ -157,6 +163,57 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
+                fun recordClick() {
+                    when {
+                        RecordingController.state.value.phase != Phase.IDLE ->
+                            navController.navigate(ROUTE_RECORD) { launchSingleTop = true }
+                        hasMic() -> startAndOpen()
+                        else -> permissionLauncher.launch(requiredPermissions())
+                    }
+                }
+                fun importClick() {
+                    if (modelState is ModelState.Ready) {
+                        importLauncher.launch(arrayOf("audio/*", "video/*", "application/ogg", "application/octet-stream", "application/zip"))
+                    } else {
+                        Toast.makeText(this@MainActivity, R.string.import_need_model, Toast.LENGTH_LONG).show()
+                    }
+                }
+
+                // Notula 0.2.17: laci samping ala Claude Duet (daftar berkas per tanggal), dibuka dengan geser atau tombol menu.
+                val drawerState = rememberDrawerState(DrawerValue.Closed)
+                val drawerScope = rememberCoroutineScope()
+                val backEntry by navController.currentBackStackEntryAsState()
+                val route = backEntry?.destination?.route
+                val currentDetailId = if (route?.startsWith(ROUTE_DETAIL) == true) backEntry?.arguments?.getLong("id") else null
+                val drawerVm: HomeViewModel = viewModel(key = "drawer", factory = HomeViewModel.Factory(container.recordings))
+                val drawerRecs by drawerVm.recordings.collectAsState()
+                val drawerJobs by ImportController.progress.collectAsState()
+                val drawerRec by RecordingController.state.collectAsState()
+                fun openDrawer() { drawerScope.launch { drawerState.open() } }
+                fun fromDrawer(block: () -> Unit) { drawerScope.launch { drawerState.close() }; block() }
+
+                ModalNavigationDrawer(
+                    drawerState = drawerState,
+                    gesturesEnabled = drawerState.isOpen || route == ROUTE_HOME,
+                    drawerContent = {
+                        AppDrawer(
+                            recordings = drawerRecs,
+                            jobs = drawerJobs,
+                            currentId = currentDetailId,
+                            allSelected = route == ROUTE_HOME,
+                            isRecording = drawerRec.phase != Phase.IDLE,
+                            onAll = { fromDrawer { navController.popBackStack(ROUTE_HOME, inclusive = false) } },
+                            onSearch = { fromDrawer { navController.navigate(ROUTE_SEARCH) { launchSingleTop = true } } },
+                            onOpen = { id ->
+                                fromDrawer {
+                                    navController.navigate("$ROUTE_DETAIL/$id") { popUpTo(ROUTE_HOME) }
+                                }
+                            },
+                            onRecording = { fromDrawer { navController.navigate(ROUTE_RECORD) { launchSingleTop = true } } },
+                            onSettings = { fromDrawer { navController.navigate(ROUTE_SETTINGS) { launchSingleTop = true } } },
+                        )
+                    },
+                ) {
                 NavHost(navController = navController, startDestination = ROUTE_HOME) {
                     composable(ROUTE_HOME) {
                         val vm: HomeViewModel = viewModel(
@@ -167,25 +224,13 @@ class MainActivity : ComponentActivity() {
                             micDenied = micDenied,
                             onOpenRecording = { id -> navController.navigate("$ROUTE_DETAIL/$id") },
                             modelState = modelState,
-                            onImportClick = {
-                                if (modelState is ModelState.Ready) {
-                                    importLauncher.launch(arrayOf("audio/*", "video/*", "application/ogg", "application/octet-stream", "application/zip"))
-                                } else {
-                                    Toast.makeText(this@MainActivity, R.string.import_need_model, Toast.LENGTH_LONG).show()
-                                }
-                            },
+                            onImportClick = ::importClick,
                             onCancelImport = { id ->
                                 Jobs.cancel(this@MainActivity, id, ImportController.progress.value[id]?.kind ?: JobKind.TRANSCRIBE)
                             },
                             onDownloadModel = { container.appScope.launch { container.modelStore.download() } },
-                            onRecordClick = {
-                                when {
-                                    RecordingController.state.value.phase != Phase.IDLE ->
-                                        navController.navigate(ROUTE_RECORD) { launchSingleTop = true }
-                                    hasMic() -> startAndOpen()
-                                    else -> permissionLauncher.launch(requiredPermissions())
-                                }
-                            },
+                            onRecordClick = ::recordClick,
+                            onOpenDrawer = ::openDrawer,
                             onOpenAbout = { navController.navigate(ROUTE_SETTINGS) { launchSingleTop = true } },
                             onOpenSettings = { openAppPermissions() },
                             onOpenSearch = { navController.navigate(ROUTE_SEARCH) { launchSingleTop = true } },
@@ -228,6 +273,9 @@ class MainActivity : ComponentActivity() {
                         DetailScreen(
                             viewModel = vm,
                             onBack = { navController.popBackStack() },
+                            onOpenDrawer = ::openDrawer,
+                            onRecordClick = ::recordClick,
+                            onImportClick = ::importClick,
                             whisperState = whisperState,
                             onDownloadWhisper = { container.appScope.launch { activeWhisper.download() } },
                             onRefine = {
@@ -372,6 +420,7 @@ class MainActivity : ComponentActivity() {
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
+                }
                 }
 
                 if (askBattery) {

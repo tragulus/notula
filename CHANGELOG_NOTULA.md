@@ -5,6 +5,33 @@ Nousfercorp (rilis 1.3, lisensi Apache-2.0). Lisensi dan atribusi asli dipertaha
 lihat `LICENSE`, `NOTICE`, dan layar Tentang/kredit di dalam aplikasi. Berkas ini mencatat
 perubahan yang dibuat di fork ini, sesuai ketentuan Apache License 2.0.
 
+## 0.2.17 — Transkrip live di Mac dan tampilan HP ala Claude Duet (13 Desember 2026)
+
+Versi 0.2.17 (versionCode 21). Satu rilis untuk HP dan Mac.
+
+### Mac: transkrip live saat merekam
+- Saat merekam di Mac, teks kini muncul langsung seperti di HP. Halaman "Rekaman baru" di jendela utama menampilkan
+  kalimat yang sudah jadi dan teks sementara (abu-abu, miring) untuk bagian yang sedang diucapkan. Pil perekam melayang
+  menampilkan kalimat terakhir secara ringkas di bawahnya. Bilah samping punya baris "Sedang merekam".
+- Suara dipotong di jeda bicara (paling lama 15 detik per potongan) lalu ditranskrip dengan Whisper model Cepat di GPU
+  Mac, memakai bahasa rapat dari Pengaturan (Indonesia, Inggris, atau otomatis untuk rapat campuran). Perekaman tidak
+  pernah menunggu mesin; bila mesin tertinggal, antrean dikejar dan terlihat sebagai "Mengejar … dtk".
+- Setelah Berhenti, sisa antrean dituntaskan dan transkrip live disimpan sebagai transkrip rekaman, jadi Transkrip penuh
+  tidak perlu diulang. Bila model Cepat belum terpasang atau transkrip live tidak lengkap, Transkrip penuh berjalan
+  seperti biasa setelah rekaman disimpan.
+- Mesin Whisper kini punya tombol batal per model, sehingga transkrip live dan antrean proses tidak saling membatalkan.
+
+### HP: tampilan ala Claude Duet (selaras dengan Mac)
+- Laci samping (tombol menu di kiri atas, atau geser dari kiri di Beranda): kotak cari, Semua berkas, Sedang merekam,
+  daftar rekaman per tanggal dengan persentase proses, dan baris bawah berisi jumlah rekaman serta Pengaturan.
+- Layar rekaman: judul di bilah atas, tab membulat Transkrip | Catatan rapat | Ringkasan, dan teks transkrip dalam
+  gelembung membulat. Tab Ringkasan baru berisi durasi, jumlah pembicara, jumlah tindak lanjut, ringkasan pembahasan dan
+  keputusan, serta lama bicara tiap pembicara.
+- Bilah bawah melayang: tombol impor (+), pemutar ringkas (di layar rekaman) atau keterangan (di Beranda), dan tombol
+  rekam merah. Pengaturan dibuka dari tombol roda gigi di Beranda atau dari laci.
+- Logo, warna, dan tombol tetap. Mode proses, lanjutkan dari titik simpan, Cek Pembaruan, Rapikan, Kenali pembicara,
+  Kirim ke AI, dan Ekspor tetap ada.
+
 ## 0.2.16 — Catatan rapat rapi, tampilan Mac baru, dan dua bahasa (12 Desember 2026)
 
 Versi 0.2.16 (versionCode 20). Catatan rapat di Mac kini tersusun seperti dokumen Markdown yang rapi, dan susunan yang

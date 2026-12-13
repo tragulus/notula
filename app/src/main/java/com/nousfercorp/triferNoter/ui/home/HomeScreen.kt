@@ -58,6 +58,7 @@ import com.nousfercorp.triferNoter.asr.ModelState
 import com.nousfercorp.triferNoter.data.db.Recording
 import com.nousfercorp.triferNoter.data.db.RecordingStatus
 import com.nousfercorp.triferNoter.importer.ImportController
+import com.nousfercorp.triferNoter.ui.components.FloatingBar
 import com.nousfercorp.triferNoter.importer.JobKind
 import com.nousfercorp.triferNoter.importer.JobState
 import com.nousfercorp.triferNoter.recording.Phase
@@ -92,6 +93,7 @@ fun HomeScreen(
     onCancelImport: (Long) -> Unit,
     modifier: Modifier = Modifier,
     onOpenSearch: () -> Unit = {},
+    onOpenDrawer: () -> Unit = {},
 ) {
     val recordings by viewModel.recordings.collectAsState()
     val jobs by ImportController.progress.collectAsState()
@@ -116,6 +118,7 @@ fun HomeScreen(
         onRequestDelete = { toDelete = it },
         modifier = modifier,
         onOpenSearch = onOpenSearch,
+        onOpenDrawer = onOpenDrawer,
     )
 
     toDelete?.let { target ->
@@ -157,16 +160,29 @@ fun HomeContent(
     modifier: Modifier = Modifier,
     nowMs: Long = System.currentTimeMillis(),
     onOpenSearch: () -> Unit = {},
+    onOpenDrawer: () -> Unit = {},
 ) {
     Scaffold(
         modifier = modifier,
         containerColor = MaterialTheme.colorScheme.background,
+        // Notula 0.2.17: bilah bawah melayang ala Claude Duet (impor, keterangan, rekam).
         bottomBar = {
-            HomeBottomBar(
-                isRecording = isRecording,
-                onRecordClick = onRecordClick,
-                onOpenAbout = onOpenAbout,
-            )
+            FloatingBar(isRecording = isRecording, onImport = onImportClick, onRecord = onRecordClick) {
+                Column {
+                    Text(
+                        stringResource(if (isRecording) R.string.home_recording_now else R.string.bar_record_hint),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = if (isRecording) TriferTheme.extra.recording else MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                    )
+                    Text(
+                        stringResource(R.string.bar_import_hint),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
+            }
         },
     ) { innerPadding ->
         LazyColumn(
@@ -180,7 +196,8 @@ fun HomeContent(
                 HomeHeader(
                     count = recordings.size,
                     totalMs = recordings.sumOf { it.durationMs },
-                    onImportClick = onImportClick,
+                    onOpenDrawer = onOpenDrawer,
+                    onOpenSettings = onOpenAbout,
                 )
             }
             if (recordings.isNotEmpty()) {
@@ -266,11 +283,19 @@ private fun SearchBox(onClick: () -> Unit) {
 }
 
 @Composable
-private fun HomeHeader(count: Int, totalMs: Long, onImportClick: () -> Unit) {
+private fun HomeHeader(count: Int, totalMs: Long, onOpenDrawer: () -> Unit, onOpenSettings: () -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        // Notula 0.2.17: tombol laci samping (daftar berkas per tanggal), ala Claude Duet.
+        IconButton(onClick = onOpenDrawer, modifier = Modifier.padding(end = 6.dp)) {
+            Icon(
+                painterResource(R.drawable.ic_menu),
+                contentDescription = stringResource(R.string.drawer_open),
+                tint = MaterialTheme.colorScheme.onSurface,
+            )
+        }
         Column(Modifier.weight(1f)) {
             Text(
                 stringResource(R.string.home_all_files),
@@ -287,100 +312,15 @@ private fun HomeHeader(count: Int, totalMs: Long, onImportClick: () -> Unit) {
             }
         }
         Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant) {
-            IconButton(onClick = onImportClick) {
+            IconButton(onClick = onOpenSettings) {
                 Icon(
-                    painterResource(R.drawable.ic_impor),
-                    contentDescription = stringResource(R.string.import_action),
+                    painterResource(R.drawable.ic_pengaturan),
+                    contentDescription = stringResource(R.string.nav_me),
                     tint = MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier.size(20.dp),
                 )
             }
         }
-    }
-}
-
-/** Navigasi bawah: Berkas — tombol rekam merah besar — Saya (Pengaturan). */
-@Composable
-private fun HomeBottomBar(isRecording: Boolean, onRecordClick: () -> Unit, onOpenAbout: () -> Unit) {
-    val extra = TriferTheme.extra
-    val pulse by rememberInfiniteTransition(label = "pulse").animateFloat(
-        initialValue = 1f, targetValue = 0.35f,
-        animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "pulseAlpha",
-    )
-    // Bukan Surface: Surface memotong isinya, sehingga tombol rekam yang dinaikkan terpotong di atas.
-    Box(Modifier.background(MaterialTheme.colorScheme.background)) {
-        Column {
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            Row(
-                modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(top = 10.dp, bottom = 8.dp),
-                verticalAlignment = Alignment.Bottom,
-            ) {
-                BottomNavItem(
-                    iconRes = R.drawable.ic_penanda,
-                    label = stringResource(R.string.nav_files),
-                    selected = true,
-                    onClick = {},
-                    modifier = Modifier.weight(1f),
-                )
-                Column(
-                    modifier = Modifier.weight(1f),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    // Cincin warna latar di sekeliling tombol menutup garis pemisah agar lingkaran tampil utuh.
-                    Box(
-                        modifier = Modifier
-                            .offset(y = (-14).dp)
-                            .size(72.dp)
-                            .background(MaterialTheme.colorScheme.background, CircleShape),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                    Box(
-                        modifier = Modifier
-                            .size(60.dp)
-                            .clip(CircleShape)
-                            .background(extra.recording)
-                            .clickable(onClick = onRecordClick),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Icon(
-                            painterResource(R.drawable.ic_rekam),
-                            contentDescription = stringResource(
-                                if (isRecording) R.string.home_recording_now else R.string.home_record,
-                            ),
-                            tint = extra.onRecording,
-                            modifier = Modifier.size(28.dp).alpha(if (isRecording) pulse else 1f),
-                        )
-                    }
-                    }
-                    Text(
-                        text = stringResource(if (isRecording) R.string.home_recording_now else R.string.home_record),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.offset(y = (-8).dp),
-                    )
-                }
-                BottomNavItem(
-                    iconRes = R.drawable.ic_pengaturan,
-                    label = stringResource(R.string.nav_me),
-                    selected = false,
-                    onClick = onOpenAbout,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun BottomNavItem(iconRes: Int, label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    val tint = if (selected) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant
-    Column(
-        modifier = modifier.clickable(onClick = onClick).padding(vertical = 2.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(3.dp),
-    ) {
-        Icon(painterResource(iconRes), contentDescription = label, tint = tint, modifier = Modifier.size(22.dp))
-        Text(label, style = MaterialTheme.typography.labelMedium, color = tint)
     }
 }
 
@@ -561,9 +501,9 @@ private fun RecordingRow(
 }
 
 /** Kelompok tanggal: (id string bila berupa label tetap, teks bila berupa nama bulan, isi). */
-private data class DateGroup(val labelRes: Int?, val labelText: String, val items: List<Recording>)
+internal data class DateGroup(val labelRes: Int?, val labelText: String, val items: List<Recording>)
 
-private fun groupByDate(list: List<Recording>, nowMs: Long): List<DateGroup> {
+internal fun groupByDate(list: List<Recording>, nowMs: Long): List<DateGroup> {
     val zone = ZoneId.systemDefault()
     val today = Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate()
     fun key(r: Recording): String {

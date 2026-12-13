@@ -43,8 +43,8 @@
     <string name="home_all_files">Semua berkas</string>
     <string name="nav_files">Berkas</string>
     <string name="nav_me">Saya</string>
-    <string name="detail_tab_source">Sumber</string>
-    <string name="detail_tab_notes">Catatan</string>
+    <string name="detail_tab_source">Transkrip</string>
+    <string name="detail_tab_notes">Catatan rapat</string>
     <string name="home_record">Rekam</string>
     <string name="home_recording_now">Sedang merekam</string>
     <string name="home_empty">Belum ada catatan.\nKetuk Rekam untuk mulai.</string>
@@ -431,4 +431,18 @@
     <string name="settings_language_system">Ikuti HP</string>
     <string name="settings_language_id">Indonesia</string>
     <string name="settings_language_en">English</string>
+    <!-- Notula 0.2.17: tampilan ala Claude Duet -->
+    <string name="detail_tab_summary">Ringkasan</string>
+    <string name="drawer_open">Buka daftar berkas</string>
+    <string name="drawer_empty">Belum ada rekaman.</string>
+    <string name="bar_record_hint">Ketuk merah untuk merekam</string>
+    <string name="bar_import_hint">atau + untuk impor audio</string>
+    <string name="summary_duration">Durasi</string>
+    <string name="summary_speakers">Pembicara</string>
+    <string name="summary_actions">Tindak lanjut</string>
+    <string name="summary_title">Ringkasan rapat</string>
+    <string name="summary_empty">Belum ada catatan rapat. Isi di tab Catatan rapat, atau pakai Kirim ke AI.</string>
+    <string name="summary_decisions">Keputusan</string>
+    <string name="summary_open_notes">Buka Catatan rapat</string>
+    <string name="summary_talk_time">Lama bicara</string>
 </resources>

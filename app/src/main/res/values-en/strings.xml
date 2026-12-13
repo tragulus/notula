@@ -42,8 +42,8 @@
     <string name="home_all_files">All files</string>
     <string name="nav_files">Files</string>
     <string name="nav_me">Me</string>
-    <string name="detail_tab_source">Source</string>
-    <string name="detail_tab_notes">Notes</string>
+    <string name="detail_tab_source">Transcript</string>
+    <string name="detail_tab_notes">Meeting notes</string>
     <string name="home_record">Record</string>
     <string name="home_recording_now">Recording now</string>
     <string name="home_empty">No notes yet.\nTap Record to start.</string>
@@ -396,4 +396,18 @@
     <string name="settings_language_system">Same as phone</string>
     <string name="settings_language_id">Indonesia</string>
     <string name="settings_language_en">English</string>
+    <!-- Notula 0.2.17: tampilan ala Claude Duet -->
+    <string name="detail_tab_summary">Summary</string>
+    <string name="drawer_open">Open file list</string>
+    <string name="drawer_empty">No recordings yet.</string>
+    <string name="bar_record_hint">Tap red to record</string>
+    <string name="bar_import_hint">or + to import audio</string>
+    <string name="summary_duration">Duration</string>
+    <string name="summary_speakers">Speakers</string>
+    <string name="summary_actions">Action items</string>
+    <string name="summary_title">Meeting summary</string>
+    <string name="summary_empty">No meeting notes yet. Fill them in on the Meeting notes tab, or use Send to AI.</string>
+    <string name="summary_decisions">Decisions</string>
+    <string name="summary_open_notes">Open Meeting notes</string>
+    <string name="summary_talk_time">Talk time</string>
 </resources>
