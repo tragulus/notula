@@ -5,6 +5,29 @@ Nousfercorp (rilis 1.3, lisensi Apache-2.0). Lisensi dan atribusi asli dipertaha
 lihat `LICENSE`, `NOTICE`, dan layar Tentang/kredit di dalam aplikasi. Berkas ini mencatat
 perubahan yang dibuat di fork ini, sesuai ketentuan Apache License 2.0.
 
+## 0.2.19 — Notula untuk Windows (13 Desember 2026)
+
+Versi 0.2.19 (versionCode 23). Notula kini juga ada untuk Windows 10/11 64-bit, dari kode desktop yang sama dengan
+versi Mac 0.2.18. HP tidak berubah selain nomor versi.
+
+- Installer `notula-windows-0.2.19.exe` di rilis GitHub yang sama. Dipasang per pengguna (tanpa hak admin) di
+  %LOCALAPPDATA%, dengan pintasan di menu Start dan desktop. Data dan log di %LOCALAPPDATA%\Notula.
+- Installer belum ditandatangani, jadi Windows SmartScreen memperingatkan saat pertama dibuka: pilih "More info" lalu
+  "Run anyway".
+- Fitur sama dengan Mac: tampilan ala Duet dengan bilah samping, logo beranimasi, dua bahasa (ID/EN), rekam dari
+  mikrofon dengan transkrip live, impor M4A/MP3/WAV/.notula, Transkrip, Rapikan, Kenali pembicara, Catatan rapat
+  offline (Qwen3 4B atau Gemma 3 4B), format catatan bergaya Markdown, ekspor Word/PDF/.md/Paket AI/.notula,
+  Pengaturan, Cek Pembaruan, Kirim log, pil perekam melayang, dan ikon di baki sistem.
+- Transkripsi, Rapikan, pembicara, dan catatan rapat berjalan di CPU (AVX2). Pilihan Rapikan bawaan di Windows adalah
+  Cepat (Whisper medium). GPU (Vulkan) belum disertakan.
+- Apple Intelligence tidak ada di Windows; pilihannya disembunyikan dan Otomatis memakai Qwen3 4B.
+- Audio dibuka dengan Media Foundation bawaan Windows (pembantu kecil notula-decode), lalu diubah ke 16 kHz mono.
+  WAV tetap bisa dibuka bila Media Foundation tidak ada.
+- Cek Pembaruan di Windows mengunduh installer baru, membukanya, lalu menutup Notula agar berkas bisa diganti.
+- Pustaka native Windows: whisper.cpp v1.9.5 (MIT), sherpa-onnx v1.13.8 (Apache-2.0, dengan ONNX Runtime, MIT),
+  llama.cpp b12939 (MIT), semuanya dengan runtime C++ statis sehingga tidak perlu Visual C++ Redistributable.
+- CI baru `build-windows.yml` membangun dan menguji installer di runner Windows; rilis.yml mengunggahnya ke rilis.
+
 ## 0.2.18 — Tampilan HP mengikuti Claude Duet Android (13 Desember 2026)
 
 Versi 0.2.18 (versionCode 22). Penyempurnaan tampilan HP berdasarkan tangkapan layar Claude Duet Android dari pemilik

@@ -1,0 +1,187 @@
+name: Build Windows
+
+# Notula 0.2.19: aplikasi desktop untuk Windows x64 (kode yang sama dengan versi Mac). Di runner windows-latest:
+# whisper.cpp v1.9.5 (CPU, AVX2) sebagai notula_whisper.dll, pustaka JNI sherpa-onnx v1.13.8 (win-x64) dari rilis
+# resminya, notula-llm (llama.cpp CPU) untuk catatan rapat, dan notula-decode (Media Foundation bawaan Windows) untuk
+# membuka M4A/MP3. Semua native dibangun dengan runtime C++ statis, jadi tidak perlu Visual C++ Redistributable.
+# Installer .exe dibuat jpackage (Compose; WiX diunduh plugin Compose), dipasang per pengguna tanpa hak admin.
+# Belum ditandatangani, jadi Windows SmartScreen memperingatkan saat pertama dibuka. Model tidak diunduh di CI.
+# Dipanggil juga oleh rilis.yml untuk mengunggah notula-windows-<versi>.exe ke rilis GitHub (input release_tag).
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      release_tag:
+        description: Tag rilis tujuan unggah installer (kosong = hanya artefak)
+        type: string
+        default: ''
+
+concurrency:
+  group: build-windows-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  WHISPER_TAG: v1.9.5
+  SHERPA_VER: v1.13.8
+  LLAMA_TAG: b12939
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build-windows-exe:
+    runs-on: windows-latest
+    timeout-minutes: 75
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+
+      - name: Siapkan jalur
+        run: |
+          echo "T=$(cygpath -m "$RUNNER_TEMP")" >> "$GITHUB_ENV"
+          echo "JNI_INC=$(cygpath -m "$JAVA_HOME")/include" >> "$GITHUB_ENV"
+          mkdir -p desktop/resources/windows-x64
+
+      - name: Bangun whisper.cpp (CPU) untuk JNI Windows
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch "$WHISPER_TAG" https://github.com/ggml-org/whisper.cpp "$T/whisper.cpp"
+          cmake -S desktop/native -B "$T/wbuild" -A x64 -DCMAKE_BUILD_TYPE=Release -DWHISPER_SRC="$T/whisper.cpp" -DJNI_INCLUDE="$JNI_INC"
+          cmake --build "$T/wbuild" --config Release -j 4 --target notula_whisper
+          lib=$(find "$T/wbuild" -name 'notula_whisper.dll' | head -1)
+          test -n "$lib"
+          cp "$lib" desktop/resources/windows-x64/
+          ls -l desktop/resources/windows-x64
+
+      - name: Ambil pustaka JNI sherpa-onnx (win-x64)
+        run: |
+          set -euo pipefail
+          name="sherpa-onnx-${SHERPA_VER}-win-x64-jni"
+          curl -fsSL -o "$T/sherpa.tar.bz2" "https://github.com/k2-fsa/sherpa-onnx/releases/download/${SHERPA_VER}/${name}.tar.bz2"
+          mkdir -p "$T/sherpa"
+          tar --force-local -xjf "$T/sherpa.tar.bz2" -C "$T/sherpa"
+          find "$T/sherpa" -name '*.dll' -print
+          find "$T/sherpa" -name '*.dll' -exec cp {} desktop/resources/windows-x64/ \;
+          for f in sherpa-onnx-jni.dll onnxruntime.dll onnxruntime_providers_shared.dll; do
+            test -f "desktop/resources/windows-x64/$f" || { echo "::error::$f tidak ada"; exit 1; }
+          done
+          ls -l desktop/resources/windows-x64
+
+      - name: Bangun mesin catatan rapat (llama.cpp CPU)
+        run: |
+          set -euo pipefail
+          git clone --depth 1 --branch "$LLAMA_TAG" https://github.com/ggml-org/llama.cpp "$T/llama"
+          cmake -S desktop/native-llm -B "$T/lbuild" -A x64 -DCMAKE_BUILD_TYPE=Release -DLLAMA_SRC="$T/llama"
+          cmake --build "$T/lbuild" --config Release -j 4 --target notula-llm
+          exe=$(find "$T/lbuild" -name 'notula-llm.exe' -type f | head -1)
+          test -n "$exe"
+          cp "$exe" desktop/resources/windows-x64/notula-llm.exe
+          desktop/resources/windows-x64/notula-llm.exe --info
+
+      - name: Bangun pengubah audio (Media Foundation)
+        run: |
+          set -euo pipefail
+          cmake -S desktop/native-win -B "$T/dbuild" -A x64
+          cmake --build "$T/dbuild" --config Release --target notula-decode
+          exe=$(find "$T/dbuild" -name 'notula-decode.exe' -type f | head -1)
+          test -n "$exe"
+          cp "$exe" desktop/resources/windows-x64/notula-decode.exe
+          ls -l desktop/resources/windows-x64
+
+      - name: Unit test :core
+        run: ./gradlew :core:test --stacktrace
+
+      - name: Build :desktop (termasuk uji unit)
+        run: ./gradlew :desktop:build --stacktrace
+
+      - name: Paket installer .exe
+        run: ./gradlew :desktop:packageExe :desktop:createDistributable --stacktrace
+
+      - name: Ganti nama installer
+        run: |
+          set -euo pipefail
+          ver=$(grep -m1 'val notulaVersion' desktop/build.gradle.kts | sed -E 's/.*"(.*)".*/\1/')
+          exe=$(find desktop/build/compose/binaries/main/exe -name '*.exe' | head -1)
+          test -n "$exe"
+          mkdir -p dist
+          cp "$exe" "dist/notula-windows-$ver.exe"
+          ls -l dist
+          echo "VER=$ver" >> "$GITHUB_ENV"
+
+      - name: Uji asap app hasil paket
+        run: |
+          set -euo pipefail
+          app=$(find desktop/build/compose/binaries/main/app -maxdepth 1 -mindepth 1 -type d | head -1)
+          echo "app=$app"
+          ls "$app" "$app/app" | head -50
+          for f in notula_whisper.dll sherpa-onnx-jni.dll onnxruntime.dll notula-llm.exe notula-decode.exe; do
+            test -n "$(find "$app" -name "$f" | head -1)" || { echo "::error::$f tidak ada di app"; exit 1; }
+          done
+          # Nada 3 detik, 44,1 kHz stereo: lewat notula-decode (Media Foundation) lalu diubah ke 16 kHz mono.
+          python -c "
+          import math, struct, wave
+          w = wave.open(r'$T/nada.wav', 'wb'); w.setnchannels(2); w.setsampwidth(2); w.setframerate(44100)
+          w.writeframes(b''.join(struct.pack('<hh', v, v) for v in (int(8000 * math.sin(2 * math.pi * 440 * i / 44100)) for i in range(44100 * 3))))
+          w.close()"
+          # Jalankan kelas utama dengan runtime Java yang dibundel dan opsi dari Notula.cfg (peluncur GUI tidak
+          # menampilkan keluaran konsol).
+          python - "$app" "$T/nada.wav" <<'PY'
+          import glob, os, subprocess, sys
+          app, wav = os.path.abspath(sys.argv[1]), os.path.abspath(sys.argv[2])
+          cfg = glob.glob(os.path.join(app, "app", "*.cfg"))[0]
+          appdir = os.path.join(app, "app")
+          cp, opts, main = [], [], None
+          for line in open(cfg, encoding="utf-8"):
+              line = line.strip().replace("$APPDIR", appdir).replace("$ROOTDIR", app)
+              if line.startswith("app.classpath="): cp.append(line.split("=", 1)[1])
+              elif line.startswith("app.mainclass="): main = line.split("=", 1)[1]
+              elif line.startswith("java-options="): opts.append(line.split("=", 1)[1])
+          def run(cmd):
+              print(" ".join(cmd), flush=True)
+              r = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", timeout=600)
+              print(r.stdout, flush=True)
+              print("kode keluar", r.returncode, flush=True)
+              return r.returncode == 0 and "SELFTEST LULUS" in r.stdout
+          # 1) Peluncur Notula.exe sendiri (runtime hasil jlink). Peluncur GUI bisa saja tidak meneruskan keluaran konsol.
+          launcher = glob.glob(os.path.join(app, "*.exe"))[0]
+          if run([launcher, "--selftest", wav]):
+              sys.exit(0)
+          # 2) Kelas utama dengan jar dan opsi dari Notula.cfg, memakai java dari runtime app bila ada (jpackage biasanya
+          # membuang java.exe), atau dari JDK CI.
+          java = os.path.join(app, "runtime", "bin", "java.exe")
+          if not os.path.isfile(java):
+              java = os.path.join(os.environ["JAVA_HOME"], "bin", "java.exe")
+          sys.exit(0 if run([java] + opts + ["-cp", os.pathsep.join(cp), main, "--selftest", wav]) else 1)
+          PY
+
+      - name: Upload installer artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: notula-windows-exe
+          path: dist/*.exe
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Unggah installer ke rilis
+        if: inputs.release_tag != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.release_tag }}
+        run: |
+          set -euo pipefail
+          exe="dist/notula-windows-${VER}.exe"
+          test "v${VER}" = "$TAG" || { echo "::error::Versi Windows ${VER} tidak sama dengan tag ${TAG}"; exit 1; }
+          gh release upload "$TAG" "$exe" --repo "$GITHUB_REPOSITORY" --clobber
+          echo "SHA-256 $(basename "$exe"): $(sha256sum "$exe" | cut -d' ' -f1)"

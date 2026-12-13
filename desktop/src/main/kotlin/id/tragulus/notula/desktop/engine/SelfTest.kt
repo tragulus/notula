@@ -24,17 +24,17 @@ object SelfTest {
             else { failed++; println("GAGAL $name: ${r.exceptionOrNull()}") }
         }
         println("Notula ${Paths.version} selftest; resources=${NativeLibs.dir}")
-        step("whisper dylib") { NativeLibs.load("notula_whisper"); "termuat" }
+        step("whisper ${if (Platform.isWindows) "dll" else "dylib"}") { NativeLibs.load("notula_whisper"); "termuat" }
         step("whisper JNI") {
             // Model tidak ada: nativeInit harus mengembalikan 0 dengan rapi (bukan UnsatisfiedLinkError / crash).
             val e = runCatching { WhisperMac(File("/tmp/tidak-ada.bin").path) }.exceptionOrNull()
             check(e is IllegalStateException) { "diharapkan IllegalStateException, dapat $e" }
             "nativeInit tersambung"
         }
-        step("sherpa-onnx dylib") { NativeLibs.load("sherpa-onnx-jni"); "termuat" }
+        step("sherpa-onnx ${if (Platform.isWindows) "dll" else "dylib"}") { NativeLibs.load("sherpa-onnx-jni"); "termuat" }
         // Notula Mac 0.2.15: kedua pembantu catatan rapat ikut terbundel dan bisa dijalankan. Model bahasa tidak diunduh
         // di CI, jadi mutu dan kecepatan catatan tidak diuji di sini.
-        step("notula-llm (llama.cpp Metal)") {
+        step("notula-llm (llama.cpp ${if (Platform.isWindows) "CPU" else "Metal"})") {
             val exe = Notes.helper("notula-llm") ?: error("tidak ada di bundel")
             check(exe.canExecute()) { "tidak bisa dijalankan" }
             // 0.2.16: sekaligus memeriksa tata bahasa GBNF catatan rapat dengan pengurai llama.cpp yang dibundel.
@@ -45,13 +45,13 @@ object SelfTest {
             check(p.waitFor() == 0 && out.contains("siap") && out.contains("tata bahasa catatan ok")) { "keluar ${p.exitValue()}: ${out.take(300)}" }
             out.take(300)
         }
-        step("notula-ai (Apple Intelligence)") {
+        if (Platform.isMac) step("notula-ai (Apple Intelligence)") {
             val exe = Notes.helper("notula-ai") ?: error("tidak ada di bundel")
             check(exe.canExecute()) { "tidak bisa dijalankan" }
             Notes.appleStatus(refresh = true).also { check(it.startsWith("tersedia") || it.startsWith("tidak")) { "jawaban aneh: $it" } }
         }
         step("perbandingan versi") {
-            check(Update.compare("0.2.18", "0.2.17") > 0 && Update.compare("0.2.9", "0.2.10") < 0 && Update.compare("v1.0", "1.0.0") == 0)
+            check(Update.compare("0.2.19", "0.2.18") > 0 && Update.compare("0.2.9", "0.2.10") < 0 && Update.compare("v1.0", "1.0.0") == 0)
             "benar"
         }
         step("transkrip live (tanpa model)") {
@@ -63,6 +63,19 @@ object SelfTest {
             val r = LiveTranscript.finish()
             check(!r.complete && r.segments.isEmpty()) { "hasil tak terduga" }
             "mundur ke transkrip penuh"
+        }
+        // 0.2.19: di Windows audio dibuka lewat notula-decode (Media Foundation); diuji langsung agar kegagalannya tidak
+        // tertutupi jalan mundur WAV di Audio.convertTo16k.
+        if (Platform.isWindows) args.firstOrNull()?.let { path ->
+            step("notula-decode (Media Foundation)") {
+                val exe = Notes.helper("notula-decode") ?: error("tidak ada di app")
+                val out = File(System.getProperty("java.io.tmpdir"), "notula-selftest.mf.wav").apply { delete() }
+                val p = ProcessBuilder(exe.path, File(path).absolutePath, out.path).redirectErrorStream(true).start()
+                val msg = p.inputStream.bufferedReader().readText().trim()
+                check(p.waitFor() == 0 && out.length() > 1000) { "keluar ${p.exitValue()}: ${msg.take(300)}" }
+                out.delete()
+                msg.take(200)
+            }
         }
         args.firstOrNull()?.let { path ->
             step("konversi ${File(path).extension}") {
@@ -81,7 +94,7 @@ object SelfTest {
             val dir = File(tmp, "rek").apply { mkdirs() }
             File(System.getProperty("java.io.tmpdir"), "notula-selftest.wav").takeIf { it.exists() }?.copyTo(File(dir, "audio.wav"))
             val doc = NotulaDocument(
-                meta = RecordingMeta(title = "Rapat uji: Monev & RAB", createdAtEpochMs = 1_765_500_000_000, durationMs = 65_000, sourceDevice = "Mac"),
+                meta = RecordingMeta(title = "Rapat uji: Monev & RAB", createdAtEpochMs = 1_765_500_000_000, durationMs = 65_000, sourceDevice = Platform.device),
                 segments = listOf(
                     TranscriptSegment(0, 4000, "Selamat pagi, kita mulai rapat monev.", speakerId = 0),
                     TranscriptSegment(4000, 9000, "Laporan dikirim Jumat — oke 👍 ya.", speakerId = 1),

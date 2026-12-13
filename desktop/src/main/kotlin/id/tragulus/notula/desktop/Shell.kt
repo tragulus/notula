@@ -77,6 +77,7 @@ import id.tragulus.notula.desktop.engine.JobStatus
 import id.tragulus.notula.desktop.engine.Jobs
 import id.tragulus.notula.desktop.engine.Player
 import id.tragulus.notula.desktop.engine.Recorder
+import id.tragulus.notula.desktop.engine.Platform
 import id.tragulus.notula.desktop.engine.Recording
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -199,11 +200,14 @@ fun GlyphButton(draw: DrawScope.(Color) -> Unit, onClick: () -> Unit, enabled: B
     }
 }
 
-/** Ikon bilah menu macOS: logo "titik dan baris"; titik merah saat merekam. */
-class TrayLogo(private val recording: Boolean, private val ink: Color) : Painter() {
+/** Ikon bilah menu macOS: logo "titik dan baris"; titik merah saat merekam. 0.2.19: di Windows berpetak putih agar
+ *  terbaca di bilah tugas terang maupun gelap. */
+class TrayLogo(private val recording: Boolean, ink: Color, private val tile: Boolean = false) : Painter() {
+    private val ink = if (tile) Color(0xFF111111) else ink
     override val intrinsicSize: Size get() = Size(22f, 22f)
     override fun DrawScope.onDraw() {
         val s = size.minDimension
+        if (tile) drawRoundRect(Color.White, Offset.Zero, Size(s, s), CornerRadius(s * 0.22f))
         val h = s * 0.12f
         drawCircle(if (recording) RecordRed else ink, s * (if (recording) 0.15f else 0.11f), Offset(s * 0.2f, s * 0.28f))
         drawRoundRect(ink, Offset(s * 0.42f, s * 0.28f - h / 2), Size(s * 0.48f, h), CornerRadius(h / 2))
@@ -283,7 +287,7 @@ fun Sidebar(
     var searching by remember { mutableStateOf(false) }
     var query by remember { mutableStateOf("") }
     Column(modifier.background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)).padding(horizontal = 10.dp)) {
-        Spacer(Modifier.height(34.dp)) // tempat tombol jendela macOS
+        Spacer(Modifier.height(if (Platform.isMac) 34.dp else 10.dp)) // tempat tombol jendela macOS (Windows: bilah judul biasa)
         Row(Modifier.fillMaxWidth().padding(start = 2.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
             GlyphButton(glyphSidebar, onHide)
             GlyphButton(glyphSearch, { searching = !searching; if (!searching) query = "" })
@@ -380,7 +384,7 @@ fun TopBar(
 ) {
     var open by remember { mutableStateOf(false) }
     Row(
-        Modifier.fillMaxWidth().padding(start = if (sidebarOpen) 20.dp else 12.dp, end = 16.dp, top = 34.dp, bottom = 6.dp),
+        Modifier.fillMaxWidth().padding(start = if (sidebarOpen) 20.dp else 12.dp, end = 16.dp, top = if (Platform.isMac) 34.dp else 10.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (!sidebarOpen) {
@@ -513,7 +517,7 @@ fun AllFilesPage(recordings: List<Recording>, job: JobStatus?, docTick: Int, onO
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp, bottom = 8.dp),
                 )
                 if (recordings.isEmpty()) Text(
-                    tr("Tekan tombol merah untuk merekam rapat dari mikrofon Mac, atau seret berkas M4A, MP3, WAV, atau .notula ke jendela ini.", "Press the red button to record a meeting from the Mac microphone, or drop an M4A, MP3, WAV, or .notula file on this window."),
+                    tr("Tekan tombol merah untuk merekam rapat dari mikrofon ${Platform.device}, atau seret berkas M4A, MP3, WAV, atau .notula ke jendela ini.", "Press the red button to record a meeting from the ${Platform.device} microphone, or drop an M4A, MP3, WAV, or .notula file on this window."),
                     style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 12.dp),
                 )
             }
@@ -567,7 +571,7 @@ fun JobsPage(recordings: List<Recording>, job: JobStatus?, onOpen: (Recording) -
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(tr("Proses", "Jobs"), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 8.dp))
             Text(
-                tr("Transkrip, Rapikan, Kenali pembicara, dan Catatan rapat berjalan satu per satu di Mac ini. Kemajuan disimpan; bila terhenti, dilanjutkan dari titik terakhir.", "Transcription, Refine, Speaker identification, and Meeting notes run one at a time on this Mac. Progress is saved; if stopped, it resumes from the last point."),
+                tr("Transkrip, Rapikan, Kenali pembicara, dan Catatan rapat berjalan satu per satu di ${Platform.device} ini. Kemajuan disimpan; bila terhenti, dilanjutkan dari titik terakhir.", "Transcription, Refine, Speaker identification, and Meeting notes run one at a time on this ${Platform.device}. Progress is saved; if stopped, it resumes from the last point."),
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             val byId = recordings.associateBy { it.id }
@@ -614,7 +618,7 @@ fun TranscriptPanel(rec: Recording, doc: NotulaDocument, player: Player?, posMs:
             Column(Modifier.padding(18.dp)) {
                 Text(tr("Belum ada transkrip", "No transcript yet"), style = MaterialTheme.typography.titleSmall)
                 Text(
-                    if (rec.wav.exists()) tr("Tekan Transkrip di atas. Transkrip memakai Whisper medium di GPU Mac; model diunduh saat pertama dipakai.", "Press Transcribe above. Transcription uses Whisper medium on the Mac GPU; the model downloads on first use.")
+                    if (rec.wav.exists()) tr("Tekan Transkrip di atas. Transkrip memakai Whisper medium di ${if (Platform.isWindows) "CPU PC ini" else "GPU Mac"}; model diunduh saat pertama dipakai.", "Press Transcribe above. Transcription uses Whisper medium on ${if (Platform.isWindows) "this PC's CPU" else "the Mac GPU"}; the model downloads on first use.")
                     else tr("Berkas audio tidak ditemukan.", "Audio file not found."),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp),
                 )

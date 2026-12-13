@@ -13,6 +13,10 @@
 #include <sstream>
 #include <string>
 #include <vector>
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#endif
 
 static std::string read_file(const std::string &path) {
     std::ifstream in(path, std::ios::binary);
@@ -33,6 +37,10 @@ static void batch_set_tokens(llama_batch_ext *batch, const llama_token *tokens, 
 
 int main(int argc, char **argv) {
     std::setlocale(LC_NUMERIC, "C");
+#ifdef _WIN32
+    // Notula 0.2.19 (Windows): keluaran UTF-8 apa adanya, tanpa \n menjadi \r\n.
+    _setmode(_fileno(stdout), _O_BINARY);
+#endif
     std::string model_path, sys_path, user_path, grammar_path;
     int n_ctx = 8192, n_predict = 1024, ngl = 99;
     float temp = 0.2f;

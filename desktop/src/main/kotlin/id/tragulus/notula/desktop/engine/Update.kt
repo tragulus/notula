@@ -27,7 +27,8 @@ object Update {
         if (tag.isEmpty()) return Result.Failed("Belum ada rilis")
         val version = tag.removePrefix("v")
         if (compare(version, current) <= 0) return Result.UpToDate(version)
-        val name = "notula-mac-$version.dmg"
+        // Notula 0.2.19: Windows mengambil penginstal notula-windows-<versi>.exe dari rilis yang sama.
+        val name = if (Platform.isWindows) "notula-windows-$version.exe" else "notula-mac-$version.dmg"
         val url = "https://github.com/tragulus/notula/releases/download/$tag/$name"
         val (code, conn) = follow(url) { it.setRequestProperty("Range", "bytes=0-0") }
         conn.disconnect()
@@ -64,7 +65,7 @@ object Update {
         target.delete()
         check(part.renameTo(target)) { "Gagal menyimpan ${a.name}" }
         Log.write("pembaruan", "${a.name} terunduh (${target.length() / 1_000_000} MB)")
-        ProcessBuilder("/usr/bin/open", target.absolutePath).start()
+        Platform.open(target)
         return target
     }
 
@@ -84,7 +85,7 @@ object Update {
             instanceFollowRedirects = false
             connectTimeout = 15_000
             readTimeout = 60_000
-            setRequestProperty("User-Agent", "Notula/${Paths.version} (macOS)")
+            setRequestProperty("User-Agent", "Notula/${Paths.version} (${Platform.label})")
         }
 
     private fun follow(url: String, setup: (HttpURLConnection) -> Unit): Pair<Int, HttpURLConnection> {

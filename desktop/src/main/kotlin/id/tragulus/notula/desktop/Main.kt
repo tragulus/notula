@@ -86,6 +86,7 @@ import id.tragulus.notula.desktop.engine.Log
 import id.tragulus.notula.desktop.engine.MacModel
 import id.tragulus.notula.desktop.engine.Notes
 import id.tragulus.notula.desktop.engine.Paths
+import id.tragulus.notula.desktop.engine.Platform
 import id.tragulus.notula.desktop.engine.Player
 import id.tragulus.notula.desktop.engine.LiveTranscript
 import id.tragulus.notula.desktop.engine.Recorder
@@ -139,7 +140,7 @@ private fun notulaApp() = application {
     var updateAvailable by remember { mutableStateOf<Update.Result.Available?>(null) }
 
     remember {
-        Log.write("app", "Notula Mac ${Paths.version} dibuka; ${System.getProperty("os.name")} ${System.getProperty("os.version")} ${System.getProperty("os.arch")}")
+        Log.write("app", "Notula ${Platform.label} ${Paths.version} dibuka; ${System.getProperty("os.name")} ${System.getProperty("os.version")} ${System.getProperty("os.arch")}")
         recordings.addAll(Library.loadAll())
         Jobs.onChanged = { SwingUtilities.invokeLater { docTick++ } }
         Jobs.resumeAfterStart(recordings.toList())
@@ -185,7 +186,7 @@ private fun notulaApp() = application {
                 when (r) {
                     is Update.Result.UpToDate -> { updateAvailable = null; updateState = "Notula ${Paths.version} sudah terbaru." }
                     is Update.Result.Available -> { updateAvailable = r; updateState = "Versi ${r.version} tersedia." }
-                    is Update.Result.NoDmg -> { updateAvailable = null; updateState = "Versi ${r.version} ada, tetapi berkas Mac-nya belum diunggah." }
+                    is Update.Result.NoDmg -> { updateAvailable = null; updateState = "Versi ${r.version} ada, tetapi berkas ${Platform.label}-nya belum diunggah." }
                     is Update.Result.Failed -> { updateAvailable = null; updateState = "Gagal memeriksa: ${r.message}" }
                 }
             }
@@ -204,7 +205,15 @@ private fun notulaApp() = application {
                 }
             }.onSuccess {
                 SwingUtilities.invokeLater {
-                    updateState = "DMG dibuka. Tutup Notula, lalu seret Notula ke Applications (Ganti)."
+                    updateState = if (Platform.isWindows) "Penginstal dibuka. Notula ditutup agar pembaruan bisa dipasang."
+                    else "DMG dibuka. Tutup Notula, lalu seret Notula ke Applications (Ganti)."
+                }
+                // Notula 0.2.19 (Windows): penginstal tidak bisa mengganti berkas yang sedang dipakai, jadi Notula
+                // menutup diri setelah penginstal terbuka. Rekaman yang berjalan disimpan dulu oleh closeForExit.
+                if (Platform.isWindows) {
+                    Thread.sleep(1500)
+                    runCatching { Recorder.closeForExit() }
+                    kotlin.system.exitProcess(0)
                 }
             }.onFailure { e -> SwingUtilities.invokeLater { updateState = "Unduhan gagal: ${e.message}" } }
         }
@@ -342,11 +351,11 @@ private fun notulaApp() = application {
         val selected = recordings.firstOrNull { it.id == selectedId }
         var mainWindow by remember { mutableStateOf<ComposeWindow?>(null) }
 
-        // Ikon di bilah menu macOS.
+        // Ikon di bilah menu macOS (Windows: system tray, 0.2.19).
         if (traySupported) {
             val ink = if (dark) Color.White else Color.Black
             Tray(
-                icon = remember(recState, dark) { TrayLogo(recState == Recorder.State.RECORDING, ink) },
+                icon = remember(recState, dark) { TrayLogo(recState == Recorder.State.RECORDING, ink, tile = Platform.isWindows) },
                 tooltip = if (recState != Recorder.State.IDLE) tr("Notula merekam ${formatTimestamp(recMs)}", "Notula recording ${formatTimestamp(recMs)}") else "Notula",
                 onAction = { mainVisible = true; mainWindow?.toFront() },
                 menu = {
@@ -767,7 +776,7 @@ private fun ProgressCard(running: JobStatus?, queued: List<JobKind>, onCancel: (
             }
             ThinProgress(running?.fraction ?: 0f)
             Text(
-                tr("Kemajuan disimpan berkala. Bila dibatalkan atau Mac mati, proses dilanjutkan dari titik terakhir.", "Progress is saved regularly. If cancelled or the Mac shuts down, it resumes from the last point."),
+                tr("Kemajuan disimpan berkala. Bila dibatalkan atau ${Platform.device} mati, proses dilanjutkan dari titik terakhir.", "Progress is saved regularly. If cancelled or the ${Platform.device} shuts down, it resumes from the last point."),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -910,7 +919,7 @@ private fun NotesColumn(rec: Recording?, job: JobStatus?, docTick: Int, onSaved:
             when {
                 doc.segments.isEmpty() -> tr("Transkrip dulu. Catatan dibuat dari transkrip.", "Transcribe first. Notes are made from the transcript.")
                 engine == Notes.Engine.APPLE -> tr("Dibuat di Mac ini tanpa internet dengan Apple Intelligence.", "Made on this Mac without internet using Apple Intelligence.")
-                else -> tr("Dibuat di Mac ini tanpa internet dengan ${engine.label}.", "Made on this Mac without internet using ${engine.label}.") +
+                else -> tr("Dibuat di ${Platform.device} ini tanpa internet dengan ${engine.label}.", "Made on this ${Platform.device} without internet using ${engine.label}.") +
                     (engine.model?.takeIf { !it.installed }?.let { m -> tr(" Model (±${String.format(idLocale, "%.1f", m.approxBytes / 1e9)} GB) diunduh sekali saat pertama dipakai.", " The model (±${String.format(idLocale, "%.1f", m.approxBytes / 1e9)} GB) downloads once on first use.") } ?: "")
             },
             style = MaterialTheme.typography.bodySmall,
@@ -1089,7 +1098,7 @@ private fun SettingsWindow(
 
                 SectionTitle(tr("Model suara", "Speech models"))
                 Text(tr("Model Rapikan", "Refine model"), style = MaterialTheme.typography.bodyLarge)
-                Hint(tr("Di Mac keduanya berjalan di GPU. Paling teliti (Whisper large-v3-turbo) dianjurkan; Cepat (Whisper medium) sama dengan Transkrip.", "On the Mac both run on the GPU. Most accurate (Whisper large-v3-turbo) is recommended; Fast (Whisper medium) is the same as Transcribe."))
+                Hint(if (Platform.isWindows) tr("Di PC ini keduanya berjalan di CPU. Cepat (Whisper medium) dianjurkan; Paling teliti (Whisper large-v3-turbo) lebih lambat.", "On this PC both run on the CPU. Fast (Whisper medium) is recommended; Most accurate (Whisper large-v3-turbo) is slower.") else tr("Di Mac keduanya berjalan di GPU. Paling teliti (Whisper large-v3-turbo) dianjurkan; Cepat (Whisper medium) sama dengan Transkrip.", "On the Mac both run on the GPU. Most accurate (Whisper large-v3-turbo) is recommended; Fast (Whisper medium) is the same as Transcribe."))
                 Segmented(listOf(MacModel.FAST.id to tr("Cepat", "Fast"), MacModel.ACCURATE.id to tr("Paling teliti", "Most accurate")), refineModel) {
                     refineModel = it; Settings.refineModel = it
                 }
@@ -1103,11 +1112,12 @@ private fun SettingsWindow(
 
                 SectionTitle(tr("Catatan rapat", "Meeting notes"))
                 Text(tr("Mesin catatan rapat", "Meeting notes engine"), style = MaterialTheme.typography.bodyLarge)
-                Hint(tr("Membuat Pembahasan, Keputusan, dan Tindak lanjut dari transkrip, di Mac ini tanpa internet. Hasilnya draf yang bisa disunting.", "Makes Discussion, Decisions, and Action items from the transcript, on this Mac without internet. The result is an editable draft."))
-                Segmented(Notes.Engine.entries.map { it.id to it.label }, notesEngine) { notesEngine = it; Settings.notesEngine = it }
+                Hint(tr("Membuat Pembahasan, Keputusan, dan Tindak lanjut dari transkrip, di ${Platform.device} ini tanpa internet. Hasilnya draf yang bisa disunting.", "Makes Discussion, Decisions, and Action items from the transcript, on this ${Platform.device} without internet. The result is an editable draft."))
+                Segmented(Notes.Engine.entries.filter { it != Notes.Engine.APPLE || Platform.isMac }.map { it.id to it.label }, notesEngine) { notesEngine = it; Settings.notesEngine = it }
                 Text(tr("Bahasa catatan rapat", "Meeting notes language"), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 6.dp))
                 Segmented(listOf("id" to "Indonesia", "en" to "English"), notesLang) { notesLang = it; Settings.notesLanguage = it }
-                Hint(
+                if (Platform.isWindows) Hint(tr("Otomatis memakai Qwen3 4B (±2,5 GB, diunduh sekali). Gemma 3 4B pilihan lain dengan ukuran serupa. Keduanya berjalan di CPU.", "Automatic uses Qwen3 4B (±2.5 GB, downloaded once). Gemma 3 4B is another option of similar size. Both run on the CPU."))
+                else Hint(
                     "Apple Intelligence: " + (apple?.let { Notes.appleReadable(it) } ?: tr("memeriksa…", "checking…")) + "\n" +
                         tr("Otomatis memakai Apple Intelligence bila tersedia dan mendukung bahasa Indonesia; bila tidak, Qwen3 4B (±2,5 GB, diunduh sekali). Gemma 3 4B pilihan lain dengan ukuran serupa.", "Automatic uses Apple Intelligence when available and it supports Indonesian; otherwise Qwen3 4B (±2.5 GB, downloaded once). Gemma 3 4B is another option of similar size."),
                 )
@@ -1149,7 +1159,7 @@ private fun SettingsWindow(
                     OutlinedButton(onClick = { Jobs.cancelAllJobs() }, shape = PillShape) { Text(tr("Hentikan semua proses", "Stop all jobs")) }
                     OutlinedButton(onClick = {
                         Log.write("app", "Kirim log dibuka")
-                        ProcessBuilder("/usr/bin/open", "-R", Log.file.absolutePath).start()
+                        Platform.reveal(Log.file)
                     }, shape = PillShape) { Text(tr("Kirim log", "Send log")) }
                 }
                 Hint(tr("Kirim log membuka Finder di berkas proses.log; lampirkan berkas itu ke pesan. Isinya tanpa teks transkrip.", "Send log opens Finder at proses.log; attach that file to a message. It has no transcript text."))
@@ -1168,12 +1178,12 @@ private fun SettingsWindow(
                     LogoTile(40.dp)
                     Column {
                         Text("Notula ${Paths.version}", style = MaterialTheme.typography.titleMedium)
-                        Hint(tr("untuk Mac (Apple Silicon)", "for Mac (Apple Silicon)"))
+                        Hint(if (Platform.isWindows) tr("untuk Windows (x64)", "for Windows (x64)") else tr("untuk Mac (Apple Silicon)", "for Mac (Apple Silicon)"))
                     }
                 }
                 Hint(
-                    tr("Berbasis Trifer Noter (Apache-2.0). Transkripsi: whisper.cpp (MIT) dengan Metal; pembicara: sherpa-onnx (Apache-2.0); " +
-                        "catatan rapat: llama.cpp (MIT) atau model Apple di perangkat.", "Based on Trifer Noter (Apache-2.0). Transcription: whisper.cpp (MIT) with Metal; speakers: sherpa-onnx (Apache-2.0); " +
+                    tr("Berbasis Trifer Noter (Apache-2.0). Transkripsi: whisper.cpp (MIT)${if (Platform.isMac) " dengan Metal" else ""}; pembicara: sherpa-onnx (Apache-2.0); " +
+                        "catatan rapat: llama.cpp (MIT) atau model Apple di perangkat.", "Based on Trifer Noter (Apache-2.0). Transcription: whisper.cpp (MIT)${if (Platform.isMac) " with Metal" else ""}; speakers: sherpa-onnx (Apache-2.0); " +
                         "meeting notes: llama.cpp (MIT) or the on-device Apple model."),
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
