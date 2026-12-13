@@ -194,6 +194,6 @@ jobs:
         run: |
           set -euo pipefail
           dmg="dist/notula-mac-${VER}.dmg"
-          test "v${VER}" = "$TAG" || { echo "::error::Versi Mac ${VER} tidak sama dengan tag ${TAG}"; exit 1; }
+          test "desktop-v${VER}" = "$TAG" || { echo "::error::Versi Mac ${VER} tidak sama dengan tag ${TAG}"; exit 1; }
           gh release upload "$TAG" "$dmg" --repo "$GITHUB_REPOSITORY" --clobber
           echo "SHA-256 $(basename "$dmg"): $(shasum -a 256 "$dmg" | cut -d' ' -f1)"

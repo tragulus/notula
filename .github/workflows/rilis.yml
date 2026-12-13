@@ -1,8 +1,13 @@
 name: Terbitkan rilis
 
-# Notula: tiap push ke main dengan versionName baru (app/build.gradle.kts) diterbitkan sebagai
-# rilis GitHub, seperti Lokakala: tag v<versi>, berkas notula-<versi>.apk, SHA-256 di catatan rilis.
-# Rilis inilah yang dibaca menu Cek Pembaruan (update/AppUpdate.kt).
+# Notula 0.3.0: versi HP (Android) dan versi komputer (Mac, Windows, Linux) dirilis terpisah, masing-masing dengan
+# nomor versi dan kanal sendiri, jadi pembaruan komputer tidak memicu pembaruan di HP dan sebaliknya.
+#   Android : versionName di app/build.gradle.kts  -> tag android-v<versi>, berkas notula-<versi>.apk
+#   Komputer: notulaVersion di desktop/build.gradle.kts -> tag desktop-v<versi>, berkas notula-mac-<versi>.dmg,
+#             notula-windows-<versi>.exe, notula-linux-<versi>.AppImage dan notula-linux-<versi>.deb
+# Tiap push ke main menerbitkan kanal yang versinya belum punya tag. Rilis kanal tidak ditandai "Latest".
+# Jembatan: app sampai 0.2.20 membaca rilis "Latest" (tag v<versi>). Karena itu satu rilis gabungan v0.3.0 berisi semua
+# berkas ditandai "Latest", supaya instalasi lama naik ke 0.3.0, yang sesudahnya membaca kanalnya sendiri.
 # APK ditandatangani dengan kunci tetap dari secret repo, supaya update bisa terpasang menimpa versi lama:
 #   NOTULA_KEYSTORE_BASE64       isi berkas .jks dalam base64
 #   NOTULA_KEYSTORE_PASSWORD  kata sandi keystore (dipakai juga sebagai kata sandi kunci, PKCS12)
@@ -21,7 +26,7 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  rilis:
+  android:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     outputs:
@@ -38,8 +43,8 @@ jobs:
         run: |
           VER=$(grep -oP 'versionName = "\K[^"]+' app/build.gradle.kts)
           echo "ver=$VER" >> "$GITHUB_OUTPUT"
-          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v$VER" >/dev/null 2>&1; then
-            echo "Rilis v$VER sudah ada; tidak ada yang diterbitkan."
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/android-v$VER" >/dev/null 2>&1; then
+            echo "Rilis android-v$VER sudah ada; tidak ada yang diterbitkan."
             echo "ada=1" >> "$GITHUB_OUTPUT"
           fi
 
@@ -103,31 +108,116 @@ jobs:
           SHA=$(sha256sum "$APK" | cut -d' ' -f1)
           # Catatan rilis = bagian "## <versi>" di CHANGELOG_NOTULA.md.
           awk -v v="$VER" '$0 ~ "^## "v" " {f=1; next} /^## / {f=0} f' CHANGELOG_NOTULA.md > catatan.txt
-          { echo; echo "SHA-256 ${APK}: ${SHA}"; echo; echo "Mac (Apple Silicon): notula-mac-${VER}.dmg dan Windows (x64): notula-windows-${VER}.exe menyusul di rilis ini setelah build Mac dan Windows selesai."; } >> catatan.txt
-          gh release create "v${VER}" "$APK" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "Notula ${VER}" --notes-file catatan.txt --latest
+          { echo; echo "Versi HP (Android). Versi komputer punya rilis sendiri (tag desktop-v...)."; echo; echo "SHA-256 ${APK}: ${SHA}"; } >> catatan.txt
+          gh release create "android-v${VER}" "$APK" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Notula Android ${VER}" --notes-file catatan.txt --latest=false
           echo "terbit=1" >> "$GITHUB_OUTPUT"
 
       - name: Hapus kunci dari mesin build
         if: always()
         run: rm -f keystore/notula-release.jks keystore.properties
 
-  # Notula Mac 0.2.14: DMG Mac ikut rilis yang sama (notula-mac-<versi>.dmg), dibaca Cek Pembaruan di Mac.
+  # Notula 0.3.0: rilis komputer (kanal desktop-v). Rilis dibuat dulu tanpa berkas, lalu build Mac, Windows dan Linux
+  # mengunggah paketnya masing-masing ke rilis itu.
+  desktop:
+    runs-on: ubuntu-latest
+    outputs:
+      ver: ${{ steps.versi.outputs.ver }}
+      terbit: ${{ steps.terbit.outputs.terbit }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Baca versi
+        id: versi
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VER=$(grep -m1 'val notulaVersion' desktop/build.gradle.kts | sed -E 's/.*"(.*)".*/\1/')
+          echo "ver=$VER" >> "$GITHUB_OUTPUT"
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/desktop-v$VER" >/dev/null 2>&1; then
+            echo "Rilis desktop-v$VER sudah ada; tidak ada yang diterbitkan."
+            echo "ada=1" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Buat rilis komputer
+        id: terbit
+        if: steps.versi.outputs.ada != '1'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VER: ${{ steps.versi.outputs.ver }}
+        run: |
+          set -euo pipefail
+          awk -v v="$VER" '$0 ~ "^## "v" " {f=1; next} /^## / {f=0} f' CHANGELOG_NOTULA.md > catatan.txt
+          { echo; echo "Versi komputer: Mac (Apple Silicon) notula-mac-${VER}.dmg, Windows (x64) notula-windows-${VER}.exe, Linux (x64) notula-linux-${VER}.AppImage dan .deb. Berkas menyusul setelah build tiap sistem selesai. Versi HP punya rilis sendiri (tag android-v...)."; } >> catatan.txt
+          gh release create "desktop-v${VER}" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Notula Komputer ${VER}" --notes-file catatan.txt --latest=false
+          echo "terbit=1" >> "$GITHUB_OUTPUT"
+
   mac:
-    needs: rilis
-    if: needs.rilis.outputs.terbit == '1'
+    needs: desktop
+    if: needs.desktop.outputs.terbit == '1'
     permissions:
       contents: write
     uses: ./.github/workflows/build-mac.yml
     with:
-      release_tag: v${{ needs.rilis.outputs.ver }}
+      release_tag: desktop-v${{ needs.desktop.outputs.ver }}
 
-  # Notula 0.2.19: installer Windows ikut rilis yang sama (notula-windows-<versi>.exe), dibaca Cek Pembaruan di Windows.
   windows:
-    needs: rilis
-    if: needs.rilis.outputs.terbit == '1'
+    needs: desktop
+    if: needs.desktop.outputs.terbit == '1'
     permissions:
       contents: write
     uses: ./.github/workflows/build-windows.yml
     with:
-      release_tag: v${{ needs.rilis.outputs.ver }}
+      release_tag: desktop-v${{ needs.desktop.outputs.ver }}
+
+  linux:
+    needs: desktop
+    if: needs.desktop.outputs.terbit == '1'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/build-linux.yml
+    with:
+      release_tag: desktop-v${{ needs.desktop.outputs.ver }}
+
+  # Notula 0.3.0: rilis jembatan v0.3.0 (sekali saja) untuk instalasi lama yang masih membaca rilis "Latest".
+  # Berisi APK, DMG, EXE (wajib) dan paket Linux (bila ada) dari kedua rilis kanal 0.3.0. Bisa diulang lewat
+  # workflow_dispatch bila sebuah build sempat gagal.
+  jembatan:
+    needs: [android, mac, windows, linux]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BRIDGE: 0.3.0
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Terbitkan rilis jembatan
+        run: |
+          set -euo pipefail
+          R="$GITHUB_REPOSITORY"
+          if gh api "repos/$R/git/ref/tags/v$BRIDGE" >/dev/null 2>&1; then
+            echo "Rilis jembatan v$BRIDGE sudah ada."; exit 0
+          fi
+          gh release view "android-v$BRIDGE" --repo "$R" >/dev/null 2>&1 || { echo "Rilis android-v$BRIDGE belum ada."; exit 0; }
+          gh release view "desktop-v$BRIDGE" --repo "$R" >/dev/null 2>&1 || { echo "Rilis desktop-v$BRIDGE belum ada."; exit 0; }
+          mkdir -p jembatan
+          gh release download "android-v$BRIDGE" --repo "$R" --dir jembatan --pattern "notula-$BRIDGE.apk"
+          gh release download "desktop-v$BRIDGE" --repo "$R" --dir jembatan --pattern "notula-*-$BRIDGE.*"
+          ls -l jembatan
+          for f in "notula-$BRIDGE.apk" "notula-mac-$BRIDGE.dmg" "notula-windows-$BRIDGE.exe"; do
+            test -f "jembatan/$f" || { echo "::warning::$f belum ada; rilis jembatan ditunda."; exit 0; }
+          done
+          awk -v v="$BRIDGE" '$0 ~ "^## "v" " {f=1; next} /^## / {f=0} f' CHANGELOG_NOTULA.md > catatan.txt
+          {
+            echo
+            echo "Rilis peralihan: mulai 0.3.0 versi HP dan versi komputer punya kanal pembaruan sendiri (android-v... dan desktop-v...)."
+            echo "Setelah memasang 0.3.0, Cek Pembaruan di tiap perangkat hanya membaca kanalnya sendiri."
+            echo
+            for f in jembatan/*; do echo "SHA-256 $(basename "$f"): $(sha256sum "$f" | cut -d' ' -f1)"; done
+          } >> catatan.txt
+          gh release create "v$BRIDGE" jembatan/* --repo "$R" --target "$GITHUB_SHA" \
+            --title "Notula $BRIDGE" --notes-file catatan.txt --latest

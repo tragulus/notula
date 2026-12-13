@@ -34,6 +34,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.launch
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -82,6 +84,16 @@ class MainActivity : ComponentActivity() {
         // Notula 0.2.11: lanjutkan Rapikan/Kenali pembicara yang terputus karena aplikasi dimatikan sistem.
         // Ditunda sebentar agar pemulihan status saat aplikasi mulai (RecordingRecovery) selesai lebih dulu.
         window.decorView.postDelayed({ Jobs.resumePending(this) }, 1_500)
+        // Notula 0.3.0: sinkron Wi-Fi dengan komputer saat app tampil, lalu tiap 5 menit selama tetap tampil.
+        lifecycleScope.launch {
+            repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+                while (true) {
+                    kotlinx.coroutines.delay(2_000)
+                    com.nousfercorp.triferNoter.sync.PhoneSync.syncNow(applicationContext, quiet = true)
+                    kotlinx.coroutines.delay(5 * 60_000L)
+                }
+            }
+        }
         setContent {
             // Notula: tema mengikuti pilihan di layar Pengaturan.
             val themeMode by container.settings.theme.collectAsState()

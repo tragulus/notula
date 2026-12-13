@@ -19,6 +19,7 @@ object Audio {
     fun convertTo16k(input: File, out: File) {
         out.parentFile?.mkdirs()
         if (Platform.isWindows) return convertWindows(input, out)
+        if (Platform.isLinux) return convertLinux(input, out)
         val tmp = File(out.parentFile, out.name + ".afc.wav")
         tmp.delete()
         val p = ProcessBuilder("/usr/bin/afconvert", "-f", "WAVE", "-d", "LEI16@16000", "-c", "1", input.absolutePath, tmp.absolutePath)
@@ -28,6 +29,33 @@ object Audio {
         check(rc == 0 && tmp.exists()) { "Berkas tidak dapat dibuka sebagai audio (${msg.trim().take(200)})" }
         try {
             rewriteWithPlainHeader(tmp, out)
+        } finally {
+            tmp.delete()
+        }
+    }
+
+    /**
+     * Notula 0.3.0 (Linux): ffmpeg bawaan distro membuka M4A/MP3/video; WAV PCM 16-bit dibaca langsung bila ffmpeg tidak
+     * terpasang.
+     */
+    private fun convertLinux(input: File, out: File) {
+        val tmp = File(out.parentFile, out.name + ".ff.wav")
+        tmp.delete()
+        val r = runCatching {
+            val p = ProcessBuilder("ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-i", input.absolutePath,
+                "-vn", "-ac", "1", "-ar", RATE.toString(), "-c:a", "pcm_s16le", tmp.absolutePath)
+                .redirectErrorStream(true).start()
+            val msg = p.inputStream.bufferedReader().readText()
+            check(p.waitFor() == 0 && tmp.length() > HEADER) { msg.trim().take(200) }
+        }
+        if (r.isFailure) {
+            tmp.delete()
+            if (input.extension.equals("wav", ignoreCase = true) && runCatching { toMono16k(input, out) }.isSuccess) return
+            val why = r.exceptionOrNull()?.let { if (it is java.io.IOException) "ffmpeg tidak terpasang; pasang dengan: sudo apt install ffmpeg" else it.message }
+            error("Berkas tidak dapat dibuka sebagai audio ($why)")
+        }
+        try {
+            toMono16k(tmp, out)
         } finally {
             tmp.delete()
         }

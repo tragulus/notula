@@ -20,14 +20,17 @@ import java.net.URL
  * tragulus/notula di GitHub (API publik, tanpa token/key), mengunduh aset
  * .apk-nya, lalu memicu installer Android.
  *
- * Agar bekerja, setiap rilis GitHub Notula harus menyertakan berkas .apk
- * sebagai aset rilis, dengan tag versi seperti "v0.1.2".
+ * Sejak 0.3.0 rilis Android memakai tag "android-vX.Y.Z" dengan aset notula-X.Y.Z.apk;
+ * tag lama "vX.Y.Z" tetap dikenali.
  */
 object AppUpdate {
 
-    private const val LATEST_RELEASE_URL =
-        "https://api.github.com/repos/tragulus/notula/releases/latest"
-    private const val RELEASE_PAGE_URL = "https://github.com/tragulus/notula/releases/latest"
+    private const val REPO = "tragulus/notula"
+
+    /** Notula 0.3.0: Android punya kanal rilis sendiri (tag android-vX.Y.Z), terpisah dari versi komputer. */
+    private const val CHANNEL = "android-v"
+    private const val FEED_URL = "https://github.com/$REPO/releases.atom"
+    private const val API_URL = "https://api.github.com/repos/$REPO/releases?per_page=100"
 
     /** Rilis terbaru yang punya aset APK siap unduh. */
     class Release(
@@ -56,26 +59,35 @@ object AppUpdate {
     }
 
     /**
-     * Periksa rilis terbaru dan bandingkan dengan [currentVersion] (versionName aplikasi).
+     * Periksa rilis Android terbaru dan bandingkan dengan [currentVersion] (versionName aplikasi).
      *
-     * Notula 0.2.4: API GitHub tanpa token dibatasi 60 permintaan per jam per alamat IP, dan pelanggan
-     * seluler sering berbagi satu IP, sehingga API bisa menjawab HTTP 403. Karena itu tag terbaru dibaca dari
-     * pengalihan halaman github.com/.../releases/latest (tanpa batas API), dan alamat APK disusun dari nama aset
-     * yang selalu dipakai rilis.yml: notula-<versi>.apk. API hanya cadangan.
+     * Notula 0.3.0: hanya tag kanal Android (android-vX.Y.Z) dan tag lama gabungan (vX.Y.Z) yang dihitung,
+     * sehingga rilis khusus komputer (desktop-v...) tidak memicu pembaruan di HP. Daftar tag dibaca dari feed
+     * Atom github.com (tanpa batas API); API GitHub hanya cadangan. Alamat APK disusun dari nama aset yang
+     * selalu dipakai rilis.yml: notula-<versi>.apk.
      */
     suspend fun check(currentVersion: String): CheckResult = withContext(Dispatchers.IO) {
-        val viaPage = runCatching { checkViaReleasePage(currentVersion) }
-        viaPage.getOrNull()?.let { return@withContext it }
-        val viaApi = runCatching { checkViaApi(currentVersion) }.getOrElse { e ->
+        val tags = runCatching { tagsFromFeed(currentVersion) }.getOrNull()?.takeIf { it.isNotEmpty() }
+            ?: runCatching { tagsFromApi(currentVersion) }.getOrElse { e ->
+                return@withContext CheckResult.Failed(e.message ?: e.javaClass.simpleName)
+            }
+        val tag = newestOwn(tags) ?: return@withContext CheckResult.NoRelease
+        val version = versionOf(tag)
+        if (compareVersions(version, currentVersion) <= 0) return@withContext CheckResult.UpToDate(version)
+        runCatching { probeApk(tag, version, currentVersion) }.getOrElse { e ->
             CheckResult.Failed(e.message ?: e.javaClass.simpleName)
         }
-        if (viaApi is CheckResult.Failed) {
-            val pageError = viaPage.exceptionOrNull()?.message
-            CheckResult.Failed(pageError ?: viaApi.message)
-        } else {
-            viaApi
-        }
     }
+
+    internal fun isOwnTag(tag: String): Boolean =
+        tag.startsWith(CHANNEL) || Regex("^[vV]\\d+(\\.\\d+)*$").matches(tag)
+
+    internal fun versionOf(tag: String): String =
+        tag.removePrefix(CHANNEL).removePrefix("v").removePrefix("V")
+
+    /** Tag kanal Android terbaru di antara [tags], atau null bila tidak ada. */
+    internal fun newestOwn(tags: List<String>): String? =
+        tags.filter { isOwnTag(it) }.maxWithOrNull { a, b -> compareVersions(versionOf(a), versionOf(b)) }
 
     private fun open(url: String, method: String, currentVersion: String): HttpURLConnection =
         (URL(url).openConnection() as HttpURLConnection).apply {
@@ -108,27 +120,38 @@ object AppUpdate {
         error("Terlalu banyak pengalihan dari GitHub")
     }
 
-    private fun checkViaReleasePage(currentVersion: String): CheckResult {
-        val conn = open(RELEASE_PAGE_URL, "HEAD", currentVersion)
-        val tag = try {
-            when (val code = conn.responseCode) {
-                in 300..399 -> conn.getHeaderField("Location").orEmpty()
-                    .substringAfter("/releases/tag/", "")
-                    .substringBefore('?')
-                    .substringBefore('#')
-                    .trim()
-                HttpURLConnection.HTTP_NOT_FOUND -> return CheckResult.NoRelease
+    private fun readText(url: String, currentVersion: String, accept: String? = null): String {
+        val (code, conn) = resolve(url, "GET", currentVersion) { c -> accept?.let { c.setRequestProperty("Accept", it) } }
+        try {
+            when (code) {
+                HttpURLConnection.HTTP_OK -> Unit
+                HttpURLConnection.HTTP_FORBIDDEN, 429 ->
+                    error("GitHub sedang membatasi pemeriksaan (HTTP $code). Coba lagi nanti.")
                 else -> error("GitHub menjawab HTTP $code")
             }
+            return conn.inputStream.bufferedReader().use { it.readText() }
         } finally {
             conn.disconnect()
         }
-        if (tag.isEmpty()) return CheckResult.NoRelease
-        val version = tag.removePrefix("v").removePrefix("V")
-        if (compareVersions(version, currentVersion) <= 0) return CheckResult.UpToDate(version)
+    }
 
+    private fun tagsFromFeed(currentVersion: String): List<String> =
+        Regex("/releases/tag/([^\"<?#/]+)").findAll(readText(FEED_URL, currentVersion))
+            .map { Uri.decode(it.groupValues[1]) }
+            .distinct()
+            .toList()
+
+    private fun tagsFromApi(currentVersion: String): List<String> {
+        val arr = org.json.JSONArray(readText(API_URL, currentVersion, "application/vnd.github+json"))
+        return (0 until arr.length()).mapNotNull { i ->
+            arr.optJSONObject(i)?.takeIf { !it.optBoolean("draft") && !it.optBoolean("prerelease") }
+                ?.optString("tag_name")?.trim()?.takeIf { it.isNotEmpty() }
+        }
+    }
+
+    private fun probeApk(tag: String, version: String, currentVersion: String): CheckResult {
         val name = "notula-$version.apk"
-        val url = "https://github.com/tragulus/notula/releases/download/$tag/$name"
+        val url = "https://github.com/$REPO/releases/download/$tag/$name"
         // Ukuran dibaca dari Content-Range permintaan 1 byte; HEAD ke penyimpanan aset GitHub ditolak (401).
         val (code, apkConn) = resolve(url, "GET", currentVersion) { it.setRequestProperty("Range", "bytes=0-0") }
         val size = try {
@@ -143,42 +166,6 @@ object AppUpdate {
                 CheckResult.Available(Release(tag, version, url, name, size))
             HttpURLConnection.HTTP_NOT_FOUND -> CheckResult.NoApk(tag)
             else -> error("GitHub menjawab HTTP $code")
-        }
-    }
-
-    private fun checkViaApi(currentVersion: String): CheckResult {
-        val conn = open(LATEST_RELEASE_URL, "GET", currentVersion).apply {
-            instanceFollowRedirects = true
-            setRequestProperty("Accept", "application/vnd.github+json")
-        }
-        try {
-            when (val code = conn.responseCode) {
-                HttpURLConnection.HTTP_NOT_FOUND -> return CheckResult.NoRelease
-                HttpURLConnection.HTTP_OK -> Unit
-                HttpURLConnection.HTTP_FORBIDDEN, 429 ->
-                    return CheckResult.Failed("GitHub sedang membatasi pemeriksaan (HTTP $code). Coba lagi nanti.")
-                else -> return CheckResult.Failed("GitHub menjawab HTTP $code")
-            }
-            val body = conn.inputStream.bufferedReader().use { it.readText() }
-            val json = JSONObject(body)
-            val tag = json.optString("tag_name").trim()
-            if (tag.isEmpty()) return CheckResult.Failed("Rilis terbaru tidak punya tag versi")
-            val version = tag.removePrefix("v").removePrefix("V")
-            if (compareVersions(version, currentVersion) <= 0) return CheckResult.UpToDate(version)
-            val assets = json.optJSONArray("assets")
-            if (assets != null) {
-                for (i in 0 until assets.length()) {
-                    val asset = assets.optJSONObject(i) ?: continue
-                    val name = asset.optString("name")
-                    val url = asset.optString("browser_download_url")
-                    if (name.endsWith(".apk", ignoreCase = true) && url.isNotEmpty()) {
-                        return CheckResult.Available(Release(tag, version, url, name, asset.optLong("size", 0L)))
-                    }
-                }
-            }
-            return CheckResult.NoApk(tag)
-        } finally {
-            conn.disconnect()
         }
     }
 

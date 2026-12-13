@@ -13,8 +13,8 @@ import java.io.File
 object NativeLibs {
     private val loaded = HashSet<String>()
 
-    /** Pustaka pendamping yang harus dimuat lebih dulu di Windows. */
-    private val windowsDeps = mapOf(
+    /** Pustaka pendamping yang harus dimuat lebih dulu di Windows dan Linux (0.3.0). */
+    private val pcDeps = mapOf(
         "sherpa-onnx-jni" to listOf("onnxruntime_providers_shared", "onnxruntime"),
     )
 
@@ -25,8 +25,8 @@ object NativeLibs {
     fun load(name: String) {
         if (name in loaded) return
         val d = dir
-        if (Platform.isWindows && d != null) {
-            for (dep in windowsDeps[name].orEmpty()) {
+        if (Platform.isPc && d != null) {
+            for (dep in pcDeps[name].orEmpty()) {
                 val f = File(d, Platform.libName(dep))
                 if (f.exists() && dep !in loaded) runCatching { System.load(f.absolutePath); loaded += dep }
                     .onFailure { Log.write("native", "pendamping $dep gagal dimuat: ${it.message}") }
@@ -50,7 +50,7 @@ object NativeLibs {
     @Synchronized
     fun loadWhisper() {
         if (whisperVariant.isNotEmpty()) return
-        if (Platform.isWindows && Settings.gpuEnabled && available("notula_whisper_vk") && Platform.vulkanLoader) {
+        if (Platform.isPc && Settings.gpuEnabled && available("notula_whisper_vk") && Platform.vulkanLoader) {
             try {
                 load("notula_whisper_vk")
                 whisperVariant = "vulkan"

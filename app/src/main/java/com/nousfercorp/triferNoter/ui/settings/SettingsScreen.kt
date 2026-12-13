@@ -241,6 +241,10 @@ fun SettingsScreen(
             }
 
             item { Divider() }
+            // Notula 0.3.0: sinkron Wi-Fi dengan Notula di komputer.
+            item { SectionTitle(stringResource(R.string.sync_section).uppercase()) }
+            item { com.nousfercorp.triferNoter.sync.PhoneSyncSettings() }
+            item { Divider() }
             item { SectionTitle(stringResource(R.string.settings_section_storage).uppercase()) }
             item { StorageBlock(storage) }
 

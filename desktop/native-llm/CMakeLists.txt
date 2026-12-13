@@ -34,3 +34,7 @@ add_subdirectory(${LLAMA_SRC} llama_build)
 add_executable(notula-llm notula_llm.cpp)
 target_link_libraries(notula-llm PRIVATE llama)
 set_target_properties(notula-llm PROPERTIES CXX_STANDARD 17)
+if(UNIX AND NOT APPLE)
+    # Notula 0.3.0 (Linux x64): libstdc++ statis agar jalan di distro lain.
+    target_link_options(notula-llm PRIVATE -static-libstdc++ -static-libgcc)
+endif()

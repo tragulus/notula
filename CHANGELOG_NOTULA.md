@@ -5,6 +5,28 @@ Nousfercorp (rilis 1.3, lisensi Apache-2.0). Lisensi dan atribusi asli dipertaha
 lihat `LICENSE`, `NOTICE`, dan layar Tentang/kredit di dalam aplikasi. Berkas ini mencatat
 perubahan yang dibuat di fork ini, sesuai ketentuan Apache License 2.0.
 
+## 0.3.0 — Sinkron Wi-Fi HP–komputer, rilis terpisah, dan Notula untuk Linux (13 Desember 2026)
+
+Versi HP 0.3.0 (versionCode 25) dan versi komputer 0.3.0. Mulai versi ini keduanya punya nomor versi dan rilis
+sendiri.
+
+- Sinkron lewat Wi-Fi: pasangkan HP dengan Mac/PC sekali lewat kode QR (di komputer: Pengaturan > HP > Pasangkan
+  HP; di HP: Pengaturan > Sinkron dengan komputer > Pindai kode QR). Sesudahnya rekaman, transkrip, catatan rapat, dan kamus istilah tersinkron
+  dua arah otomatis selama keduanya di jaringan yang sama (HP memeriksa saat app dibuka dan tiap 5 menit), atau lewat
+  tombol Sinkronkan sekarang. Tanpa internet, cloud, maupun API; data dienkripsi (AES-256-GCM) dengan kunci yang hanya
+  dimiliki perangkat yang dipasangkan.
+- Bila rekaman yang sama diubah di kedua perangkat, versi terbaru dipakai dan versi lainnya disimpan sebagai salinan.
+  Rekaman yang dihapus di satu perangkat ikut terhapus di perangkat lain, kecuali sempat diubah di sana.
+- Dari halaman rekaman di HP, Rapikan dan Catatan rapat bisa diminta dikerjakan oleh komputer yang dipasangkan;
+  hasilnya kembali ke HP pada sinkron berikutnya.
+- Protokol sinkron bernomor versi, sehingga HP dan komputer dengan versi app berbeda tetap bisa sinkron.
+- Rilis terpisah: versi HP diterbitkan dengan tag android-v<versi>, versi komputer dengan tag desktop-v<versi>.
+  Cek Pembaruan di tiap perangkat hanya membaca kanalnya sendiri, jadi pembaruan khusus komputer tidak meminta HP
+  memperbarui, dan sebaliknya. Rilis peralihan v0.3.0 berisi semua berkas agar instalasi lama ikut naik ke 0.3.0.
+- Notula untuk Linux x64: AppImage (bisa memperbarui dirinya sendiri lewat Cek Pembaruan) dan paket .deb, dengan fitur
+  yang sama dengan Windows (transkrip whisper.cpp CPU, GPU Vulkan bila tersedia, kenali pembicara, catatan rapat
+  dengan model lokal). M4A/MP3 dibuka lewat ffmpeg yang terpasang di PC; WAV bisa tanpa ffmpeg.
+
 ## 0.2.20 — GPU Vulkan di Windows (13 Desember 2026)
 
 Versi 0.2.20 (versionCode 24). Notula Windows kini bisa memakai kartu grafis untuk transkripsi. HP dan Mac tidak

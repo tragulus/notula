@@ -1,5 +1,5 @@
 # Notula Mac 0.2.14: whisper.cpp dengan Metal (GPU Apple Silicon) sebagai pustaka JNI untuk aplikasi desktop.
-# Notula 0.2.19: juga Windows x64 (CPU), notula_whisper.dll.
+# Notula 0.2.19: juga Windows x64 (CPU), notula_whisper.dll. Notula 0.3.0: juga Linux x64, libnotula_whisper.so.
 # Sumber whisper.cpp lengkap (termasuk backend Metal) diambil CI dari rilis resmi v1.9.5, versi yang sama dengan
 # salinan di third_party/ yang dipakai Android (salinan itu hanya memuat backend CPU).
 cmake_minimum_required(VERSION 3.22)
@@ -19,6 +19,12 @@ if(WIN32)
     # perlu Visual C++ Redistributable. Kebijakan diteruskan ke whisper.cpp yang memakai cmake_minimum_required lama.
     set(CMAKE_POLICY_DEFAULT_CMP0091 NEW)
     set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded")
+endif()
+
+if(UNIX AND NOT APPLE)
+    # Notula 0.3.0 (Linux x64): pustaka statis whisper/ggml ditautkan ke .so, jadi perlu PIC; libstdc++ statis agar
+    # jalan di distro lain tanpa bergantung pada versi libstdc++ mesin build.
+    set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 endif()
 
 # Notula 0.2.20 (Windows): varian GPU Vulkan (notula_whisper_vk.dll, perlu Vulkan SDK saat build). App memuatnya bila
@@ -50,12 +56,17 @@ endif()
 add_library(notula_whisper SHARED whisper_mac_jni.cpp)
 if(WIN32)
     set(JNI_MD ${JNI_INCLUDE}/win32)
+elseif(UNIX AND NOT APPLE)
+    set(JNI_MD ${JNI_INCLUDE}/linux)
 else()
     set(JNI_MD ${JNI_INCLUDE}/darwin)
 endif()
 target_include_directories(notula_whisper PRIVATE ${JNI_INCLUDE} ${JNI_MD} ${WHISPER_SRC}/include ${WHISPER_SRC}/ggml/include)
 target_link_libraries(notula_whisper PRIVATE whisper ggml)
 set_target_properties(notula_whisper PROPERTIES CXX_STANDARD 17)
+if(UNIX AND NOT APPLE)
+    target_link_options(notula_whisper PRIVATE -static-libstdc++ -static-libgcc)
+endif()
 if(NOTULA_VULKAN)
     set_target_properties(notula_whisper PROPERTIES OUTPUT_NAME notula_whisper_vk)
 endif()

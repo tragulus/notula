@@ -6,12 +6,16 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 /**
- * Notula Mac 0.2.14: Cek Pembaruan, sama dengan HP 0.2.4+. Versi terbaru dibaca dari pengalihan
- * github.com/tragulus/notula/releases/latest (tanpa API, tanpa login), lalu notula-mac-<versi>.dmg diunduh ke
- * folder Unduhan dan dibuka. Tuan tinggal menyeret Notula ke Applications.
+ * Notula Mac 0.2.14: Cek Pembaruan, sama dengan HP 0.2.4+ (tanpa API, tanpa login).
+ *
+ * Notula 0.3.0: versi komputer terpisah dari versi Android. Rilis komputer bertag desktop-v<versi> dan hanya dibaca
+ * Notula komputer; rilis Android bertag android-v<versi>. Daftar tag dibaca dari umpan releases.atom (cadangan: API
+ * GitHub). Rilis lama bertag v<versi> (sampai jembatan 0.3.0) tetap dikenali. Berkas: notula-mac-<versi>.dmg,
+ * notula-windows-<versi>.exe, notula-linux-<versi>.AppImage atau notula-linux-<versi>.deb.
  */
 object Update {
-    private const val LATEST = "https://github.com/tragulus/notula/releases/latest"
+    private const val REPO = "https://github.com/tragulus/notula"
+    const val CHANNEL = "desktop-v"
 
     sealed interface Result {
         data class UpToDate(val latest: String) : Result
@@ -20,20 +24,52 @@ object Update {
         data class Failed(val message: String) : Result
     }
 
+    /** Linux: berjalan sebagai AppImage (berkasnya bisa diganti langsung) atau dari paket .deb. */
+    val appImage: File? get() = System.getenv("APPIMAGE")?.let(::File)?.takeIf { it.isFile }
+
+    fun assetName(version: String): String = when {
+        Platform.isWindows -> "notula-windows-$version.exe"
+        Platform.isLinux -> if (appImage != null) "notula-linux-$version.AppImage" else "notula-linux-$version.deb"
+        else -> "notula-mac-$version.dmg"
+    }
+
+    /** Tag milik kanal komputer: desktop-v<versi>, atau tag lama v<versi>. */
+    fun isOwnTag(tag: String): Boolean = tag.startsWith(CHANNEL) || Regex("""v\d+(\.\d+)*""").matches(tag)
+
+    fun versionOf(tag: String): String = tag.removePrefix(CHANNEL).removePrefix("v")
+
+    /** Tag terbaru kanal ini dari daftar [tags]. */
+    fun newestOwn(tags: List<String>): String? = tags.filter(::isOwnTag).maxWithOrNull { a, b -> compare(versionOf(a), versionOf(b)) }
+
     fun checkLatest(current: String = Paths.version): Result = runCatching {
-        val c = open(LATEST, "HEAD")
-        val loc = c.getHeaderField("Location").also { c.disconnect() } ?: return Result.Failed("Belum ada rilis")
-        val tag = loc.substringAfter("/releases/tag/", "").substringBefore('?').trim()
-        if (tag.isEmpty()) return Result.Failed("Belum ada rilis")
-        val version = tag.removePrefix("v")
+        val tag = newestOwn(listTags()) ?: return Result.Failed("Belum ada rilis komputer")
+        val version = versionOf(tag)
         if (compare(version, current) <= 0) return Result.UpToDate(version)
-        // Notula 0.2.19: Windows mengambil penginstal notula-windows-<versi>.exe dari rilis yang sama.
-        val name = if (Platform.isWindows) "notula-windows-$version.exe" else "notula-mac-$version.dmg"
-        val url = "https://github.com/tragulus/notula/releases/download/$tag/$name"
+        val name = assetName(version)
+        val url = "$REPO/releases/download/$tag/$name"
         val (code, conn) = follow(url) { it.setRequestProperty("Range", "bytes=0-0") }
         conn.disconnect()
         if (code == 200 || code == 206) Result.Available(version, url, name) else Result.NoDmg(version)
     }.getOrElse { Result.Failed(it.message ?: it.javaClass.simpleName) }
+
+    /** Tag rilis terbaru: umpan Atom (±10 rilis terakhir, tanpa batas API) lalu API bila kanal ini tidak ada di sana. */
+    private fun listTags(): List<String> {
+        val tagRe = Regex("""/releases/tag/([A-Za-z0-9._-]+)""")
+        val atom = runCatching { read("$REPO/releases.atom") }.getOrNull()
+        val fromAtom = atom?.let { a -> tagRe.findAll(a).map { it.groupValues[1] }.distinct().toList() }.orEmpty()
+        if (fromAtom.any { it.startsWith(CHANNEL) }) return fromAtom
+        val api = runCatching { read("https://api.github.com/repos/tragulus/notula/releases?per_page=100") }.getOrNull()
+        val fromApi = api?.let { a -> Regex(""""tag_name"\s*:\s*"([^"]+)"""").findAll(a).map { it.groupValues[1] }.toList() }.orEmpty()
+        return (fromAtom + fromApi).distinct().ifEmpty { error("Daftar rilis tidak bisa dibaca") }
+    }
+
+    private fun read(url: String): String {
+        val (code, conn) = follow(url) { }
+        try {
+            check(code == 200) { "HTTP $code" }
+            return conn.inputStream.bufferedReader().readText()
+        } finally { conn.disconnect() }
+    }
 
     /** Unduh (bisa dilanjutkan) ke ~/Downloads lalu buka DMG. [onProgress] mengembalikan false untuk batal. */
     fun downloadAndOpen(a: Result.Available, onProgress: (Long, Long) -> Boolean): File? {
@@ -65,6 +101,16 @@ object Update {
         target.delete()
         check(part.renameTo(target)) { "Gagal menyimpan ${a.name}" }
         Log.write("pembaruan", "${a.name} terunduh (${target.length() / 1_000_000} MB)")
+        // 0.3.0 (Linux AppImage): berkas AppImage yang sedang dipakai diganti langsung; berlaku setelah Notula dibuka lagi.
+        val img = appImage
+        if (Platform.isLinux && img != null && a.name.endsWith(".AppImage")) {
+            val tmp = File(img.parentFile, img.name + ".baru")
+            target.copyTo(tmp, overwrite = true)
+            tmp.setExecutable(true, false)
+            if (!tmp.renameTo(img)) { tmp.delete(); error("AppImage tidak bisa diganti; jalankan ${target.name} dari folder Unduhan") }
+            target.delete()
+            return img
+        }
         Platform.open(target)
         return target
     }

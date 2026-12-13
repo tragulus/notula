@@ -214,6 +214,6 @@ jobs:
         run: |
           set -euo pipefail
           exe="dist/notula-windows-${VER}.exe"
-          test "v${VER}" = "$TAG" || { echo "::error::Versi Windows ${VER} tidak sama dengan tag ${TAG}"; exit 1; }
+          test "desktop-v${VER}" = "$TAG" || { echo "::error::Versi Windows ${VER} tidak sama dengan tag ${TAG}"; exit 1; }
           gh release upload "$TAG" "$exe" --repo "$GITHUB_REPOSITORY" --clobber
           echo "SHA-256 $(basename "$exe"): $(sha256sum "$exe" | cut -d' ' -f1)"

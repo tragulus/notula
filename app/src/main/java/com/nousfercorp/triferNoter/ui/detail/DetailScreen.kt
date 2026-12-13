@@ -395,6 +395,15 @@ fun DetailScreen(
                 }
             }
 
+            // Notula 0.3.0: minta komputer yang dipasangkan memproses rekaman ini (tampil bila HP sudah dipasangkan).
+            item {
+                com.nousfercorp.triferNoter.sync.ComputerProcessCard(
+                    recordingId = current.id,
+                    hasAudio = current.audioPath != null,
+                    hasTranscript = segments.isNotEmpty(),
+                )
+            }
+
             item { DetailTabs(selected = tab, onSelect = { tab = it }) }
 
             if (tab == 0) {
