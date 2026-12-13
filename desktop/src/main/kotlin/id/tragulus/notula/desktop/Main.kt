@@ -927,7 +927,15 @@ private fun NotesColumn(rec: Recording?, job: JobStatus?, docTick: Int, onSaved:
         var notesLang by remember { mutableStateOf(Settings.notesLanguage) }
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(tr("Bahasa catatan", "Notes language"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(end = 10.dp))
-            Segmented(listOf("id" to "Indonesia", "en" to "English"), notesLang) { notesLang = it; Settings.notesLanguage = it }
+            Segmented(listOf("auto" to tr("Otomatis", "Automatic"), "id" to "Indonesia", "en" to "English"), notesLang) { notesLang = it; Settings.notesLanguage = it }
+        }
+        if (notesLang == "auto" && doc.segments.isNotEmpty()) {
+            val detected = remember(doc) { id.tragulus.notula.desktop.engine.NotesLanguage.detect(doc) }
+            Text(
+                tr("Otomatis: catatan dibuat dalam bahasa ${if (detected == "en") "Inggris" else "Indonesia"}, bahasa yang paling banyak dipakai di rapat ini.",
+                    "Automatic: notes will be in ${if (detected == "en") "English" else "Indonesian"}, the language used most in this meeting."),
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
         Text(
             when {
@@ -1137,7 +1145,8 @@ private fun SettingsWindow(
                 Hint(tr("Membuat Pembahasan, Keputusan, dan Tindak lanjut dari transkrip, di ${Platform.device} ini tanpa internet. Hasilnya draf yang bisa disunting.", "Makes Discussion, Decisions, and Action items from the transcript, on this ${Platform.device} without internet. The result is an editable draft."))
                 Segmented(Notes.Engine.entries.filter { it != Notes.Engine.APPLE || Platform.isMac }.map { it.id to it.label }, notesEngine) { notesEngine = it; Settings.notesEngine = it }
                 Text(tr("Bahasa catatan rapat", "Meeting notes language"), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 6.dp))
-                Segmented(listOf("id" to "Indonesia", "en" to "English"), notesLang) { notesLang = it; Settings.notesLanguage = it }
+                Hint(tr("Otomatis: mengikuti bahasa yang paling banyak dipakai di rapat itu.", "Automatic: follows the language used most in that meeting."))
+                Segmented(listOf("auto" to tr("Otomatis", "Automatic"), "id" to "Indonesia", "en" to "English"), notesLang) { notesLang = it; Settings.notesLanguage = it }
                 if (Platform.isPc) Hint(tr("Otomatis memakai Qwen3 4B (±2,5 GB, diunduh sekali). Gemma 3 4B pilihan lain dengan ukuran serupa. Keduanya berjalan di CPU.", "Automatic uses Qwen3 4B (±2.5 GB, downloaded once). Gemma 3 4B is another option of similar size. Both run on the CPU."))
                 else Hint(
                     "Apple Intelligence: " + (apple?.let { Notes.appleReadable(it) } ?: tr("memeriksa…", "checking…")) + "\n" +

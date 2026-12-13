@@ -31,10 +31,20 @@ object Settings {
         get() = prefs.get("ui_language", "system")
         set(v) { prefs.put("ui_language", v); prefs.flush() }
 
-    /** 0.2.16: bahasa catatan rapat: "id" atau "en". */
+    /**
+     * 0.2.16: bahasa catatan rapat: "id" atau "en". 0.3.1: "auto" (bawaan) = mengikuti bahasa yang paling banyak dipakai
+     * di rapat itu. Sekali saat pertama dibuka di 0.3.1, nilai lama "id" (bawaan versi sebelumnya) dipindah ke "auto".
+     */
     var notesLanguage: String
-        get() = prefs.get("notes_language", "id")
-        set(v) { prefs.put("notes_language", v); prefs.flush() }
+        get() {
+            if (!prefs.getBoolean("lang_auto_031", false)) {
+                if (prefs.get("notes_language", "auto") == "id") prefs.put("notes_language", "auto")
+                prefs.putBoolean("lang_auto_031", true)
+                prefs.flush()
+            }
+            return prefs.get("notes_language", "auto")
+        }
+        set(v) { prefs.put("notes_language", v); prefs.putBoolean("lang_auto_031", true); prefs.flush() }
 
     /** 0.2.16: bahasa transkrip: "auto" (Indonesia/Inggris per potongan), "id", atau "en". */
     var transcriptLanguage: String

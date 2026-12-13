@@ -5,7 +5,7 @@ Nousfercorp (rilis 1.3, lisensi Apache-2.0). Lisensi dan atribusi asli dipertaha
 lihat `LICENSE`, `NOTICE`, dan layar Tentang/kredit di dalam aplikasi. Berkas ini mencatat
 perubahan yang dibuat di fork ini, sesuai ketentuan Apache License 2.0.
 
-## 0.3.1 — Ganti nama pembicara di komputer (13 Desember 2026)
+## 0.3.1 — Ganti nama pembicara dan bahasa otomatis di komputer (13 Desember 2026)
 
 Versi komputer 0.3.1 (Mac, Windows, Linux). Versi HP tetap 0.3.0 karena tidak berubah.
 
@@ -14,6 +14,11 @@ Versi komputer 0.3.1 (Mac, Windows, Linux). Versi HP tetap 0.3.0 karena tidak be
   catatan rapat (ringkasan, keputusan, penanggung jawab tindak lanjut), dipakai di ekspor, dan tersinkron ke HP.
 - Nama yang pernah dipakai di rekaman lain muncul sebagai pilihan; kosongkan nama untuk kembali ke "Pembicara N".
 - Di HP, nama pembicara tetap diganti dengan mengetuk nama di atas ucapan di transkrip.
+- Bahasa otomatis tanpa perlu diatur: bahasa catatan rapat kini bawaannya Otomatis, yaitu mengikuti bahasa yang
+  paling banyak dipakai di rapat itu (Indonesia atau Inggris), dan halaman Catatan rapat menyebut bahasa yang
+  terdeteksi. Bahasa rapat (transkrip) tetap Otomatis per potongan ±20 detik, termasuk rapat campuran, dan bahasa
+  tampilan tetap mengikuti sistem. Instalasi lama yang masih memakai pilihan bawaan "Indonesia" untuk catatan
+  dipindah sekali ke Otomatis. Pilihan manual tetap ada di Pengaturan.
 
 ## 0.3.0 — Sinkron Wi-Fi HP–komputer, rilis terpisah, dan Notula untuk Linux (13 Desember 2026)
 
