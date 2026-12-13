@@ -24,7 +24,12 @@ object SelfTest {
             else { failed++; println("GAGAL $name: ${r.exceptionOrNull()}") }
         }
         println("Notula ${Paths.version} selftest; resources=${NativeLibs.dir}")
-        step("whisper ${if (Platform.isWindows) "dll" else "dylib"}") { NativeLibs.load("notula_whisper"); "termuat" }
+        // 0.2.20: di Windows varian Vulkan ikut dibundel; dimuat bila mesin punya pemuat Vulkan, selain itu varian CPU.
+        if (Platform.isWindows) step("whisper Vulkan dll") {
+            check(NativeLibs.available("notula_whisper_vk")) { "notula_whisper_vk.dll tidak ada di app" }
+            "ada; pemuat Vulkan di mesin ini: ${if (Platform.vulkanLoader) "ada" else "tidak ada"}"
+        }
+        step("whisper ${if (Platform.isWindows) "dll" else "dylib"}") { NativeLibs.loadWhisper(); "termuat (${NativeLibs.whisperVariant})" }
         step("whisper JNI") {
             // Model tidak ada: nativeInit harus mengembalikan 0 dengan rapi (bukan UnsatisfiedLinkError / crash).
             val e = runCatching { WhisperMac(File("/tmp/tidak-ada.bin").path) }.exceptionOrNull()
@@ -51,7 +56,7 @@ object SelfTest {
             Notes.appleStatus(refresh = true).also { check(it.startsWith("tersedia") || it.startsWith("tidak")) { "jawaban aneh: $it" } }
         }
         step("perbandingan versi") {
-            check(Update.compare("0.2.19", "0.2.18") > 0 && Update.compare("0.2.9", "0.2.10") < 0 && Update.compare("v1.0", "1.0.0") == 0)
+            check(Update.compare("0.2.20", "0.2.19") > 0 && Update.compare("0.2.9", "0.2.10") < 0 && Update.compare("v1.0", "1.0.0") == 0)
             "benar"
         }
         step("transkrip live (tanpa model)") {

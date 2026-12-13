@@ -11,6 +11,11 @@ object Platform {
     val isWindows = os.startsWith("windows")
     val isMac = os.contains("mac") || os.contains("darwin")
 
+    /** Notula 0.2.20: pemuat Vulkan dari driver kartu grafis terpasang di Windows. */
+    val vulkanLoader: Boolean by lazy {
+        isWindows && File(System.getenv("SystemRoot") ?: "C:\\Windows", "System32\\vulkan-1.dll").isFile
+    }
+
     /** Nama perangkat untuk teks antarmuka: "Mac" atau "PC". */
     val device: String get() = if (isWindows) "PC" else "Mac"
 

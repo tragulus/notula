@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "ggml-backend.h"
 #include "whisper.h"
 
 namespace {
@@ -52,6 +53,19 @@ Java_id_tragulus_notula_desktop_engine_WhisperMac_nativeFree(JNIEnv *, jobject, 
     auto *h = reinterpret_cast<Holder *>(ptr);
     whisper_free(h->ctx);
     delete h;
+}
+
+// Notula 0.2.20: nama GPU yang dipakai ggml (Metal di Mac, Vulkan di Windows); kosong bila hanya CPU.
+JNIEXPORT jstring JNICALL
+Java_id_tragulus_notula_desktop_engine_WhisperMac_nativeGpuName(JNIEnv *env, jobject) {
+    for (size_t i = 0; i < ggml_backend_dev_count(); i++) {
+        ggml_backend_dev_t d = ggml_backend_dev_get(i);
+        if (ggml_backend_dev_type(d) == GGML_BACKEND_DEVICE_TYPE_GPU) {
+            const char *desc = ggml_backend_dev_description(d);
+            return env->NewStringUTF(desc ? desc : ggml_backend_dev_name(d));
+        }
+    }
+    return env->NewStringUTF("");
 }
 
 JNIEXPORT void JNICALL

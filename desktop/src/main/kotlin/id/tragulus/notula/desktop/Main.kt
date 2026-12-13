@@ -92,7 +92,9 @@ import id.tragulus.notula.desktop.engine.LiveTranscript
 import id.tragulus.notula.desktop.engine.Recorder
 import id.tragulus.notula.desktop.engine.Recording
 import id.tragulus.notula.desktop.engine.SelfTest
+import id.tragulus.notula.desktop.engine.NativeLibs
 import id.tragulus.notula.desktop.engine.Settings
+import id.tragulus.notula.desktop.engine.WhisperMac
 import id.tragulus.notula.desktop.engine.Update
 import kotlinx.coroutines.delay
 import java.awt.FileDialog
@@ -1068,6 +1070,7 @@ private fun SettingsWindow(
 ) {
     DialogWindow(onCloseRequest = onClose, title = tr("Pengaturan", "Settings"), state = rememberDialogState(size = DpSize(600.dp, 780.dp))) {
         var refineModel by remember { mutableStateOf(Settings.refineModel) }
+        var gpuOn by remember { mutableStateOf(Settings.gpuEnabled) }
         var notesEngine by remember { mutableStateOf(Settings.notesEngine) }
         var uiLang by remember { mutableStateOf(Settings.uiLanguage) }
         var notesLang by remember { mutableStateOf(Settings.notesLanguage) }
@@ -1098,9 +1101,16 @@ private fun SettingsWindow(
 
                 SectionTitle(tr("Model suara", "Speech models"))
                 Text(tr("Model Rapikan", "Refine model"), style = MaterialTheme.typography.bodyLarge)
-                Hint(if (Platform.isWindows) tr("Di PC ini keduanya berjalan di CPU. Cepat (Whisper medium) dianjurkan; Paling teliti (Whisper large-v3-turbo) lebih lambat.", "On this PC both run on the CPU. Fast (Whisper medium) is recommended; Most accurate (Whisper large-v3-turbo) is slower.") else tr("Di Mac keduanya berjalan di GPU. Paling teliti (Whisper large-v3-turbo) dianjurkan; Cepat (Whisper medium) sama dengan Transkrip.", "On the Mac both run on the GPU. Most accurate (Whisper large-v3-turbo) is recommended; Fast (Whisper medium) is the same as Transcribe."))
+                Hint(if (Platform.isWindows && NativeLibs.whisperOnGpu) tr("Di PC ini keduanya berjalan di GPU (Vulkan). Paling teliti (Whisper large-v3-turbo) dianjurkan bila kartu grafis punya memori ±2 GB; Cepat (Whisper medium) sama dengan Transkrip.", "On this PC both run on the GPU (Vulkan). Most accurate (Whisper large-v3-turbo) is recommended if the graphics card has ±2 GB of memory; Fast (Whisper medium) is the same as Transcribe.") else if (Platform.isWindows) tr("Di PC ini keduanya berjalan di CPU. Cepat (Whisper medium) dianjurkan; Paling teliti (Whisper large-v3-turbo) lebih lambat.", "On this PC both run on the CPU. Fast (Whisper medium) is recommended; Most accurate (Whisper large-v3-turbo) is slower.") else tr("Di Mac keduanya berjalan di GPU. Paling teliti (Whisper large-v3-turbo) dianjurkan; Cepat (Whisper medium) sama dengan Transkrip.", "On the Mac both run on the GPU. Most accurate (Whisper large-v3-turbo) is recommended; Fast (Whisper medium) is the same as Transcribe."))
                 Segmented(listOf(MacModel.FAST.id to tr("Cepat", "Fast"), MacModel.ACCURATE.id to tr("Paling teliti", "Most accurate")), refineModel) {
                     refineModel = it; Settings.refineModel = it
+                }
+                if (Platform.isWindows) {
+                    Text(tr("Akselerasi GPU", "GPU acceleration"), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 6.dp))
+                    Hint(gpuStatusText(gpuOn))
+                    Segmented(listOf("on" to tr("Pakai GPU (Vulkan)", "Use GPU (Vulkan)"), "off" to tr("Hanya CPU", "CPU only")), if (gpuOn) "on" else "off") {
+                        gpuOn = it == "on"; Settings.gpuEnabled = gpuOn
+                    }
                 }
                 Text(tr("Bahasa rapat", "Meeting language"), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 6.dp))
                 Hint(tr(
@@ -1182,8 +1192,8 @@ private fun SettingsWindow(
                     }
                 }
                 Hint(
-                    tr("Berbasis Trifer Noter (Apache-2.0). Transkripsi: whisper.cpp (MIT)${if (Platform.isMac) " dengan Metal" else ""}; pembicara: sherpa-onnx (Apache-2.0); " +
-                        "catatan rapat: llama.cpp (MIT) atau model Apple di perangkat.", "Based on Trifer Noter (Apache-2.0). Transcription: whisper.cpp (MIT)${if (Platform.isMac) " with Metal" else ""}; speakers: sherpa-onnx (Apache-2.0); " +
+                    tr("Berbasis Trifer Noter (Apache-2.0). Transkripsi: whisper.cpp (MIT)${if (Platform.isMac) " dengan Metal" else " dengan Vulkan atau CPU"}; pembicara: sherpa-onnx (Apache-2.0); " +
+                        "catatan rapat: llama.cpp (MIT) atau model Apple di perangkat.", "Based on Trifer Noter (Apache-2.0). Transcription: whisper.cpp (MIT)${if (Platform.isMac) " with Metal" else " with Vulkan or CPU"}; speakers: sherpa-onnx (Apache-2.0); " +
                         "meeting notes: llama.cpp (MIT) or the on-device Apple model."),
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
@@ -1257,4 +1267,22 @@ private fun ExportDialog(rec: Recording, onDismiss: () -> Unit, onExport: (Expor
         confirmButton = { Button(onClick = { onExport(format, withTranscript && format.transcriptOption) }, shape = PillShape) { Text(tr("Ekspor…", "Export…")) } },
         dismissButton = { TextButton(onClick = onDismiss) { Text(tr("Batal", "Cancel")) } },
     )
+}
+
+/** Notula 0.2.20 (Windows): keadaan GPU untuk Pengaturan. */
+private fun gpuStatusText(on: Boolean): String {
+    val now = when (NativeLibs.whisperVariant) {
+        "vulkan" -> WhisperMac.gpuName?.let { g ->
+            if (g.isBlank()) tr("Sekarang: Vulkan ada, tetapi tidak ada GPU yang cocok, jadi memakai CPU.", "Now: Vulkan is present but no suitable GPU was found, so the CPU is used.")
+            else tr("Sekarang memakai GPU: $g.", "Now using the GPU: $g.")
+        } ?: tr("Sekarang: Vulkan siap, GPU dipilih saat transkripsi pertama.", "Now: Vulkan is ready; the GPU is picked at the first transcription.")
+        "cpu" -> tr("Sekarang memakai CPU.", "Now using the CPU.")
+        else -> if (Platform.vulkanLoader) tr("Driver Vulkan terpasang di PC ini.", "A Vulkan driver is installed on this PC.")
+        else tr("Driver Vulkan tidak ditemukan di PC ini, jadi CPU yang dipakai.", "No Vulkan driver was found on this PC, so the CPU is used.")
+    }
+    val changed = NativeLibs.whisperVariant.isNotEmpty() && on != (NativeLibs.whisperVariant == "vulkan") && (on.not() || Platform.vulkanLoader)
+    return tr(
+        "Transkrip, Rapikan, dan transkrip live memakai kartu grafis bila ada, dan kembali ke CPU bila tidak. ",
+        "Transcription, Refine, and live transcript use the graphics card when there is one, and fall back to the CPU otherwise. ",
+    ) + now + if (changed) tr(" Perubahan berlaku setelah Notula dibuka ulang.", " The change applies after Notula is reopened.") else ""
 }

@@ -21,6 +21,13 @@ if(WIN32)
     set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded")
 endif()
 
+# Notula 0.2.20 (Windows): varian GPU Vulkan (notula_whisper_vk.dll, perlu Vulkan SDK saat build). App memuatnya bila
+# PC punya pemuat Vulkan (vulkan-1.dll dari driver kartu grafis); bila tidak, notula_whisper.dll (CPU) yang dimuat.
+option(NOTULA_VULKAN "Bangun whisper.cpp dengan backend Vulkan" OFF)
+if(NOTULA_VULKAN)
+    set(GGML_VULKAN ON CACHE BOOL "" FORCE)
+endif()
+
 set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
 set(GGML_NATIVE OFF CACHE BOOL "" FORCE)
 set(GGML_OPENMP OFF CACHE BOOL "" FORCE)
@@ -49,3 +56,6 @@ endif()
 target_include_directories(notula_whisper PRIVATE ${JNI_INCLUDE} ${JNI_MD} ${WHISPER_SRC}/include ${WHISPER_SRC}/ggml/include)
 target_link_libraries(notula_whisper PRIVATE whisper ggml)
 set_target_properties(notula_whisper PROPERTIES CXX_STANDARD 17)
+if(NOTULA_VULKAN)
+    set_target_properties(notula_whisper PROPERTIES OUTPUT_NAME notula_whisper_vk)
+endif()

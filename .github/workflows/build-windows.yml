@@ -6,6 +6,9 @@ name: Build Windows
 # membuka M4A/MP3. Semua native dibangun dengan runtime C++ statis, jadi tidak perlu Visual C++ Redistributable.
 # Installer .exe dibuat jpackage (Compose; WiX diunduh plugin Compose), dipasang per pengguna tanpa hak admin.
 # Belum ditandatangani, jadi Windows SmartScreen memperingatkan saat pertama dibuka. Model tidak diunduh di CI.
+# Notula 0.2.20: whisper.cpp juga dibangun dengan backend Vulkan (notula_whisper_vk.dll) memakai Vulkan SDK LunarG;
+# pemilik aplikasi menyetujui lisensi Vulkan SDK diterima di build ini (13 Des 2026). App memilih Vulkan bila PC punya
+# driver Vulkan, dan CPU bila tidak.
 # Dipanggil juga oleh rilis.yml untuk mengunggah notula-windows-<versi>.exe ke rilis GitHub (input release_tag).
 
 on:
@@ -36,7 +39,7 @@ defaults:
 jobs:
   build-windows-exe:
     runs-on: windows-latest
-    timeout-minutes: 75
+    timeout-minutes: 110
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -63,6 +66,35 @@ jobs:
           lib=$(find "$T/wbuild" -name 'notula_whisper.dll' | head -1)
           test -n "$lib"
           cp "$lib" desktop/resources/windows-x64/
+          ls -l desktop/resources/windows-x64
+
+      - name: Pasang Vulkan SDK
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ver = (Invoke-WebRequest -UseBasicParsing https://vulkan.lunarg.com/sdk/latest/windows.txt).Content.Trim()
+          Write-Host "Vulkan SDK $ver"
+          $exe = Join-Path $env:RUNNER_TEMP 'vulkansdk.exe'
+          Invoke-WebRequest -UseBasicParsing -OutFile $exe "https://sdk.lunarg.com/sdk/download/$ver/windows/vulkansdk-windows-X64-$ver.exe"
+          # Lisensi diterima atas persetujuan pemilik aplikasi.
+          & $exe --root "C:\VulkanSDK\$ver" --accept-licenses --default-answer --confirm-command install
+          if ($LASTEXITCODE -ne 0) { throw "pemasang Vulkan SDK keluar $LASTEXITCODE" }
+          Add-Content $env:GITHUB_ENV "VULKAN_SDK=C:\VulkanSDK\$ver"
+          Add-Content $env:GITHUB_PATH "C:\VulkanSDK\$ver\Bin"
+          Get-ChildItem "C:\VulkanSDK\$ver\Bin" -Filter glslc.exe
+
+      - name: Bangun whisper.cpp (Vulkan) untuk JNI Windows
+        run: |
+          set -euo pipefail
+          glslc --version | head -1
+          cmake -S desktop/native -B "$T/wvbuild" -A x64 -DCMAKE_BUILD_TYPE=Release -DWHISPER_SRC="$T/whisper.cpp" -DJNI_INCLUDE="$JNI_INC" -DNOTULA_VULKAN=ON
+          cmake --build "$T/wvbuild" --config Release -j 4 --target notula_whisper
+          lib=$(find "$T/wvbuild" -name 'notula_whisper_vk.dll' | head -1)
+          test -n "$lib"
+          cp "$lib" desktop/resources/windows-x64/
+          # Harus memerlukan vulkan-1.dll (dari driver), bukan pustaka lain di luar Windows.
+          dumpbin=$(find "/c/Program Files/Microsoft Visual Studio" -name dumpbin.exe -path '*Hostx64/x64*' | head -1)
+          if [ -n "$dumpbin" ]; then "$dumpbin" /dependents "$lib" | grep -i '\.dll'; fi
           ls -l desktop/resources/windows-x64
 
       - name: Ambil pustaka JNI sherpa-onnx (win-x64)
@@ -126,7 +158,7 @@ jobs:
           app=$(find desktop/build/compose/binaries/main/app -maxdepth 1 -mindepth 1 -type d | head -1)
           echo "app=$app"
           ls "$app" "$app/app" | head -50
-          for f in notula_whisper.dll sherpa-onnx-jni.dll onnxruntime.dll notula-llm.exe notula-decode.exe; do
+          for f in notula_whisper.dll notula_whisper_vk.dll sherpa-onnx-jni.dll onnxruntime.dll notula-llm.exe notula-decode.exe; do
             test -n "$(find "$app" -name "$f" | head -1)" || { echo "::error::$f tidak ada di app"; exit 1; }
           done
           # Nada 3 detik, 44,1 kHz stereo: lewat notula-decode (Media Foundation) lalu diubah ke 16 kHz mono.
