@@ -6,4 +6,6 @@ plugins {
     // Notula Mac M1: modul :core dan :desktop.
     alias(libs.plugins.kotlin.jvm) apply false
     alias(libs.plugins.compose.multiplatform) apply false
+    // Screenshot UI Notula untuk dokumentasi/website (Roborazzi di :app).
+    alias(libs.plugins.roborazzi) apply false
 }

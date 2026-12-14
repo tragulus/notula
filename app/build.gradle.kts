@@ -4,6 +4,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.ksp)
+    alias(libs.plugins.roborazzi)
 }
 
 // Kunci penandatangan release dibaca dari keystore.properties (tidak ikut repositori). Tanpa berkas itu,
@@ -86,6 +87,12 @@ android {
     buildFeatures {
         compose = true
     }
+    testOptions {
+        unitTests {
+            // Roborazzi/Robolectric butuh resource Android asli saat unit test.
+            isIncludeAndroidResources = true
+        }
+    }
     externalNativeBuild {
         cmake {
             path = file("src/main/cpp/CMakeLists.txt")
@@ -117,10 +124,54 @@ dependencies {
     implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
     testImplementation(libs.junit)
+    // Screenshot UI Notula (Roborazzi + Robolectric, tanpa emulator).
+    testImplementation(libs.roborazzi)
+    testImplementation(libs.roborazzi.compose)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.junit)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
+}
+// SEMENTARA (branch screenshot): workflow build-apk.yml yang ada hanya menjalankan
+// assembleDebug + dua unit test dan hanya mengunggah APK. Agar screenshot Roborazzi
+// bisa diambil dari CI tanpa mengubah workflow, assembleDebug menjalankan
+// recordRoborazziDebug lalu menyisipkan PNG hasilnya ke dalam APK debug sebagai
+// assets/screenshots/. Hapus blok ini sebelum merge; ganti dengan workflow
+// screenshot tersendiri yang mengunggah PNG sebagai artefak.
+tasks.named("assembleDebug") {
+    dependsOn("recordRoborazziDebug")
+    doLast {
+        val shotDir = layout.buildDirectory.dir("outputs/roborazzi").get().asFile
+        val pngs = shotDir.walkTopDown().filter { it.isFile && it.extension == "png" }.toList()
+        val apkDir = layout.buildDirectory.dir("outputs/apk/debug").get().asFile
+        val apk = apkDir.listFiles { f -> f.extension == "apk" }?.firstOrNull()
+        if (apk != null && pngs.isNotEmpty()) {
+            val tmp = File(apkDir, "dengan-screenshot.apk")
+            java.util.zip.ZipOutputStream(tmp.outputStream().buffered()).use { out ->
+                java.util.zip.ZipFile(apk).use { zip ->
+                    val entries = zip.entries()
+                    while (entries.hasMoreElements()) {
+                        val e = entries.nextElement()
+                        out.putNextEntry(java.util.zip.ZipEntry(e.name))
+                        if (!e.isDirectory) zip.getInputStream(e).copyTo(out)
+                        out.closeEntry()
+                    }
+                }
+                pngs.forEach { png ->
+                    out.putNextEntry(java.util.zip.ZipEntry("assets/screenshots/${png.name}"))
+                    png.inputStream().copyTo(out)
+                    out.closeEntry()
+                }
+            }
+            tmp.copyTo(apk, overwrite = true)
+            tmp.delete()
+            println("Screenshot disisipkan ke APK debug: ${pngs.map { it.name }}")
+        }
+    }
 }
