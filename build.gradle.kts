@@ -45,7 +45,14 @@ gradle.buildFinished {
                             }.take(30).forEach { appendLine(it) }
                             if (f.name.startsWith("problems-report")) {
                                 appendLine("== ${f.path}")
-                                lines.take(25).forEach { appendLine(it.take(800)) }
+                                val whole = f.readText()
+                                var idx = whole.indexOf("ScreenshotNotulaTest")
+                                var n = 0
+                                while (idx >= 0 && n < 5) {
+                                    appendLine(whole.substring(maxOf(0, idx - 200), minOf(whole.length, idx + 600)))
+                                    idx = whole.indexOf("ScreenshotNotulaTest", idx + 1)
+                                    n++
+                                }
                             }
                         }
                     }
@@ -53,9 +60,9 @@ gradle.buildFinished {
                     .forEach { appendLine("KOTLINFILE ${it.path}") }
             }.take(30000)
             // Anotasi workflow command terbaca lewat API check-runs annotations.
-            msg.lineSequence().filter { it.isNotBlank() }.take(90).forEach { line ->
-                println("::error::DIAG " + line.replace("%", "%25").take(900))
-            }
+            val joined = msg.lineSequence().filter { it.isNotBlank() }
+                .joinToString("%0A") { it.replace("%", "%25").take(500) }
+            println("::error::DIAG " + joined.take(12000))
         }
     }
 }
