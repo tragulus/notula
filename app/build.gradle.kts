@@ -1,8 +1,8 @@
 import java.io.File
 import java.util.Properties
-import ZipEntry
-import ZipFile
-import ZipOutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipFile
+import java.util.zip.ZipOutputStream
 
 plugins {
     alias(libs.plugins.android.application)
