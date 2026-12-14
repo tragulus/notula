@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Notula · Rekam rapat, teksnya langsung jadi</title>
+<meta name="claude:search" content="Halaman unduh dan perkenalan aplikasi Notula, perekam rapat dengan transkrip langsung untuk Android, Mac, Windows, dan Linux. Berisi fitur, tombol unduh tiap platform, cara pasang, panduan singkat, riwayat versi, dan lisensi, dalam bahasa Indonesia dan Inggris. Bernuansa tinta hitam dengan aksen merah rekam, mirip landing page aplikasi.">
+<meta name="description" content="Notula: perekam rapat untuk Android, Mac, Windows, dan Linux. Transkrip langsung, kenali pembicara, catatan rapat, dan ekspor Word/PDF. Semua diproses di perangkat sendiri.">
+<meta name="theme-color" content="#151518">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+@font-face{font-family:"Jakarta";src:url(plus_jakarta_sans.ttf) format("truetype");font-weight:200 800;font-display:swap}
+:root{--tinta:#111111;--tinta-2:#151518;--tinta-3:#232328;--merah:#E5484D;--merah-2:#FF6B6F;--kertas:#FAF9F7;--abu:#F0EFEC;--teks:#111111;--redup:#6E6C66;--garis:#E6E3DD}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font-family:"Jakarta",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--teks);background:var(--kertas);line-height:1.6}
+html.en body [lang="id"],html:not(.en) body [lang="en"]{display:none!important}
+a{color:inherit}
+.wrap{max-width:1080px;margin:0 auto;padding:0 22px}
+header.top{position:sticky;top:0;z-index:5;background:rgba(21,21,24,.92);backdrop-filter:blur(8px);color:#fff}
+header.top .wrap{display:flex;align-items:center;gap:12px;height:60px}
+header.top img{width:32px;height:32px;border-radius:9px}
+header.top b{font-weight:750;letter-spacing:.2px}
+header.top nav{margin-left:auto;display:flex;gap:20px;font-size:.92rem}
+header.top nav a{text-decoration:none;opacity:.8}
+header.top nav a:hover{opacity:1;color:var(--merah-2)}
+.bahasa{display:flex;border:1px solid rgba(255,255,255,.25);border-radius:20px;overflow:hidden;font-size:.78rem;font-weight:700}
+.bahasa button{all:unset;cursor:pointer;padding:4px 11px;opacity:.7}
+.bahasa button.on{background:#fff;color:var(--tinta);opacity:1}
+@media(max-width:700px){header.top nav{display:none}.bahasa{margin-left:auto}}
+
+.hero{background:radial-gradient(120% 90% at 85% 110%,#5A1E22 0%,#2A1C22 34%,var(--tinta-3) 62%,var(--tinta-2) 100%);color:#fff;overflow:hidden}
+.hero .wrap{display:grid;grid-template-columns:1.15fr .85fr;gap:40px;align-items:center;padding-top:72px;padding-bottom:84px}
+@media(max-width:860px){.hero .wrap{grid-template-columns:minmax(0,1fr);padding-top:48px}}
+.eyebrow{display:inline-flex;align-items:center;gap:8px;font-size:.8rem;font-weight:650;letter-spacing:1.6px;text-transform:uppercase;color:var(--merah-2);margin-bottom:14px}
+.eyebrow i{width:9px;height:9px;border-radius:50%;background:var(--merah);box-shadow:0 0 0 4px rgba(229,72,77,.25);animation:denyut 1.6s ease-in-out infinite}
+@keyframes denyut{50%{box-shadow:0 0 0 7px rgba(229,72,77,.08)}}
+@media(prefers-reduced-motion:reduce){.eyebrow i,.live .k{animation:none}}
+h1{overflow-wrap:break-word;hyphens:auto;font-size:clamp(2rem,5.4vw,3.8rem);line-height:1.05;margin:0 0 18px;font-weight:800;letter-spacing:-1px}
+h1 em{font-style:normal;color:var(--merah-2)}
+.lead{font-size:1.12rem;opacity:.88;max-width:34em;margin:0 0 30px}
+.cta{display:flex;flex-wrap:wrap;gap:14px;align-items:center}
+.btn{display:inline-flex;align-items:center;gap:10px;padding:15px 24px;border-radius:14px;font-weight:700;text-decoration:none;font-size:1.02rem;transition:transform .15s,box-shadow .15s}
+.btn:hover{transform:translateY(-2px)}
+.btn-putih{background:#fff;color:var(--tinta);box-shadow:0 10px 30px -10px rgba(255,255,255,.45)}
+.btn-garis{border:1.5px solid rgba(255,255,255,.35);color:#fff}
+.btn svg{width:20px;height:20px}
+.meta{margin-top:16px;font-size:.86rem;opacity:.7}
+
+/* Ponsel: layar rekam bergaya Notula HP */
+.phone{justify-self:center;width:min(300px,78vw);aspect-ratio:9/18.5;border-radius:38px;background:#0C0C0E;padding:12px;box-shadow:0 40px 80px -30px rgba(0,0,0,.8),inset 0 0 0 2px rgba(255,255,255,.08)}
+.screen{position:relative;width:100%;height:100%;border-radius:28px;overflow:hidden;background:#fff;color:var(--tinta);font-size:.66rem}
+.screen .bar{position:absolute;top:12px;left:12px;right:12px;display:flex;align-items:center;gap:8px}
+.screen .bulat{width:28px;height:28px;border-radius:50%;background:var(--abu);display:grid;place-items:center;flex:none}
+.screen .bulat svg{width:14px;height:14px}
+.screen .judul{flex:1;min-width:0}
+.screen .judul b{display:block;font-size:.72rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.screen .judul span{font-size:.56rem;color:var(--merah);font-weight:700}
+.screen .tabs{position:absolute;top:54px;left:12px;right:12px;display:flex;gap:4px;background:var(--abu);border-radius:20px;padding:3px}
+.screen .tabs span{flex:1;text-align:center;padding:4px 0;border-radius:16px;font-size:.54rem;color:var(--redup);font-weight:650}
+.screen .tabs .on{background:#fff;color:var(--tinta);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.live{position:absolute;top:92px;left:12px;right:12px;bottom:92px;display:flex;flex-direction:column;gap:9px;overflow:hidden}
+.live p{margin:0;line-height:1.45}
+.live .s{display:block;font-size:.52rem;font-weight:750;margin-bottom:1px}
+.live .s small{font-weight:500;color:var(--redup);margin-left:4px}
+.c1{color:#2D6CDF}.c2{color:#C2410C}.c3{color:#0F7B5F}
+.live .k{color:var(--redup)}
+.live .k::after{content:"";display:inline-block;width:5px;height:9px;margin-left:2px;background:var(--merah);vertical-align:-1px;animation:kedip 1s steps(1) infinite}
+@keyframes kedip{50%{opacity:0}}
+.kapsul{position:absolute;left:12px;right:12px;bottom:14px;height:58px;border-radius:30px;background:var(--tinta-2);color:#fff;display:flex;align-items:center;gap:10px;padding:0 10px 0 16px;box-shadow:0 10px 24px -10px rgba(0,0,0,.5)}
+.kapsul .waktu{font-weight:750;font-size:.8rem;font-variant-numeric:tabular-nums}
+.gel{flex:1;display:flex;align-items:center;gap:2px;height:26px}
+.gel i{flex:1;background:rgba(255,255,255,.75);border-radius:2px}
+.stop{width:40px;height:40px;border-radius:50%;background:var(--merah);display:grid;place-items:center}
+.stop i{width:13px;height:13px;border-radius:3px;background:#fff}
+
+/* Jendela komputer bergaya Notula Mac/PC */
+.desk{background:#fff;border:1px solid var(--garis);border-radius:16px;box-shadow:0 30px 60px -30px rgba(17,17,17,.35);overflow:hidden;font-size:.78rem}
+.desk .tb{height:34px;background:var(--abu);display:flex;align-items:center;gap:7px;padding:0 12px;border-bottom:1px solid var(--garis)}
+.desk .tb i{width:11px;height:11px;border-radius:50%;background:#D9D6D0}
+.desk .tb i:nth-child(1){background:#FF5F57}.desk .tb i:nth-child(2){background:#FEBC2E}.desk .tb i:nth-child(3){background:#28C840}
+.desk .isi{display:grid;grid-template-columns:200px 1fr;min-height:330px}
+@media(max-width:680px){.desk .isi{grid-template-columns:1fr}.desk .side{display:none}}
+.desk .side{background:#F7F6F3;border-right:1px solid var(--garis);padding:14px 10px}
+.desk .side .logo{display:flex;align-items:center;gap:8px;font-weight:800;margin:0 6px 14px}
+.desk .side .logo img{width:22px;height:22px}
+.desk .side .pil{background:#fff;border:1px solid var(--garis);border-radius:20px;padding:5px 10px;font-weight:650;margin-bottom:12px}
+.desk .side small{display:block;color:var(--redup);font-size:.66rem;margin:10px 6px 4px;text-transform:uppercase;letter-spacing:.8px}
+.desk .side .r{display:flex;align-items:center;gap:8px;padding:5px 6px;border-radius:8px}
+.desk .side .r.on{background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.desk .side .r i{width:8px;height:8px;border-radius:3px;flex:none}
+.desk .main{padding:16px 20px}
+.desk .main h4{margin:0 0 2px;font-size:1rem}
+.desk .main .m{color:var(--redup);font-size:.7rem;margin-bottom:12px}
+.desk .tab{display:flex;gap:4px;background:var(--abu);border-radius:20px;padding:3px;width:max-content;margin-bottom:14px}
+.desk .tab span{padding:4px 12px;border-radius:16px;color:var(--redup);font-weight:650;font-size:.7rem}
+.desk .tab .on{background:#fff;color:var(--tinta);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.desk h5{margin:10px 0 4px;font-size:.8rem}
+.desk ol,.desk ul{margin:0;padding-left:18px}
+.desk .mn{color:var(--redup);font-size:.66rem;font-variant-numeric:tabular-nums}
+.desk table{border-collapse:collapse;width:100%;font-size:.7rem;margin-top:4px}
+.desk td,.desk th{border-bottom:1px solid var(--garis);padding:4px 6px;text-align:left}
+.desk th{color:var(--redup);font-weight:650}
+.pilrekam{display:inline-flex;align-items:center;gap:10px;background:var(--tinta-2);color:#fff;border-radius:30px;padding:8px 10px 8px 16px;margin-top:16px;font-size:.78rem;box-shadow:0 10px 24px -12px rgba(0,0,0,.6)}
+.pilrekam .stop{width:28px;height:28px}.pilrekam .stop i{width:9px;height:9px}
+
+section{padding:80px 0}
+h2{font-size:clamp(1.7rem,3.4vw,2.3rem);margin:0 0 10px;letter-spacing:-.5px;font-weight:800;color:var(--tinta)}
+.sub{color:var(--redup);max-width:40em;margin:0 0 40px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px}
+.card{background:#fff;border:1px solid var(--garis);border-radius:20px;padding:24px}
+.card .ico{width:44px;height:44px;border-radius:12px;background:var(--tinta);color:#fff;display:grid;place-items:center;margin-bottom:14px}
+.card .ico.merah{background:var(--merah)}
+.card .ico svg{width:24px;height:24px}
+.card h3{margin:0 0 6px;font-size:1.08rem}
+.card p{margin:0;color:var(--redup);font-size:.95rem}
+
+.dua{display:grid;grid-template-columns:.9fr 1.1fr;gap:44px;align-items:center}
+@media(max-width:860px){.dua{grid-template-columns:minmax(0,1fr)}}
+.dua ul.cek{list-style:none;padding:0;margin:0;display:grid;gap:12px}
+.dua ul.cek li{padding-left:28px;position:relative}
+.dua ul.cek li::before{content:"";position:absolute;left:0;top:7px;width:12px;height:12px;border-radius:50%;background:var(--merah);box-shadow:0 0 0 4px rgba(229,72,77,.15)}
+
+.unduh{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:18px}
+.plat{background:#fff;border:1px solid var(--garis);border-radius:20px;padding:24px;display:flex;flex-direction:column;gap:10px}
+.plat h3{margin:0;font-size:1.15rem;display:flex;align-items:center;gap:10px}
+.plat h3 svg{width:24px;height:24px}
+.plat p{margin:0;color:var(--redup);font-size:.9rem}
+.plat .v{font-size:.8rem;color:var(--redup)}
+.plat .b{margin-top:auto;display:flex;flex-direction:column;gap:8px}
+.plat a.btn{justify-content:center;padding:12px 18px;font-size:.95rem;background:var(--tinta);color:#fff}
+.plat a.btn.dua-b{background:var(--abu);color:var(--tinta)}
+
+.dark{background:var(--tinta-2);color:#fff}
+.dark h2{color:#fff}
+.dark .sub{color:rgba(255,255,255,.7)}
+.pasang{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:18px}
+.pasang div{background:var(--tinta-3);border-radius:18px;padding:22px}
+.pasang h3{margin:0 0 8px;font-size:1.02rem}
+.pasang ol{margin:0;padding-left:20px;opacity:.82;font-size:.92rem}
+.pasang li{margin-bottom:4px}
+.note{margin-top:28px;font-size:.9rem;opacity:.75}
+code{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.82em;background:rgba(127,127,140,.18);padding:2px 6px;border-radius:6px;word-break:break-all}
+
+.langkah{counter-reset:s;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:18px;padding:0;list-style:none;margin:0}
+.langkah li{counter-increment:s;background:#fff;border:1px solid var(--garis);border-radius:18px;padding:22px}
+.langkah li::before{content:counter(s);display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--tinta);color:#fff;font-weight:800;margin-bottom:12px}
+.langkah b{display:block;margin-bottom:4px}
+.langkah span{color:var(--redup);font-size:.93rem}
+
+.versions{display:flex;flex-direction:column;gap:14px}
+.ver{display:grid;grid-template-columns:140px 1fr;gap:18px;background:#fff;border:1px solid var(--garis);border-radius:16px;padding:18px 22px}
+@media(max-width:560px){.ver{grid-template-columns:1fr;gap:6px}}
+.ver .v{font-weight:800;font-size:1.1rem}
+.ver .d{font-size:.82rem;color:var(--redup)}
+.ver ul{margin:0;padding-left:18px}
+.ver.baru{border-color:var(--merah);box-shadow:0 0 0 3px rgba(229,72,77,.14)}
+.pill{display:inline-block;font-size:.7rem;font-weight:700;background:var(--merah);color:#fff;border-radius:20px;padding:1px 9px;margin-left:6px;vertical-align:middle}
+.tag{display:inline-block;font-size:.68rem;font-weight:700;background:var(--abu);color:var(--redup);border-radius:20px;padding:1px 8px;margin-top:4px}
+details summary{cursor:pointer;font-weight:700;margin-top:16px}
+
+.lisensi{display:grid;grid-template-columns:1.1fr .9fr;gap:30px}
+@media(max-width:760px){.lisensi{grid-template-columns:minmax(0,1fr)}}
+.lisensi .card ul{margin:8px 0 0;padding-left:18px;color:var(--redup);font-size:.93rem}
+
+footer{background:var(--tinta-2);color:rgba(255,255,255,.65);font-size:.88rem;padding:34px 0}
+footer .wrap{display:flex;flex-wrap:wrap;gap:12px 28px;align-items:center}
+footer b{color:#fff}
+</style>
+</head>
+<body>
+
+<header class="top"><div class="wrap">
+  <img src="icon.svg" alt="">
+  <b>Notula</b>
+  <nav>
+    <a href="#fitur"><span lang="id">Fitur</span><span lang="en">Features</span></a>
+    <a href="#unduh"><span lang="id">Unduh</span><span lang="en">Download</span></a>
+    <a href="#panduan"><span lang="id">Panduan</span><span lang="en">Guide</span></a>
+    <a href="#versi"><span lang="id">Riwayat versi</span><span lang="en">Releases</span></a>
+  </nav>
+  <div class="bahasa" role="group" aria-label="Bahasa / Language">
+    <button type="button" data-l="id">ID</button><button type="button" data-l="en">EN</button>
+  </div>
+</div></header>
+
+<div class="hero"><div class="wrap">
+  <div>
+    <span class="eyebrow"><i></i><span lang="id">Perekam rapat · offline</span><span lang="en">Meeting recorder · offline</span></span>
+    <h1 lang="id">Rekam rapat. <em>Teksnya</em> langsung jadi.</h1>
+    <h1 lang="en">Record the meeting. The <em>text</em> writes itself.</h1>
+    <p class="lead" lang="id">Notula menuliskan setiap ucapan saat rapat berlangsung, mengenali siapa yang bicara, lalu menyusun catatan rapat: ringkasan, keputusan, dan tindak lanjut. Semuanya diproses di HP atau komputer Anda sendiri, tanpa cloud.</p>
+    <p class="lead" lang="en">Notula writes down every word as the meeting happens, tells speakers apart, then drafts the minutes: summary, decisions and action items. Everything runs on your own phone or computer, with no cloud.</p>
+    <div class="cta">
+      <a id="unduh-hero" class="btn btn-putih" href="https://github.com/tragulus/notula/releases/download/android-v0.3.2/notula-0.3.2.apk">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M6 11l6 6 6-6M4 21h16"/></svg>
+        <span lang="id">Unduh untuk Android</span><span lang="en">Download for Android</span>
+      </a>
+      <a class="btn btn-garis" href="#unduh">Mac · Windows · Linux</a>
+    </div>
+    <div class="meta"><span class="hp-ver">Android 0.3.2</span> · <span lang="id">Android 10 ke atas · gratis · tanpa iklan</span><span lang="en">Android 10 or newer · free · no ads</span></div>
+  </div>
+
+  <div class="phone" aria-hidden="true"><div class="screen">
+    <div class="bar">
+      <div class="bulat"><svg viewBox="0 0 24 24" fill="none" stroke="#111" stroke-width="2.4" stroke-linecap="round"><path d="M15 6l-6 6 6 6"/></svg></div>
+      <div class="judul"><b lang="id">Rapat koordinasi mingguan</b><b lang="en">Weekly coordination meeting</b><span lang="id">● Merekam</span><span lang="en">● Recording</span></div>
+      <div class="bulat"><svg viewBox="0 0 24 24" fill="#111"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></div>
+    </div>
+    <div class="tabs"><span class="on" lang="id">Transkrip</span><span class="on" lang="en">Transcript</span><span lang="id">Catatan rapat</span><span lang="en">Minutes</span><span lang="id">Ringkasan</span><span lang="en">Overview</span></div>
+    <div class="live">
+      <p><span class="s c1">Bu Rina <small>00:12</small></span><span lang="id">Baik, kita mulai. Agenda pertama laporan sampel bulan ini.</span><span lang="en">Okay, let's begin. First item is this month's sample report.</span></p>
+      <p><span class="s c2">Pak Dimas <small>00:31</small></span><span lang="id">Sudah masuk 48 sampel, sisanya dikirim Kamis.</span><span lang="en">We have 48 samples in, the rest ship on Thursday.</span></p>
+      <p><span class="s c3"><span lang="id">Pembicara 3</span><span lang="en">Speaker 3</span> <small>00:47</small></span><span lang="id">Kalau begitu analisis bisa mulai minggu depan.</span><span lang="en">Then analysis can start next week.</span></p>
+      <p><span class="s c1">Bu Rina <small>01:05</small></span><span class="k" lang="id">Setuju, Pak Dimas tolong kabari tim lab</span><span class="k" lang="en">Agreed, Dimas please tell the lab team</span></p>
+    </div>
+    <div class="kapsul">
+      <span class="waktu">12:48</span>
+      <div class="gel"><i style="height:30%"></i><i style="height:62%"></i><i style="height:44%"></i><i style="height:88%"></i><i style="height:52%"></i><i style="height:70%"></i><i style="height:36%"></i><i style="height:80%"></i><i style="height:48%"></i><i style="height:64%"></i><i style="height:28%"></i><i style="height:56%"></i><i style="height:40%"></i></div>
+      <div class="stop"><i></i></div>
+    </div>
+  </div></div>
+</div></div>
+
+<section id="fitur"><div class="wrap">
+  <h2 lang="id">Dari suara rapat ke catatan yang rapi</h2>
+  <h2 lang="en">From meeting audio to clean minutes</h2>
+  <p class="sub" lang="id">Dibuat untuk rapat kantor, diskusi tim, wawancara, dan kuliah. Bekerja tanpa internet setelah model suara diunduh sekali.</p>
+  <p class="sub" lang="en">Made for office meetings, team discussions, interviews and lectures. Works without internet once the speech model is downloaded.</p>
+  <div class="grid">
+    <div class="card"><div class="ico merah"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></div>
+      <h3 lang="id">Transkrip langsung</h3><h3 lang="en">Live transcript</h3>
+      <p lang="id">Teks muncul saat orang bicara. Tetap berjalan saat layar HP terkunci, dan bila terhenti, dilanjutkan dari titik terakhir, bukan dari nol.</p>
+      <p lang="en">Text appears as people speak. Keeps going with the phone screen locked, and if it stops, it resumes where it left off instead of starting over.</p></div>
+    <div class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10M4 12h16M4 17h8"/><path d="M18 4l1 2 2 1-2 1-1 2-1-2-2-1 2-1z"/></svg></div>
+      <h3 lang="id">Rapikan</h3><h3 lang="en">Refine</h3>
+      <p lang="id">Setelah rapat, transkrip diulang dengan model Whisper yang lebih teliti, seluruhnya atau hanya rentang menit tertentu.</p>
+      <p lang="en">After the meeting, the transcript is redone with a more accurate Whisper model, in full or just a chosen range of minutes.</p></div>
+    <div class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="3.2"/><circle cx="16.5" cy="9.5" r="2.6"/><path d="M2.5 20a5.5 5.5 0 0 1 11 0M13 20a4 4 0 0 1 8.5 0"/></svg></div>
+      <h3 lang="id">Kenali pembicara</h3><h3 lang="en">Speaker recognition</h3>
+      <p lang="id">Ucapan dikelompokkan per orang. Ganti "Pembicara 2" dengan nama aslinya sekali, dan nama itu dipakai di seluruh transkrip, catatan, dan ekspor.</p>
+      <p lang="en">Speech is grouped by person. Rename "Speaker 2" once and the name is used across the transcript, the minutes and every export.</p></div>
+    <div class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg></div>
+      <h3 lang="id">Catatan rapat otomatis</h3><h3 lang="en">Automatic minutes</h3>
+      <p lang="id">Ringkasan, pembahasan per topik, keputusan bernomor, dan tabel tindak lanjut, dengan menit asal yang bisa diklik untuk memutar rekaman.</p>
+      <p lang="en">Summary, topics, numbered decisions and an action-item table, each with its source minute that you can click to play the audio.</p></div>
+    <div class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M5 21h14"/></svg></div>
+      <h3 lang="id">Ekspor ke mana saja</h3><h3 lang="en">Export anywhere</h3>
+      <p lang="id">Word, PDF, Markdown, Paket AI untuk asisten AI pilihan Anda, dan berkas <code>.notula</code> untuk pindah antar perangkat.</p>
+      <p lang="en">Word, PDF, Markdown, an AI pack for the assistant of your choice, and <code>.notula</code> files to move between devices.</p></div>
+    <div class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="11" height="8" rx="1.5"/><rect x="16" y="7" width="5" height="11" rx="1.5"/><path d="M6 16h7M8.5 12v4"/></svg></div>
+      <h3 lang="id">Sinkron HP dan komputer</h3><h3 lang="en">Phone and computer sync</h3>
+      <p lang="id">Pasangkan sekali lewat kode QR. Rekaman dan catatan tersinkron lewat Wi-Fi yang sama, terenkripsi, tanpa akun dan tanpa cloud.</p>
+      <p lang="en">Pair once with a QR code. Recordings and minutes sync over the same Wi-Fi, encrypted, with no account and no cloud.</p></div>
+    <div class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg></div>
+      <h3 lang="id">Dua bahasa</h3><h3 lang="en">Two languages</h3>
+      <p lang="id">Tampilan Indonesia dan Inggris. Di komputer, rapat campuran Indonesia dan Inggris dikenali otomatis, dan catatan ditulis dalam bahasa yang paling banyak dipakai.</p>
+      <p lang="en">Indonesian and English interface. On the computer, mixed Indonesian and English meetings are detected automatically, and minutes follow the language used most.</p></div>
+    <div class="card"><div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></div>
+      <h3 lang="id">Data tetap milik Anda</h3><h3 lang="en">Your data stays yours</h3>
+      <p lang="id">Tanpa akun dan tanpa iklan. Suara, transkrip, dan catatan disimpan di perangkat Anda sendiri.</p>
+      <p lang="en">No account, no ads. Audio, transcripts and minutes stay on your own device.</p></div>
+  </div>
+</div></section>
+
+<section id="komputer" style="padding-top:0"><div class="wrap dua">
+  <div>
+    <h2 lang="id">Juga di Mac, Windows, dan Linux</h2>
+    <h2 lang="en">Also on Mac, Windows and Linux</h2>
+    <p class="sub" lang="id" style="margin-bottom:24px">Versi komputer memakai tampilan yang sama dengan HP, ditambah tenaga lebih untuk pekerjaan berat.</p>
+    <p class="sub" lang="en" style="margin-bottom:24px">The desktop app looks like the phone app, with more power for heavy work.</p>
+    <ul class="cek" lang="id">
+      <li>Pil perekam kecil yang melayang, tidak menutupi layar rapat online.</li>
+      <li>Catatan rapat dibuat di komputer dengan model AI lokal (Qwen3 atau Gemma), atau Apple Intelligence di macOS 26.</li>
+      <li>Transkrip memakai Metal di Mac dan GPU Vulkan di Windows dan Linux bila tersedia.</li>
+      <li>HP bisa meminta komputer merapikan rekaman atau membuat catatan; hasilnya kembali ke HP saat sinkron.</li>
+    </ul>
+    <ul class="cek" lang="en">
+      <li>A small floating recorder pill that stays out of your online meeting.</li>
+      <li>Minutes are written on the computer with a local AI model (Qwen3 or Gemma), or Apple Intelligence on macOS 26.</li>
+      <li>Transcription uses Metal on Mac and Vulkan GPUs on Windows and Linux when available.</li>
+      <li>Your phone can ask the computer to refine a recording or write the minutes; results come back on the next sync.</li>
+    </ul>
+  </div>
+  <div aria-hidden="true">
+    <div class="desk">
+      <div class="tb"><i></i><i></i><i></i></div>
+      <div class="isi">
+        <div class="side">
+          <div class="logo"><img src="icon.svg" alt="">Notula</div>
+          <div class="pil"><span lang="id">Semua berkas</span><span lang="en">All files</span></div>
+          <small lang="id">Hari ini</small><small lang="en">Today</small>
+          <div class="r on"><i style="background:#2D6CDF"></i><span lang="id">Rapat koordinasi</span><span lang="en">Coordination meeting</span></div>
+          <div class="r"><i style="background:#0F7B5F"></i><span lang="id">Wawancara mitra</span><span lang="en">Partner interview</span></div>
+          <small lang="id">Kemarin</small><small lang="en">Yesterday</small>
+          <div class="r"><i style="background:#C2410C"></i><span lang="id">Diskusi proposal</span><span lang="en">Proposal review</span></div>
+          <div class="r"><i style="background:#7C3AED"></i><span lang="id">Kuliah tamu</span><span lang="en">Guest lecture</span></div>
+        </div>
+        <div class="main">
+          <h4 lang="id">Rapat koordinasi mingguan</h4><h4 lang="en">Weekly coordination meeting</h4>
+          <div class="m" lang="id">48 menit · 4 pembicara</div><div class="m" lang="en">48 min · 4 speakers</div>
+          <div class="tab"><span lang="id">Transkrip</span><span lang="en">Transcript</span><span class="on" lang="id">Catatan rapat</span><span class="on" lang="en">Minutes</span><span lang="id">Ringkasan</span><span lang="en">Overview</span></div>
+          <h5 lang="id">Keputusan</h5><h5 lang="en">Decisions</h5>
+          <ol lang="id"><li>Analisis sampel mulai minggu depan. <span class="mn">[00:47]</span></li><li>Laporan bulanan dikirim Jumat. <span class="mn">[21:10]</span></li></ol>
+          <ol lang="en"><li>Sample analysis starts next week. <span class="mn">[00:47]</span></li><li>Monthly report goes out Friday. <span class="mn">[21:10]</span></li></ol>
+          <h5 lang="id">Tindak lanjut</h5><h5 lang="en">Action items</h5>
+          <table lang="id"><tr><th>Apa</th><th>Siapa</th><th>Tenggat</th></tr><tr><td>Kabari tim lab</td><td>Pak Dimas</td><td>Senin</td></tr><tr><td>Susun draf laporan</td><td>Bu Rina</td><td>Kamis</td></tr></table>
+          <table lang="en"><tr><th>What</th><th>Who</th><th>Due</th></tr><tr><td>Tell the lab team</td><td>Dimas</td><td>Monday</td></tr><tr><td>Draft the report</td><td>Rina</td><td>Thursday</td></tr></table>
+        </div>
+      </div>
+    </div>
+    <div class="pilrekam"><span style="color:var(--merah-2)">●</span> 12:48 <span lang="id">Bu Rina: setuju, kita lanjut…</span><span lang="en">Rina: agreed, let's move on…</span><span class="stop"><i></i></span></div>
+  </div>
+</div></section>
+
+<section id="unduh" style="background:var(--abu)"><div class="wrap">
+  <h2 lang="id">Unduh Notula</h2><h2 lang="en">Download Notula</h2>
+  <p class="sub" lang="id">Gratis. Versi HP dan versi komputer punya nomor versi masing-masing, dan Cek Pembaruan di dalam aplikasi hanya memperbarui yang perlu.</p>
+  <p class="sub" lang="en">Free. The phone and desktop apps have their own version numbers, and the in-app update check only updates what needs it.</p>
+  <div class="unduh">
+    <div class="plat">
+      <h3><svg viewBox="0 0 24 24" fill="currentColor"><path d="M17.5 9.4l1.6-2.8a.4.4 0 0 0-.7-.4l-1.6 2.8a9.8 9.8 0 0 0-7.6 0L7.6 6.2a.4.4 0 0 0-.7.4l1.6 2.8A8.9 8.9 0 0 0 4 16.5h16a8.9 8.9 0 0 0-2.5-7.1zM8.5 14a1 1 0 1 1 0-2 1 1 0 0 1 0 2zm7 0a1 1 0 1 1 0-2 1 1 0 0 1 0 2z"/></svg>Android</h3>
+      <p lang="id">HP Android 10 ke atas.</p><p lang="en">Android 10 or newer.</p>
+      <div class="v" id="v-android">notula-0.3.2.apk</div>
+      <div class="b"><a class="btn" id="a-android" href="https://github.com/tragulus/notula/releases/download/android-v0.3.2/notula-0.3.2.apk"><span lang="id">Unduh APK</span><span lang="en">Download APK</span></a></div>
+    </div>
+    <div class="plat">
+      <h3><svg viewBox="0 0 24 24" fill="currentColor"><path d="M16.4 12.6c0-2.4 2-3.5 2-3.6a4.3 4.3 0 0 0-3.4-1.8c-1.4-.2-2.8.8-3.5.8s-1.9-.8-3.1-.8a4.6 4.6 0 0 0-3.9 2.4c-1.7 2.9-.4 7.2 1.2 9.5.8 1.1 1.7 2.4 3 2.4 1.2-.1 1.6-.8 3.1-.8s1.8.8 3.1.8 2.1-1.2 2.9-2.3a10 10 0 0 0 1.3-2.7 4.2 4.2 0 0 1-2.7-3.9zM14 5.5A4.1 4.1 0 0 0 15 2.5a4.3 4.3 0 0 0-2.8 1.4 4 4 0 0 0-1 2.9A3.6 3.6 0 0 0 14 5.5z"/></svg>Mac</h3>
+      <p lang="id">Mac dengan chip Apple (M1 ke atas).</p><p lang="en">Mac with Apple silicon (M1 or newer).</p>
+      <div class="v" id="v-mac">notula-mac-0.3.1.dmg</div>
+      <div class="b"><a class="btn" id="a-mac" href="https://github.com/tragulus/notula/releases/download/desktop-v0.3.1/notula-mac-0.3.1.dmg"><span lang="id">Unduh DMG</span><span lang="en">Download DMG</span></a></div>
+    </div>
+    <div class="plat">
+      <h3><svg viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.3l7.4-1v7.2H3zm0 13.4l7.4 1v-7.1H3zm8.2 1.1L21 21v-8.4h-9.8zm0-15.6v7.3H21V3z"/></svg>Windows</h3>
+      <p lang="id">Windows 10 atau 11, 64-bit.</p><p lang="en">Windows 10 or 11, 64-bit.</p>
+      <div class="v" id="v-windows">notula-windows-0.3.1.exe</div>
+      <div class="b"><a class="btn" id="a-windows" href="https://github.com/tragulus/notula/releases/download/desktop-v0.3.1/notula-windows-0.3.1.exe"><span lang="id">Unduh penginstal</span><span lang="en">Download installer</span></a></div>
+    </div>
+    <div class="plat">
+      <h3><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c-2 0-3.3 1.7-3.3 4.3 0 1.2.3 2.1-.4 3.4-1 1.8-3.3 4.4-3.3 7.4 0 .8.2 1.4.6 1.9-.4.4-1.6.5-1.6 1.4 0 1.3 2.4 1 3.6 1.5 1 .4 2.2.4 2.9-.3.4.1 1 .2 1.5.2s1.1-.1 1.5-.2c.7.7 1.9.7 2.9.3 1.2-.5 3.6-.2 3.6-1.5 0-.9-1.2-1-1.6-1.4.4-.5.6-1.1.6-1.9 0-3-2.3-5.6-3.3-7.4-.7-1.3-.4-2.2-.4-3.4C15.3 3.7 14 2 12 2zm-1.5 4a.8.8 0 1 1 0 1.6.8.8 0 0 1 0-1.6zm3 0a.8.8 0 1 1 0 1.6.8.8 0 0 1 0-1.6z"/></svg>Linux</h3>
+      <p lang="id">PC 64-bit (x64). AppImage untuk semua distro, .deb untuk Ubuntu dan Debian.</p><p lang="en">64-bit PC (x64). AppImage for any distro, .deb for Ubuntu and Debian.</p>
+      <div class="v" id="v-linux">notula-linux-0.3.1</div>
+      <div class="b"><a class="btn" id="a-appimage" href="https://github.com/tragulus/notula/releases/download/desktop-v0.3.1/notula-linux-0.3.1.AppImage">AppImage</a><a class="btn dua-b" id="a-deb" href="https://github.com/tragulus/notula/releases/download/desktop-v0.3.1/notula-linux-0.3.1.deb">.deb</a></div>
+    </div>
+  </div>
+  <p class="note" style="opacity:1;color:var(--redup)"><span lang="id">Semua berkas, termasuk versi lama, ada di</span><span lang="en">All files, including older versions, are on the</span> <a href="https://github.com/tragulus/notula/releases"><span lang="id">halaman rilis</span><span lang="en">releases page</span></a>.</p>
+</div></section>
+
+<section id="pasang" class="dark"><div class="wrap">
+  <h2 lang="id">Cara memasang</h2><h2 lang="en">How to install</h2>
+  <p class="sub" lang="id">Notula belum ada di Play Store maupun App Store, jadi dipasang langsung dari berkas unduhan. Versi baru tinggal dipasang di atas versi lama; data tetap aman.</p>
+  <p class="sub" lang="en">Notula is not on the Play Store or App Store yet, so you install it from the downloaded file. New versions install over old ones; your data stays.</p>
+  <div class="pasang">
+    <div><h3>Android</h3>
+      <ol lang="id"><li>Unduh APK dari HP.</li><li>Izinkan browser atau Files "memasang aplikasi tidak dikenal" bila diminta.</li><li>Buka berkas, ketuk Pasang.</li><li>Pembaruan berikutnya lewat Pengaturan &gt; Cek Pembaruan.</li></ol>
+      <ol lang="en"><li>Download the APK on your phone.</li><li>Allow your browser or Files to "install unknown apps" if asked.</li><li>Open the file and tap Install.</li><li>Later updates: Settings &gt; Check for updates.</li></ol></div>
+    <div><h3>Mac</h3>
+      <ol lang="id"><li>Buka DMG, seret Notula ke Applications.</li><li>Pertama kali: klik kanan Notula &gt; Buka, lalu Buka lagi.</li><li>Izinkan mikrofon saat mulai merekam.</li></ol>
+      <ol lang="en"><li>Open the DMG and drag Notula to Applications.</li><li>First launch: right-click Notula &gt; Open, then Open again.</li><li>Allow the microphone when you start recording.</li></ol></div>
+    <div><h3>Windows</h3>
+      <ol lang="id"><li>Jalankan penginstal (tanpa hak admin).</li><li>Bila muncul SmartScreen: More info &gt; Run anyway.</li><li>Buka Notula dari menu Start.</li></ol>
+      <ol lang="en"><li>Run the installer (no admin rights needed).</li><li>If SmartScreen appears: More info &gt; Run anyway.</li><li>Open Notula from the Start menu.</li></ol></div>
+    <div><h3>Linux</h3>
+      <ol lang="id"><li>AppImage: <code>chmod +x notula-linux-*.AppImage</code> lalu jalankan.</li><li>.deb: <code>sudo apt install ./notula-linux-*.deb</code></li><li>Untuk membuka M4A/MP3, pasang <code>ffmpeg</code>.</li></ol>
+      <ol lang="en"><li>AppImage: <code>chmod +x notula-linux-*.AppImage</code> and run it.</li><li>.deb: <code>sudo apt install ./notula-linux-*.deb</code></li><li>To open M4A/MP3, install <code>ffmpeg</code>.</li></ol></div>
+  </div>
+  <p class="note" lang="id">Model suara dan model catatan rapat diunduh sekali saat pertama dipakai, setelah itu Notula bekerja tanpa internet.</p>
+  <p class="note" lang="en">Speech and minutes models download once on first use; after that Notula works offline.</p>
+</div></section>
+
+<section id="panduan"><div class="wrap">
+  <h2 lang="id">Panduan singkat</h2><h2 lang="en">Quick guide</h2>
+  <p class="sub" lang="id">Alur dasar dari rekaman sampai catatan rapat yang siap dibagikan.</p>
+  <p class="sub" lang="en">The basic flow from recording to minutes ready to share.</p>
+  <ol class="langkah" lang="id">
+    <li><b>Rekam atau impor</b><span>Ketuk tombol rekam, atau impor berkas WAV, M4A, MP3, atau .notula. Transkrip muncul saat itu juga.</span></li>
+    <li><b>Rapikan</b><span>Setelah selesai, jalankan Rapikan untuk transkrip yang lebih teliti. Bisa di HP atau dikirim ke komputer.</span></li>
+    <li><b>Kenali pembicara</b><span>Pisahkan ucapan per orang, lalu ketuk nama pembicara untuk menggantinya dengan nama asli.</span></li>
+    <li><b>Buat catatan rapat</b><span>Di tab Catatan rapat, buat ringkasan, keputusan, dan tindak lanjut. Periksa dan sunting sebelum disimpan.</span></li>
+    <li><b>Ekspor dan bagikan</b><span>Simpan sebagai Word, PDF, atau Markdown, atau kirim Paket AI ke asisten AI pilihan Anda.</span></li>
+    <li><b>Sinkronkan</b><span>Di komputer: Pengaturan &gt; HP &gt; Pasangkan HP. Di HP: Pengaturan &gt; Sinkron dengan komputer, lalu pindai kodenya.</span></li>
+  </ol>
+  <ol class="langkah" lang="en">
+    <li><b>Record or import</b><span>Tap record, or import a WAV, M4A, MP3 or .notula file. The transcript appears right away.</span></li>
+    <li><b>Refine</b><span>When you're done, run Refine for a more accurate transcript, on the phone or sent to your computer.</span></li>
+    <li><b>Recognize speakers</b><span>Split the speech by person, then tap a speaker's name to give them their real name.</span></li>
+    <li><b>Write the minutes</b><span>On the Minutes tab, create the summary, decisions and action items. Review and edit before saving.</span></li>
+    <li><b>Export and share</b><span>Save as Word, PDF or Markdown, or send the AI pack to the assistant of your choice.</span></li>
+    <li><b>Sync</b><span>On the computer: Settings &gt; Phone &gt; Pair phone. On the phone: Settings &gt; Sync with computer, then scan the code.</span></li>
+  </ol>
+  <p class="note" style="opacity:1;color:var(--redup)"><span lang="id">Daftar lengkap perubahan ada di</span><span lang="en">The full list of changes is in</span> <a href="https://github.com/tragulus/notula/blob/main/CHANGELOG_NOTULA.md"><span lang="id">catatan perubahan</span><span lang="en">the changelog</span></a>.</p>
+</div></section>
+
+<section id="versi" style="padding-top:0"><div class="wrap">
+  <h2 lang="id">Riwayat versi</h2><h2 lang="en">Release history</h2>
+  <p class="sub" lang="id">Semua berkas lama tetap tersedia di <a href="https://github.com/tragulus/notula/releases">halaman rilis</a>.</p>
+  <p class="sub" lang="en">Every older file is still on the <a href="https://github.com/tragulus/notula/releases">releases page</a>.</p>
+  <div class="versions">
+    <div class="ver baru"><div><div class="v">0.3.2 <span class="pill" lang="id">Terbaru</span><span class="pill" lang="en">Latest</span></div><div class="d">13 Des 2026</div><span class="tag">Android</span></div>
+      <ul lang="id"><li>Saat HP terpasang dengan komputer, Rapikan bisa dipilih di HP atau di komputer</li></ul>
+      <ul lang="en"><li>When paired with a computer, choose whether Refine runs on the phone or the computer</li></ul></div>
+    <div class="ver baru"><div><div class="v">0.3.1 <span class="pill" lang="id">Terbaru</span><span class="pill" lang="en">Latest</span></div><div class="d">13 Des 2026</div><span class="tag">Mac · Windows · Linux</span></div>
+      <ul lang="id"><li>Ganti nama pembicara di komputer, berlaku juga di catatan rapat dan ekspor</li><li>Bahasa catatan rapat otomatis mengikuti bahasa rapat</li></ul>
+      <ul lang="en"><li>Rename speakers on the computer, carried into the minutes and exports</li><li>Minutes language now follows the meeting automatically</li></ul></div>
+    <div class="ver"><div><div class="v">0.3.0</div><div class="d">13 Des 2026</div><span class="tag">Android · Mac · Windows · Linux</span></div>
+      <ul lang="id"><li>Sinkron HP dan komputer lewat Wi-Fi dengan kode QR, terenkripsi</li><li>Notula untuk Linux (AppImage dan .deb)</li><li>Rilis HP dan komputer dipisah</li></ul>
+      <ul lang="en"><li>Encrypted phone and computer sync over Wi-Fi, paired by QR code</li><li>Notula for Linux (AppImage and .deb)</li><li>Separate phone and desktop releases</li></ul></div>
+    <div class="ver"><div><div class="v">0.2.20</div><div class="d">13 Des 2026</div></div>
+      <ul lang="id"><li>Transkrip memakai GPU (Vulkan) di Windows</li></ul>
+      <ul lang="en"><li>GPU (Vulkan) transcription on Windows</li></ul></div>
+    <div class="ver"><div><div class="v">0.2.19</div><div class="d">13 Des 2026</div></div>
+      <ul lang="id"><li>Notula untuk Windows 10 dan 11</li></ul>
+      <ul lang="en"><li>Notula for Windows 10 and 11</li></ul></div>
+  </div>
+  <details><summary><span lang="id">Tampilkan versi sebelumnya</span><span lang="en">Show earlier versions</span></summary><div class="versions" style="margin-top:14px">
+    <div class="ver"><div><div class="v">0.2.18</div><div class="d">13 Des 2026</div></div><ul lang="id"><li>Tampilan HP baru bergaya laci samping dan kapsul; animasi logo saat memproses</li></ul><ul lang="en"><li>New phone layout with side drawer and capsule bar; logo animation while processing</li></ul></div>
+    <div class="ver"><div><div class="v">0.2.17</div><div class="d">13 Des 2026</div></div><ul lang="id"><li>Transkrip langsung saat merekam di Mac</li></ul><ul lang="en"><li>Live transcript while recording on Mac</li></ul></div>
+    <div class="ver"><div><div class="v">0.2.16</div><div class="d">13 Des 2026</div></div><ul lang="id"><li>Catatan rapat bergaya Markdown; tampilan Mac baru dengan pil perekam; dua bahasa</li></ul><ul lang="en"><li>Markdown-style minutes; new Mac layout with recorder pill; two languages</li></ul></div>
+    <div class="ver"><div><div class="v">0.2.15</div><div class="d">12 Des 2026</div></div><ul lang="id"><li>Catatan rapat offline di Mac; ekspor Word, PDF, Paket AI, .notula</li></ul><ul lang="en"><li>Offline minutes on Mac; Word, PDF, AI pack and .notula export</li></ul></div>
+    <div class="ver"><div><div class="v">0.2.14</div><div class="d">12 Des 2026</div></div><ul lang="id"><li>Notula untuk Mac: transkrip, Rapikan, dan kenali pembicara</li></ul><ul lang="en"><li>Notula for Mac: transcription, Refine and speaker recognition</li></ul></div>
+    <div class="ver"><div><div class="v">0.2.11–0.2.13</div><div class="d">12 Des 2026</div></div><ul lang="id"><li>Proses dilanjutkan dari titik terakhir bila terhenti; tetap jalan saat layar mati</li></ul><ul lang="en"><li>Processing resumes where it stopped; keeps running with the screen off</li></ul></div>
+    <div class="ver"><div><div class="v">0.2.0–0.2.10</div><div class="d">11–12 Des 2026</div></div><ul lang="id"><li>Tampilan dan nama Notula, Rapikan, kenali pembicara, Cek Pembaruan</li></ul><ul lang="en"><li>Notula look and name, Refine, speaker recognition, in-app updates</li></ul></div>
+  </div></details>
+</div></section>
+
+<section id="lisensi" style="background:var(--abu)"><div class="wrap">
+  <h2 lang="id">Lisensi dan kredit</h2><h2 lang="en">License and credits</h2>
+  <div class="lisensi" style="margin-top:24px">
+    <div class="card">
+      <h3>Apache License 2.0</h3>
+      <p lang="id">Notula adalah turunan dari <a href="https://github.com/ICR-1/trifer-noter">Trifer Noter</a> karya Nousfercorp, dan dirilis dengan lisensi yang sama. Lisensi dan atribusi asli dipertahankan; setiap perubahan dicatat di catatan perubahan.</p>
+      <p lang="en">Notula is a fork of <a href="https://github.com/ICR-1/trifer-noter">Trifer Noter</a> by Nousfercorp and is released under the same license. The original license and attribution are kept, and every change is logged in the changelog.</p>
+      <p style="margin-top:12px"><a href="https://github.com/tragulus/notula/blob/main/LICENSE">LICENSE</a> · <a href="https://github.com/tragulus/notula/blob/main/NOTICE">NOTICE</a> · <a href="https://github.com/tragulus/notula">GitHub</a></p>
+    </div>
+    <div class="card">
+      <h3 lang="id">Komponen pihak ketiga</h3><h3 lang="en">Third-party components</h3>
+      <ul>
+        <li>whisper.cpp, Whisper (MIT)</li>
+        <li>sherpa-onnx (Apache-2.0), ONNX Runtime (MIT)</li>
+        <li>llama.cpp (MIT)</li>
+        <li>Plus Jakarta Sans (SIL OFL)</li>
+      </ul>
+    </div>
+  </div>
+</div></section>
+
+<footer><div class="wrap">
+  <span><b>Notula</b> · <span lang="id">oleh Tragulus Workshop</span><span lang="en">by Tragulus Workshop</span></span>
+  <a href="https://github.com/tragulus/notula/releases"><span lang="id">Semua rilis</span><span lang="en">All releases</span></a>
+  <span lang="id">Turunan Trifer Noter (Apache-2.0)</span><span lang="en">Based on Trifer Noter (Apache-2.0)</span>
+</div></footer>
+
+<script>
+// Bahasa: ikuti pilihan terakhir, kalau belum ada ikuti bahasa browser.
+(function(){
+  var simpan = null; try { simpan = localStorage.getItem("notula-bahasa"); } catch (e) {}
+  var awal = simpan || ((navigator.language || "id").toLowerCase().indexOf("id") === 0 ? "id" : "en");
+  function pakai(l){
+    document.documentElement.classList.toggle("en", l === "en");
+    document.documentElement.lang = l;
+    document.querySelectorAll(".bahasa button").forEach(function(b){ b.classList.toggle("on", b.dataset.l === l); });
+    try { localStorage.setItem("notula-bahasa", l); } catch (e) {}
+  }
+  document.querySelectorAll(".bahasa button").forEach(function(b){ b.onclick = function(){ pakai(b.dataset.l); }; });
+  pakai(awal);
+})();
+
+// Rilis: tombol unduh selalu menunjuk versi terbaru tiap kanal (android-v… untuk HP, desktop-v… untuk komputer).
+// Bila gagal, tautan bawaan di halaman tetap dipakai.
+fetch("https://api.github.com/repos/tragulus/notula/releases?per_page=40")
+  .then(function(r){ return r.ok ? r.json() : Promise.reject(); })
+  .then(function(list){
+    function cari(prefix){ return list.find(function(r){ return !r.draft && !r.prerelease && (r.tag_name || "").indexOf(prefix) === 0; }); }
+    function aset(rel, akhir){ return rel && (rel.assets || []).find(function(a){ return a.name.slice(-akhir.length) === akhir; }); }
+    function mb(a){ return (a.size / 1048576).toFixed(0) + " MB"; }
+    function pasang(id, a, vid){
+      if (!a) return;
+      var el = document.getElementById(id); if (el) el.href = a.browser_download_url;
+      if (vid) document.getElementById(vid).textContent = a.name + " · " + mb(a);
+    }
+    var hp = cari("android-v"), pc = cari("desktop-v");
+    var apk = aset(hp, ".apk");
+    if (apk) {
+      pasang("a-android", apk, "v-android");
+      document.getElementById("unduh-hero").href = apk.browser_download_url;
+      document.querySelectorAll(".hp-ver").forEach(function(e){ e.textContent = "Android " + hp.tag_name.replace("android-v", ""); });
+    }
+    pasang("a-mac", aset(pc, ".dmg"), "v-mac");
+    pasang("a-windows", aset(pc, ".exe"), "v-windows");
+    pasang("a-appimage", aset(pc, ".AppImage"));
+    pasang("a-deb", aset(pc, ".deb"));
+    if (pc) document.getElementById("v-linux").textContent = "notula-linux-" + pc.tag_name.replace("desktop-v", "");
+  })
+  .catch(function(){});
+</script>
+</body>
+</html>
