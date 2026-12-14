@@ -37,15 +37,23 @@ gradle.buildFinished {
                     .plus(fileTree(System.getProperty("user.home") + "/.kotlin") { include("**/*.log") })
                     .files.forEach { f ->
                         runCatching {
-                            f.readLines().filter {
+                            val lines = f.readLines()
+                            lines.filter {
                                 it.contains("e: ") || it.contains("error:") ||
-                                    it.contains("ScreenshotNotulaTest")
+                                    it.contains("ScreenshotNotulaTest") ||
+                                    it.contains("Unresolved") || it.contains("unresolved")
                             }.take(30).forEach { appendLine(it) }
+                            if (f.name.startsWith("problems-report")) {
+                                appendLine("== ${f.path}")
+                                lines.take(25).forEach { appendLine(it.take(800)) }
+                            }
                         }
                     }
+                fileTree("app/build/kotlin") { include("**/*") }.files.take(40)
+                    .forEach { appendLine("KOTLINFILE ${it.path}") }
             }.take(30000)
             // Anotasi workflow command terbaca lewat API check-runs annotations.
-            msg.lineSequence().filter { it.isNotBlank() }.take(40).forEach { line ->
+            msg.lineSequence().filter { it.isNotBlank() }.take(90).forEach { line ->
                 println("::error::DIAG " + line.replace("%", "%25").take(900))
             }
         }
