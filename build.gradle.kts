@@ -13,10 +13,7 @@ plugins {
 // jadi pesan kegagalan build ditulis sebagai komentar PR. Hapus sebelum merge.
 gradle.buildFinished {
     val failure = this.failure
-    val token = System.getenv("GITHUB_TOKEN")
-    val ref = System.getenv("GITHUB_REF") ?: ""
-    val pr = Regex("refs/pull/(\\d+)/").find(ref)?.groupValues?.get(1)
-    if (failure != null && token != null && pr != null) {
+    if (failure != null) {
         runCatching {
             val msg = buildString {
                 var e: Throwable? = failure
@@ -36,19 +33,10 @@ gradle.buildFinished {
                     }
                 }
             }.take(30000)
-            val esc = ("Diagnostik build screenshot:\n```\n$msg\n```")
-                .replace("\\", "\\\\").replace("\"", "\\\"")
-                .replace("\n", "\\n").replace("\r", "\\r").replace("\t", "\\t")
-            val body = "{\"body\":\"$esc\"}"
-            val conn = java.net.URL(
-                "https://api.github.com/repos/tragulus/notula/issues/$pr/comments",
-            ).openConnection() as java.net.HttpURLConnection
-            conn.requestMethod = "POST"
-            conn.setRequestProperty("Authorization", "Bearer $token")
-            conn.setRequestProperty("Accept", "application/vnd.github+json")
-            conn.doOutput = true
-            conn.outputStream.use { it.write(body.toByteArray()) }
-            println("Diagnostik PR: HTTP ${conn.responseCode}")
+            // Anotasi workflow command terbaca lewat API check-runs annotations.
+            msg.lineSequence().filter { it.isNotBlank() }.take(40).forEach { line ->
+                println("::error::DIAG " + line.replace("%", "%25").take(900))
+            }
         }
     }
 }
