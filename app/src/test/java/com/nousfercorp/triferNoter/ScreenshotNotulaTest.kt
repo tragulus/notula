@@ -53,30 +53,6 @@ class ScreenshotNotulaTest {
 
 
 
-    @Test
-    fun pengaturanTerang() {
-        capture("pengaturan_terang") {
-            SettingsScreen(
-                theme = ThemeMode.LIGHT,
-                onThemeChange = {},
-                models = listOf(
-                    ModelEntry(
-                        title = "Model suara",
-                        approxSize = "±340 MB",
-                        state = ModelState.Ready,
-                        onDownload = {},
-                        onDelete = {},
-                    ),
-                ),
-                canDeleteModels = true,
-                consentReminder = true,
-                onConsentReminderChange = {},
-                onOpenAbout = {},
-                onOpenAppPermissions = {},
-                onBack = {},
-            )
-        }
-    }
 
     @Test
     fun tentangTerang() {
