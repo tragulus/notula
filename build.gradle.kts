@@ -34,6 +34,7 @@ gradle.buildFinished {
                 }
                 // Galat kompilasi Kotlin: cari baris "e: " di berkas build.
                 fileTree("app/build") { include("**/*.log", "**/*.txt", "**/problems-report.html", "**/*.json") }
+                    .plus(fileTree(System.getProperty("user.home") + "/.kotlin") { include("**/*.log") })
                     .files.forEach { f ->
                         runCatching {
                             f.readLines().filter {
