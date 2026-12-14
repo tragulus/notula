@@ -5,6 +5,16 @@ Nousfercorp (rilis 1.3, lisensi Apache-2.0). Lisensi dan atribusi asli dipertaha
 lihat `LICENSE`, `NOTICE`, dan layar Tentang/kredit di dalam aplikasi. Berkas ini mencatat
 perubahan yang dibuat di fork ini, sesuai ketentuan Apache License 2.0.
 
+## 0.3.2 — Pilih Rapikan di HP atau di komputer (HP, 13 Desember 2026)
+
+Versi HP 0.3.2 (versionCode 26). Versi komputer tidak berubah.
+
+- Saat HP terpasang dengan komputer, kartu di halaman rekaman kini bernama "Proses rekaman ini" dan memberi pilihan
+  Rapikan "Di HP" atau "Di <nama komputer>". Sebelumnya tombol Rapikan di kartu itu selalu mengirim ke komputer,
+  sehingga Rapikan di HP seolah tidak bisa dipilih.
+- Bila Rapikan di HP belum bisa (model Whisper belum diunduh, ada proses lain berjalan, atau HP tidak mendukung),
+  tombol Di HP abu-abu dengan keterangan alasannya. Catatan rapat tetap dikerjakan di komputer.
+
 ## 0.3.1 — Ganti nama pembicara dan bahasa otomatis di komputer (13 Desember 2026)
 
 Versi komputer 0.3.1 (Mac, Windows, Linux). Versi HP tetap 0.3.0 karena tidak berubah.
