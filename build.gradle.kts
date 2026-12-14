@@ -33,11 +33,13 @@ gradle.buildFinished {
                     }
                 }
                 // Galat kompilasi Kotlin: cari baris "e: " di berkas build.
-                fileTree("app/build") { include("**/*.log", "**/*.txt", "**/problems-report.html") }
+                fileTree("app/build") { include("**/*.log", "**/*.txt", "**/problems-report.html", "**/*.json") }
                     .files.forEach { f ->
                         runCatching {
-                            f.readLines().filter { it.contains("e: ") || it.contains("error:") }
-                                .take(30).forEach { appendLine(it) }
+                            f.readLines().filter {
+                                it.contains("e: ") || it.contains("error:") ||
+                                    it.contains("ScreenshotNotulaTest")
+                            }.take(30).forEach { appendLine(it) }
                         }
                     }
             }.take(30000)
