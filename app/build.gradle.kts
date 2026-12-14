@@ -148,7 +148,7 @@ dependencies {
 // recordRoborazziDebug lalu menyisipkan PNG hasilnya ke dalam APK debug sebagai
 // assets/screenshots/. Hapus blok ini sebelum merge; ganti dengan workflow
 // screenshot tersendiri yang mengunggah PNG sebagai artefak.
-tasks.named("assembleDebug") {
+tasks.matching { it.name == "assembleDebug" }.configureEach {
     dependsOn("recordRoborazziDebug")
     doLast {
         val shotDir = layout.buildDirectory.dir("outputs/roborazzi").get().asFile
