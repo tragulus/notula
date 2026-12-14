@@ -1,8 +1,6 @@
 package com.nousfercorp.triferNoter
 
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onRoot
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -27,7 +25,6 @@ import com.nousfercorp.triferNoter.ui.settings.ModelEntry
 import com.nousfercorp.triferNoter.ui.settings.SettingsScreen
 import com.nousfercorp.triferNoter.ui.theme.TriferNoterTheme
 import kotlinx.coroutines.runBlocking
-import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
@@ -47,16 +44,10 @@ import kotlin.math.sin
 @Config(sdk = [35], qualifiers = "w412dp-h892dp-xxhdpi")
 class ScreenshotNotulaTest {
 
-    @get:Rule
-    val composeRule = createComposeRule()
-
     private fun capture(name: String, dark: Boolean = false, content: @Composable () -> Unit) {
-        composeRule.mainClock.autoAdvance = false
-        composeRule.setContent {
+        captureRoboImage("$name.png") {
             TriferNoterTheme(darkTheme = dark) { content() }
         }
-        composeRule.mainClock.advanceTimeBy(1_000)
-        composeRule.onRoot().captureRoboImage("$name.png")
     }
 
     @Test

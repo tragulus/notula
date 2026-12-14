@@ -32,6 +32,14 @@ gradle.buildFinished {
                         appendLine(text.take(6000))
                     }
                 }
+                // Galat kompilasi Kotlin: cari baris "e: " di berkas build.
+                fileTree("app/build") { include("**/*.log", "**/*.txt", "**/problems-report.html") }
+                    .files.forEach { f ->
+                        runCatching {
+                            f.readLines().filter { it.contains("e: ") || it.contains("error:") }
+                                .take(30).forEach { appendLine(it) }
+                        }
+                    }
             }.take(30000)
             // Anotasi workflow command terbaca lewat API check-runs annotations.
             msg.lineSequence().filter { it.isNotBlank() }.take(40).forEach { line ->
