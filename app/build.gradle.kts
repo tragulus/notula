@@ -1,4 +1,8 @@
+import java.io.File
 import java.util.Properties
+import ZipEntry
+import ZipFile
+import ZipOutputStream
 
 plugins {
     alias(libs.plugins.android.application)
@@ -153,18 +157,18 @@ tasks.named("assembleDebug") {
         val apk = apkDir.listFiles { f -> f.extension == "apk" }?.firstOrNull()
         if (apk != null && pngs.isNotEmpty()) {
             val tmp = File(apkDir, "dengan-screenshot.apk")
-            java.util.zip.ZipOutputStream(tmp.outputStream().buffered()).use { out ->
-                java.util.zip.ZipFile(apk).use { zip ->
+            ZipOutputStream(tmp.outputStream().buffered()).use { out ->
+                ZipFile(apk).use { zip ->
                     val entries = zip.entries()
                     while (entries.hasMoreElements()) {
                         val e = entries.nextElement()
-                        out.putNextEntry(java.util.zip.ZipEntry(e.name))
+                        out.putNextEntry(ZipEntry(e.name))
                         if (!e.isDirectory) zip.getInputStream(e).copyTo(out)
                         out.closeEntry()
                     }
                 }
                 pngs.forEach { png ->
-                    out.putNextEntry(java.util.zip.ZipEntry("assets/screenshots/${png.name}"))
+                    out.putNextEntry(ZipEntry("assets/screenshots/${png.name}"))
                     png.inputStream().copyTo(out)
                     out.closeEntry()
                 }
