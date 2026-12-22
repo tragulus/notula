@@ -24,7 +24,7 @@ enum class WhisperVariant(
     val fastBytes: Long = 0L,
     /**
      * Notula 0.3.3: selalu pakai jendela encoder penuh (30 dtk). Turbo mengulang dan mengarang kalimat bila jendelanya
-     * dipendekkan (WER 11,7–17,9% vs 6,8% dengan jendela penuh, docs/benchmark.md §9); Medium tidak.
+     * dipendekkan (WER 11,7–17,9% vs 6,5% dengan jendela penuh, docs/benchmark.md §9); Medium tidak.
      */
     val fullWindow: Boolean = false,
 ) {

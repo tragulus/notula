@@ -5,6 +5,20 @@ Nousfercorp (rilis 1.3, lisensi Apache-2.0). Lisensi dan atribusi asli dipertaha
 lihat `LICENSE`, `NOTICE`, dan layar Tentang/kredit di dalam aplikasi. Berkas ini mencatat
 perubahan yang dibuat di fork ini, sesuai ketentuan Apache License 2.0.
 
+## 0.3.3 — Rapikan di HP lebih cepat (HP, 22 Desember 2026)
+
+Versi HP 0.3.3 (versionCode 27). Versi komputer tidak berubah. Kecepatan diukur di server ARM, belum di HP.
+
+- Model Paling teliti (Whisper large-v3-turbo) dibuat ulang sekali di HP menjadi q8_0 saat pertama dipakai, tanpa
+  unduhan baru: ±2,8 kali lebih cepat per potongan. Butuh ±1,2 GB ruang kosong sebentar; unduhan lama dihapus setelah
+  model baru terbukti bisa dimuat (akhirnya ±870 MB, sebelumnya ±570 MB). Bila ruang kurang, model lama tetap dipakai.
+- Model Cepat (Whisper medium) ±1,4 kali lebih cepat per potongan dengan kernel KleidiAI (Arm) dan instruksi fp16.
+- Kedua model: encoder tidak lagi dijalankan dua kali hanya untuk ekor potongan yang hampir senyap.
+- Paling teliti kini memakai jendela penuh. Sejak 0.2.8 jendelanya dipendekkan sehingga ia sering mengulang atau
+  mengarang kalimat di akhir potongan (salah 17,9% kata pada uji, kini 6,5%; Cepat 8,5%).
+- Perkiraan waktu disesuaikan; ukuran kecepatan lama untuk Paling teliti dihapus saat model dibuat ulang.
+- Rincian di docs/benchmark.md §9. Alat ukur baru: tools/bench/cpp dan workflow "Ukur mesin Whisper (ARM)".
+
 ## 0.3.2 — Pilih Rapikan di HP atau di komputer (HP, 13 Desember 2026)
 
 Versi HP 0.3.2 (versionCode 26). Versi komputer tidak berubah.
