@@ -38,8 +38,9 @@ jobs:
             b/notula_bench synth f16.bin $m
             for q in q8_0 q5_0 q4_0; do b/notula_bench requant f16.bin $m-$q.bin $q; done
             rm f16.bin
+            echo "HASIL ${{ matrix.nama }} $m q8_0 jendela penuh $(b/notula_bench speed $m-q8_0.bin 4 1500 1 2)" | tee -a $GITHUB_STEP_SUMMARY
             for q in q8_0 q5_0 q4_0; do
-              for flash in 1 0; do
+              for flash in 1; do
                 echo "HASIL ${{ matrix.nama }} $m $q flash=$flash $(b/notula_bench speed $m-$q.bin 4 1100 $flash 2)" | tee -a $GITHUB_STEP_SUMMARY
               done
             done

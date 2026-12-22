@@ -22,10 +22,15 @@ enum class WhisperVariant(
     /** Notula 0.3.3: nama berkas hasil buat ulang q8_0 di HP; null bila unduhannya sudah q8_0. */
     val fastFileName: String? = null,
     val fastBytes: Long = 0L,
+    /**
+     * Notula 0.3.3: selalu pakai jendela encoder penuh (30 dtk). Turbo mengulang dan mengarang kalimat bila jendelanya
+     * dipendekkan (WER 11,7–17,9% vs 6,8% dengan jendela penuh, docs/benchmark.md §9); Medium tidak.
+     */
+    val fullWindow: Boolean = false,
 ) {
     MEDIUM("medium", "whisper-medium", "ggml-medium-q8_0.bin", 823_400_000L, 800_000_000L),
     TURBO("turbo", "whisper-turbo", "ggml-large-v3-turbo-q5_0.bin", 574_041_195L, 550_000_000L,
-        fastFileName = "ggml-large-v3-turbo-q8_0-notula.bin", fastBytes = 874_188_075L);
+        fastFileName = "ggml-large-v3-turbo-q8_0-notula.bin", fastBytes = 874_188_075L, fullWindow = true);
 
     val url: String get() = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/$fileName"
 

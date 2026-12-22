@@ -14,6 +14,7 @@
 
 #include "requant.h"
 #include "whisper.h"
+#include "whisper_run.h"
 
 static double now_ms() {
     using namespace std::chrono;
@@ -113,22 +114,6 @@ static whisper_context *load(const char *path, bool flash) {
     return whisper_init_from_file_with_params(path, c);
 }
 
-static whisper_full_params app_params(int threads, int ac) {  // sama dengan whisper_jni.cpp
-    whisper_full_params p = whisper_full_default_params(WHISPER_SAMPLING_GREEDY);
-    p.n_threads = threads;
-    p.language = "id";
-    p.no_context = true;
-    p.print_progress = false;
-    p.print_timestamps = false;
-    p.audio_ctx = ac;
-    p.suppress_blank = true;
-    p.suppress_nst = true;
-    p.greedy.best_of = 1;
-    p.no_speech_thold = 1.0f;
-    p.logprob_thold = -100.0f;
-    return p;
-}
-
 static int speed(const char *path, int threads, int ac, bool flash, int reps) {
     whisper_context *ctx = load(path, flash);
     if (!ctx) return 1;
@@ -138,7 +123,7 @@ static int speed(const char *path, int threads, int ac, bool flash, int reps) {
     for (auto &v : pcm) v = nd(rng);
     double enc = 1e18, dec = 1e18;
     for (int r = 0; r < reps; r++) {
-        whisper_full_params p = app_params(threads, ac);
+        whisper_full_params p = notula_whisper_params(threads, ac, nullptr);
         p.max_tokens = 1;
         p.single_segment = true;
         p.temperature_inc = 0.f;
@@ -184,13 +169,26 @@ static int wav(int argc, char **argv) {
         const int ac = std::min(1500, (int) (pcm.size() * 50 / 16000) + atoi(argv[5]));
         whisper_reset_timings(ctx);
         const double t0 = now_ms();
-        if (whisper_full(ctx, app_params(atoi(argv[3]), ac), pcm.data(), (int) pcm.size()) != 0) return 3;
+        NotulaTailGuard guard;
+        guard.pcm = pcm.data();
+        guard.n = (int) pcm.size();
+        // TANPA_PENJAGA=1: perilaku bawaan whisper.cpp (Notula <= 0.3.2)
+        const whisper_full_params p = notula_whisper_params(atoi(argv[3]), ac, getenv("TANPA_PENJAGA") ? nullptr : &guard);
+        if (whisper_full(ctx, p, pcm.data(), (int) pcm.size()) != 0) return 3;
         const double ms = now_ms() - t0;
         std::string text;
         int tokens = 0;
-        for (int s = 0; s < whisper_full_n_segments(ctx); s++) {
+        std::vector<int> keep = notula_kept_segments(ctx);
+        if (getenv("TANPA_PENJAGA")) {
+            keep.clear();
+            for (int s = 0; s < whisper_full_n_segments(ctx); s++) keep.push_back(s);
+        }
+        for (int s : keep) {
             text += whisper_full_get_segment_text(ctx, s);
             tokens += whisper_full_n_tokens(ctx, s);
+            if (getenv("SEGMEN"))
+                fprintf(stderr, "  [%.2f-%.2f]%s\n", whisper_full_get_segment_t0(ctx, s) / 100.0,
+                        whisper_full_get_segment_t1(ctx, s) / 100.0, whisper_full_get_segment_text(ctx, s));
         }
         printf("%s\t%.2f\t%.0f\t%d\t%s\n", argv[i], pcm.size() / 16000.0, ms, tokens, text.c_str());
         fflush(stdout);

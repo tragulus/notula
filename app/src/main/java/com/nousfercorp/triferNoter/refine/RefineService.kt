@@ -76,6 +76,7 @@ class RefineService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
 
     @Volatile private var engine: WhisperEngine? = null
+    @Volatile private var fullWindow = false
     @Volatile private var tuner: ThreadTuner? = null
     @Volatile private var meter: SpeedMeter? = null
 
@@ -247,6 +248,7 @@ class RefineService : Service() {
                 }
             }
             store.dropDownloadAfterFast()
+            fullWindow = store.variant.fullWindow
             ProcessLog.log(
                 "rapikan",
                 "id=$id model=$modelId (${store.runFile.name}, ${store.runFile.length() / 1_000_000} MB) dimuat " +
@@ -462,7 +464,8 @@ class RefineService : Service() {
         // Notula 0.2.8: jendela encoder sebanding dengan panjang potongan (50 frame/dtk + margin), seperti `-ac auto`
         // di docs/benchmark.md (medium q8_0: WER 4,9%, RTF ±0,5). Sebelumnya selalu 30 dtk penuh, sehingga potongan
         // pendek dan pengisian celah (1–3 dtk) sama mahalnya dengan potongan 30 dtk.
-        val audioCtx = minOf(FULL_AUDIO_CTX, (len * 50L / 16_000).toInt() + AUDIO_CTX_MARGIN)
+        // Notula 0.3.3: model turbo dikecualikan (WhisperVariant.fullWindow).
+        val audioCtx = if (fullWindow) FULL_AUDIO_CTX else minOf(FULL_AUDIO_CTX, (len * 50L / 16_000).toInt() + AUDIO_CTX_MARGIN)
         val threads = tuner?.next() ?: WorkPower.heavyThreads
         val t0 = SystemClock.elapsedRealtime()
         val segs = withContext(whisperDispatcher) { whisper.transcribe(part, len, audioCtx, prompt, threads) }
