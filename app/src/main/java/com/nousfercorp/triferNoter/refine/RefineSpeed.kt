@@ -12,6 +12,11 @@ object RefineSpeed {
     fun get(context: Context, model: String): Float? =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getFloat(model, -1f).takeIf { it > 0f }
 
+    /** Notula 0.3.3: ukuran lama tidak berlaku lagi setelah model dibuat ulang. */
+    fun clear(context: Context, model: String) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().remove(model).apply()
+    }
+
     /** Disimpan bila sedikitnya 5 menit audio terukur; dirata-rata dengan ukuran sebelumnya. */
     fun save(context: Context, model: String, rtf: Double) {
         if (rtf <= 0.0 || rtf.isNaN()) return

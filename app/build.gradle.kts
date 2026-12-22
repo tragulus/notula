@@ -33,14 +33,15 @@ android {
             abiFilters += "arm64-v8a"
         }
 
-        // whisper.cpp (fitur Rapikan). -march=armv8.6-a mengaktifkan kernel int8 (i8mm) yang 2-3x lebih cepat;
-        // CPU tanpa i8mm tidak boleh memuat pustaka ini (dicek saat runtime, lihat WhisperSupport).
+        // whisper.cpp (fitur Rapikan). -march=armv8.6-a mengaktifkan kernel int8 (i8mm) yang 2-3x lebih cepat; +fp16
+        // mempercepat attention (float 16-bit). fp16fml dimatikan karena tidak dicek saat runtime. CPU tanpa i8mm/fp16
+        // tidak boleh memuat pustaka ini (dicek saat runtime, lihat WhisperSupport).
         externalNativeBuild {
             cmake {
                 arguments += listOf(
                     "-DANDROID_STL=c++_static",
-                    "-DCMAKE_C_FLAGS=-march=armv8.6-a",
-                    "-DCMAKE_CXX_FLAGS=-march=armv8.6-a",
+                    "-DCMAKE_C_FLAGS=-march=armv8.6-a+fp16+nofp16fml",
+                    "-DCMAKE_CXX_FLAGS=-march=armv8.6-a+fp16+nofp16fml",
                 )
             }
         }

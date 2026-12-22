@@ -19,10 +19,10 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { nama: sekarang,       march: armv8.6-a,      opsi: '' }
-          - { nama: fp16,           march: armv8.6-a+fp16, opsi: '' }
-          - { nama: fp16-llamafile, march: armv8.6-a+fp16, opsi: '-DGGML_LLAMAFILE=ON' }
-          - { nama: fp16-kleidiai,  march: armv8.6-a+fp16, opsi: '-DGGML_CPU_KLEIDIAI=ON' }
+          - { nama: v0.3.2,         march: armv8.6-a,      opsi: '' }
+          - { nama: fp16,           march: armv8.6-a+fp16+nofp16fml, opsi: '' }
+          - { nama: fp16-llamafile, march: armv8.6-a+fp16+nofp16fml, opsi: '-DGGML_LLAMAFILE=ON' }
+          - { nama: fp16-kleidiai,  march: armv8.6-a+fp16+nofp16fml, opsi: '-DGGML_CPU_KLEIDIAI=ON' }
     name: ukur (${{ matrix.nama }})
     steps:
       - uses: actions/checkout@v4

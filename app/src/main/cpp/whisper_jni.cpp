@@ -4,9 +4,11 @@
 #include <android/log.h>
 
 #include <atomic>
+#include <cstdlib>
 #include <string>
 #include <vector>
 
+#include "requant.h"
 #include "whisper.h"
 
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "TriferWhisper", __VA_ARGS__)
@@ -31,6 +33,8 @@ extern "C" {
 JNIEXPORT jlong JNICALL
 Java_com_nousfercorp_triferNoter_asr_WhisperEngine_nativeInit(JNIEnv *env, jobject, jstring modelPath) {
     const std::string path = to_std(env, modelPath);
+    // Kernel SME (HP terbaru) belum pernah diuji di Notula; pakai jalur i8mm yang sudah diukur.
+    setenv("GGML_KLEIDIAI_SME", "0", 1);
     whisper_context_params cparams = whisper_context_default_params();
     cparams.use_gpu = false;
     whisper_context *ctx = whisper_init_from_file_with_params(path.c_str(), cparams);
@@ -107,6 +111,22 @@ Java_com_nousfercorp_triferNoter_asr_WhisperEngine_nativeTranscribe(
         env->DeleteLocalRef(js);
     }
     return out;
+}
+
+/** Buat ulang model dengan kuantisasi lain (lihat requant.h). [type] = nilai ggml_type. null bila berhasil. */
+JNIEXPORT jstring JNICALL
+Java_com_nousfercorp_triferNoter_asr_WhisperRequant_nativeRequant(
+        JNIEnv *env, jobject self, jstring src, jstring dst, jint type, jint threads) {
+    jclass cls = env->GetObjectClass(self);
+    jmethodID onProgress = env->GetMethodID(cls, "onProgress", "(F)Z");
+    if (onProgress == nullptr) return nullptr;  // NoSuchMethodError sudah tertunda
+    const std::string err = notula_requant(
+            to_std(env, src), to_std(env, dst), static_cast<ggml_type>(type), threads, [&](float p) {
+                const jboolean go = env->CallBooleanMethod(self, onProgress, static_cast<jfloat>(p));
+                return !env->ExceptionCheck() && go == JNI_TRUE;
+            });
+    if (env->ExceptionCheck()) return nullptr;
+    return err.empty() ? nullptr : env->NewStringUTF(err.c_str());
 }
 
 }  // extern "C"

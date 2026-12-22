@@ -49,6 +49,13 @@ object Credits {
             licenseRaw = MIT_WHISPER_CPP,
         ),
         Credit(
+            name = "KleidiAI",
+            author = "Arm",
+            role = "Kernel matriks cepat untuk CPU ARM pada fitur Rapikan",
+            license = "Apache License 2.0",
+            licenseRaw = APACHE,
+        ),
+        Credit(
             name = "Whisper",
             author = "OpenAI",
             role = "Model suara untuk fitur Rapikan",

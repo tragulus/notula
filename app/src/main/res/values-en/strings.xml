@@ -96,6 +96,7 @@
     <string name="refine_channel_name">Refine transcript</string>
     <string name="refine_notif_title">Refining the transcript</string>
     <string name="refine_notif_preparing">Preparing…</string>
+    <string name="refine_notif_rebuilding">Making the model faster for this phone (one time)…</string>
     <string name="refine_error_unsupported">This device does not support Refine yet.</string>
     <string name="refine_error_no_model">The Whisper model is not installed.</string>
     <string name="refine_error_no_audio">Audio file not found.</string>
@@ -346,13 +347,13 @@
     <string name="speakers_error_stalled">the job stopped because there was no progress for %1$d minutes. Progress is saved; run it again to continue.</string>
     <string name="settings_model_whisper_turbo">Refine Most accurate: Whisper large-v3-turbo</string>
     <string name="settings_refine_model">Refine model</string>
-    <string name="settings_refine_model_sub">Fast (Whisper medium) is recommended. Most accurate (Whisper large-v3-turbo) is a little more accurate, but about 8 times slower on a phone. Download the chosen model below; the unused one can be deleted.</string>
+    <string name="settings_refine_model_sub">Fast (Whisper medium) is recommended. Most accurate (Whisper large-v3-turbo) is a little more accurate and a little slower; the model is adapted to this phone once, on first use. Download the chosen model below; the unused one can be deleted.</string>
     <string name="settings_refine_medium">Fast</string>
     <string name="settings_refine_turbo">Most accurate</string>
     <string name="job_keep_open">While a job runs and Notula is open, the screen stays on so the phone does not stop it. To leave the phone, use Process mode (dark screen). If the phone still stops Notula, the job resumes from the last point when Notula opens again.</string>
     <string name="job_waiting_other">Waiting for another job to finish</string>
     <string name="refine_model_hint_fast">Whisper medium. Recommended: accurate and fast enough.</string>
-    <string name="refine_model_hint_slow">Whisper large-v3-turbo. A little more accurate, but about 8 times slower on a phone.</string>
+    <string name="refine_model_hint_slow">Whisper large-v3-turbo. A little more accurate, a little slower than Fast.</string>
     <string name="job_elapsed">Running %1$d:%2$02d</string>
     <string name="refine_error_stalled">Refine stopped: one piece did not finish within %1$d minutes. Progress is saved; press Refine again to continue from that point.</string>
     <string name="settings_section_jobs">Jobs</string>

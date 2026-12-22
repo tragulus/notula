@@ -234,10 +234,22 @@ class RefineService : Service() {
             val totalAudioMs = chunks.sumOf { (ChunkPlanner.framesToSamples(it.endFrame) - ChunkPlanner.framesToSamples(it.startFrame)) * 1000L / 16_000 }
             val modelId = container.settings.refineModel.value
             val loadStart = SystemClock.elapsedRealtime()
-            val whisper = withContext(Dispatchers.IO) { WhisperEngine(store.modelFile.path, WorkPower.heavyThreads) }
+            val rebuilt = if (store.needsFastBuild()) rebuildModel(store, id, modelId, lastProgressAt) else false
+            if (id in cancelled) throw CancellationException("dibatalkan saat model dibuat ulang")
+            val whisper = withContext(Dispatchers.IO) {
+                try {
+                    WhisperEngine(store.runFile.path, WorkPower.heavyThreads)
+                } catch (e: IllegalStateException) {
+                    if (!rebuilt) throw e
+                    ProcessLog.log("rapikan", "id=$id model hasil buat ulang tidak bisa dimuat, kembali ke unduhan asli")
+                    store.dropFast()
+                    WhisperEngine(store.runFile.path, WorkPower.heavyThreads)
+                }
+            }
+            store.dropDownloadAfterFast()
             ProcessLog.log(
                 "rapikan",
-                "id=$id model=$modelId (${store.modelFile.name}, ${store.modelFile.length() / 1_000_000} MB) dimuat " +
+                "id=$id model=$modelId (${store.runFile.name}, ${store.runFile.length() / 1_000_000} MB) dimuat " +
                     "${SystemClock.elapsedRealtime() - loadStart} ms; audio ${totalAudioMs / 60_000} menit" +
                     (range?.let { " (bagian ${it.fromMs / 60_000}–${it.toMs / 60_000} menit)" } ?: ""),
             )
@@ -400,6 +412,31 @@ class RefineService : Service() {
                 ImportController.clear(id)
             }
         }
+    }
+
+    /**
+     * Notula 0.3.3: sekali per model, ubah unduhan q5_0 menjadi q8_0 sebelum dipakai. Gagal (mis. ruang simpan kurang)
+     * tidak menghentikan Rapikan: unduhan asli tetap dipakai.
+     */
+    private suspend fun rebuildModel(
+        store: com.nousfercorp.triferNoter.asr.WhisperModelStore, id: Long, modelId: String, lastProgressAt: AtomicLong,
+    ): Boolean {
+        val t0 = SystemClock.elapsedRealtime()
+        var lastPercent = -1
+        val err = withContext(Dispatchers.IO) {
+            store.buildFast(WorkPower.heavyThreads) { p ->
+                lastProgressAt.set(SystemClock.uptimeMillis())
+                val percent = (p * 100).toInt()
+                if (percent != lastPercent) {
+                    lastPercent = percent
+                    notify(buildNotification(getString(R.string.refine_notif_rebuilding), percent, id))
+                }
+                id !in cancelled
+            }
+        }
+        ProcessLog.log("rapikan", "id=$id buat ulang model $modelId ke q8_0: ${err ?: "berhasil"}, ${SystemClock.elapsedRealtime() - t0} ms")
+        if (err == null) RefineSpeed.clear(this, modelId)
+        return err == null
     }
 
     /**
