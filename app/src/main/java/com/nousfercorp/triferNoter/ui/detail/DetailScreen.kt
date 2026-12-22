@@ -898,11 +898,11 @@ private fun RefineCard(
             when (state) {
                 is ModelState.Ready -> {
                     // Notula 0.2.8: Medium dengan jendela encoder sebanding (RTF ±0,5) + pengisian celah; large-v3-turbo
-                    // q5_0 RTF ±4,6 di S23 Ultra (docs/benchmark.md).
+                    // q8_0 hasil buat ulang dengan jendela penuh ±2x waktu Medium (docs/benchmark.md §9).
                     // Notula 0.2.14: kecepatan terukur di HP ini (bila sudah pernah Rapikan ≥5 menit audio) lebih jujur.
                     val ctx = LocalContext.current
                     val measured = remember(model) { RefineSpeed.get(ctx, model) }
-                    val factor = measured ?: if (model == "turbo") 4.5f else 0.55f
+                    val factor = measured ?: if (model == "turbo") 1.0f else 0.5f
                     val minutes = ((durationMs / 60_000f) * factor).toInt().coerceAtLeast(1)
                     Text(
                         if (measured != null) stringResource(R.string.refine_estimate_measured, durationText(minutes))

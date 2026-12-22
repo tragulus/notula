@@ -389,7 +389,7 @@ class MainActivity : ComponentActivity() {
                                 ),
                                 ModelEntry(
                                     title = stringResource(R.string.settings_model_whisper_turbo),
-                                    approxSize = "±550 MB",
+                                    approxSize = "±870 MB",
                                     state = turboState,
                                     onDownload = { container.appScope.launch { container.whisperTurbo.download() } },
                                     onDelete = {

@@ -221,3 +221,41 @@ python tools/bench/bench.py run    --work W --models small-q8_0 --threads 4 --be
 python tools/bench/bench.py sherpa --work W --model sherpa-multi-vad --threads 4 --which long_gap
 python tools/bench/bench.py report --work W
 ```
+
+## 9. Mempercepat Rapikan di HP (0.3.3, 2026-12-22)
+
+**Belum diukur di HP.** Kecepatan diukur di server ARM GitHub (Neoverse N2, 4 inti, i8mm/bf16 seperti HP yang didukung) lewat `.github/workflows/bench-arm.yml` dengan model berbobot acak; akurasi diukur di PC x86 dengan model asli. Angka kecepatan hanya untuk membandingkan pilihan, bukan perkiraan RTF di HP.
+
+### Kecepatan mesin (jendela 1100 = potongan ±20 dtk, 4 utas)
+
+| Model | 0.3.2 encoder | 0.3.3 encoder | 0.3.2 total* | 0.3.3 total* |
+|---|---|---|---|---|
+| Cepat (medium q8_0) | 3,1 dtk | **2,1 dtk** | 4,0 dtk | **2,9 dtk (1,4x)** |
+| Paling teliti (turbo q5_0 → q8_0, jendela penuh 1500) | 16,1 dtk | **5,6 dtk** | 16,5 dtk | **5,9 dtk (2,8x)** |
+
+\* encoder + 60 token decoder, satu jendela. Kemajuan dari temuan no. 3 di bawah belum termasuk.
+
+1. **q5_0 tidak punya kernel int8 di ARM.** Turbo q5_0 yang diunduh dibuat ulang di HP menjadi q8_0 (`requant.cpp`, ±4 dtk di server ARM, sekali saja): 16,1 → 5,3 dtk pada jendela yang sama. q4_0 diuji juga: tidak lebih cepat daripada q8_0 dan lebih kasar, jadi tidak dipakai.
+2. **KleidiAI + fp16**: medium 3,1 → 2,1 dtk, turbo q8_0 5,3 → 3,5 dtk (jendela 1100). llamafile (tinyBLAS) tidak menambah apa pun. Kernel SME dimatikan karena belum diuji.
+3. **Encoder sering jalan dua kali.** Bila stempel waktu terakhir Whisper jatuh lebih awal dari akhir audio, whisper.cpp menjalankan satu jendela lagi hanya untuk ekornya. `NotulaTailGuard` hanya mengizinkannya bila ekor masih berisi ≥1,5 dtk ucapan. Di PC, medium pada klip gabungan turun dari RTF 0,49 ke 0,25; klip uji punya 0,6 dtk senyap di ujung, jadi di rekaman nyata kemajuannya bisa lebih kecil.
+
+### Akurasi (FLEURS Indonesia, 20 klip gabungan ≤20 dtk, 402 kata)
+
+| Model | WER | Kata hasil |
+|---|---|---|
+| Cepat, 0.3.2 | 9,2% | 401 |
+| **Cepat, 0.3.3** | **8,5%** | 401 |
+| Paling teliti, 0.3.2 (jendela dipendekkan) | **17,9%** | 449 |
+| Paling teliti q8_0, jendela dipendekkan +100 / +200 / +300 | 11,7% / 12,9% / 15,7% | 423–435 |
+| **Paling teliti q8_0, jendela penuh (0.3.3)** | **6,5%** | 401 |
+
+- **Turbo tidak tahan jendela pendek**: ia mengulang atau mengarang kalimat di akhir potongan. Sejak 0.2.8 jendela turbo ikut dipendekkan, jadi "Paling teliti" justru kurang teliti daripada Cepat. Kini turbo selalu memakai jendela penuh.
+- Baris 0.3.3 disimulasikan di x86 dengan skala kuantisasi KleidiAI (per baris, lebih kasar daripada per 32 nilai). Kernel ARM aslinya dicek lewat emulasi QEMU dengan medium pada satu klip: teksnya sama persis.
+- q5_0 untuk uji ini dibuat dari q8_0 resmi karena unduhan q5_0 dibatasi Hugging Face (429).
+- FLEURS adalah ucapan bacaan yang jernih; beda 0,7 poin pada model Cepat terlalu kecil untuk disebut perbaikan.
+
+```text
+cmake -S tools/bench/cpp -B b && cmake --build b --target notula_bench
+b/notula_bench requant turbo-q5_0.bin turbo-q8_0.bin q8_0
+b/notula_bench wav turbo-q8_0.bin 4 1 1500 klip/*.wav      # TANPA_PENJAGA=1 = perilaku 0.3.2
+```

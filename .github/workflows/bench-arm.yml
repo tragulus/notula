@@ -1,0 +1,47 @@
+name: Ukur mesin Whisper (ARM)
+
+# Mengukur kecepatan mesin Rapikan di CPU ARM sungguhan (Neoverse, punya i8mm/bf16 seperti HP yang didukung).
+# Model berbobot acak dibuat di tempat (tanpa unduhan): kecepatan matriks tidak bergantung pada isi bobot.
+# Angkanya untuk membandingkan pilihan satu sama lain, bukan perkiraan RTF di HP.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['claude/**']
+    paths:
+      - '.github/workflows/bench-arm.yml'
+      - 'tools/bench/cpp/**'
+
+jobs:
+  ukur:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { nama: v0.3.2,         march: armv8.6-a,      opsi: '' }
+          - { nama: fp16,           march: armv8.6-a+fp16+nofp16fml, opsi: '' }
+          - { nama: fp16-llamafile, march: armv8.6-a+fp16+nofp16fml, opsi: '-DGGML_LLAMAFILE=ON' }
+          - { nama: fp16-kleidiai,  march: armv8.6-a+fp16+nofp16fml, opsi: '-DGGML_CPU_KLEIDIAI=ON' }
+    name: ukur (${{ matrix.nama }})
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bangun
+        run: |
+          lscpu | grep -E 'Model name|Flags'
+          cmake -S tools/bench/cpp -B b -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DGGML_NATIVE=OFF \
+            -DCMAKE_C_FLAGS=-march=${{ matrix.march }} -DCMAKE_CXX_FLAGS=-march=${{ matrix.march }} ${{ matrix.opsi }}
+          cmake --build b -j4 --target notula_bench
+      - name: Ukur
+        run: |
+          for m in medium turbo; do
+            b/notula_bench synth f16.bin $m
+            for q in q8_0 q5_0 q4_0; do b/notula_bench requant f16.bin $m-$q.bin $q; done
+            rm f16.bin
+            echo "HASIL ${{ matrix.nama }} $m q8_0 jendela penuh $(b/notula_bench speed $m-q8_0.bin 4 1500 1 2)" | tee -a $GITHUB_STEP_SUMMARY
+            for q in q8_0 q5_0 q4_0; do
+              for flash in 1; do
+                echo "HASIL ${{ matrix.nama }} $m $q flash=$flash $(b/notula_bench speed $m-$q.bin 4 1100 $flash 2)" | tee -a $GITHUB_STEP_SUMMARY
+              done
+            done
+          done

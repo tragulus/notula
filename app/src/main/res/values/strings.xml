@@ -103,6 +103,7 @@
     <string name="refine_channel_name">Rapikan transkrip</string>
     <string name="refine_notif_title">Merapikan transkrip</string>
     <string name="refine_notif_preparing">Menyiapkan…</string>
+    <string name="refine_notif_rebuilding">Menyiapkan model agar lebih cepat (sekali saja)…</string>
     <string name="refine_error_unsupported">Perangkat ini belum mendukung Rapikan.</string>
     <string name="refine_error_no_model">Model Whisper belum terpasang.</string>
     <string name="refine_error_no_audio">Berkas audio tidak ditemukan.</string>
@@ -378,13 +379,13 @@
     <!-- Notula 0.2.1 -->
     <string name="settings_model_whisper_turbo">Rapikan Paling teliti: Whisper large-v3-turbo</string>
     <string name="settings_refine_model">Model Rapikan</string>
-    <string name="settings_refine_model_sub">Cepat (Whisper medium) disarankan. Paling teliti (Whisper large-v3-turbo) sedikit lebih akurat, tetapi di HP sekitar 8 kali lebih lama. Unduh model yang dipilih di bawah; yang tidak dipakai boleh dihapus.</string>
+    <string name="settings_refine_model_sub">Cepat (Whisper medium) disarankan. Paling teliti (Whisper large-v3-turbo) lebih akurat, tetapi sekitar 2 kali lebih lama; modelnya disesuaikan sekali dengan HP ini saat pertama dipakai. Unduh model yang dipilih di bawah; yang tidak dipakai boleh dihapus.</string>
     <string name="settings_refine_medium">Cepat</string>
     <string name="settings_refine_turbo">Paling teliti</string>
     <string name="job_keep_open">Selama proses berjalan dan Notula terbuka, layar dibiarkan menyala agar HP tidak menghentikannya. Untuk meninggalkan HP, pakai Mode proses (layar gelap). Bila HP tetap menghentikan Notula, proses dilanjutkan dari titik terakhir saat Notula dibuka lagi.</string>
     <string name="job_waiting_other">Menunggu proses lain selesai</string>
     <string name="refine_model_hint_fast">Whisper medium. Disarankan: akurat dan cukup cepat.</string>
-    <string name="refine_model_hint_slow">Whisper large-v3-turbo. Sedikit lebih teliti, tetapi di HP sekitar 8 kali lebih lama.</string>
+    <string name="refine_model_hint_slow">Whisper large-v3-turbo. Lebih teliti, sekitar 2 kali lebih lama daripada Cepat.</string>
     <!-- Notula 0.2.6 -->
     <string name="job_elapsed">Berjalan %1$d:%2$02d</string>
     <string name="refine_error_stalled">Rapikan dihentikan: satu potongan tidak selesai dalam %1$d menit. Kemajuan disimpan; tekan Rapikan lagi untuk melanjutkan dari titik itu.</string>
