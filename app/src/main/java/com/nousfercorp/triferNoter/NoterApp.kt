@@ -20,7 +20,7 @@ class AppContainer(app: Application) {
     /** Lingkup proses untuk pekerjaan yang harus selamat dari perpindahan layar (mis. unduh model). */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     val database: AppDatabase by lazy { AppDatabase.build(app) }
-    val recordings: RecordingRepository by lazy { 
+    val recordings: RecordingRepository by lazy {
         RecordingRepository(database) { id -> com.nousfercorp.triferNoter.importer.Jobs.cancelFor(app, id) }
     }
     val modelStore: ModelStore by lazy { ModelStore(app) }
