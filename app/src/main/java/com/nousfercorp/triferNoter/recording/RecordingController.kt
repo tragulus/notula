@@ -46,7 +46,17 @@ object RecordingController {
 
     fun update(block: (RecState) -> RecState) = _state.update(block)
 
+    private val _keepPrompt = MutableStateFlow<Long?>(null)
+    /** Notula 0.3.4: rekaman yang baru dihentikan dari layar rekam dan menunggu pilihan Simpan atau Buang. */
+    val keepPrompt: StateFlow<Long?> = _keepPrompt.asStateFlow()
+
+    fun askKeep(id: Long) { if (id > 0) _keepPrompt.value = id }
+
+    fun clearKeepPrompt() { _keepPrompt.value = null }
+
     fun reset(finishedId: Long? = null, error: String? = null) {
+        // Gagal atau kosong: tidak ada yang perlu dipilih.
+        if (finishedId == null) clearKeepPrompt()
         _state.value = RecState(lastFinishedId = finishedId, error = error)
     }
 

@@ -25,12 +25,18 @@ class SyncTest {
         val audioDir = File(root, "audio").apply { mkdirs() }
         var terms = listOf<GlossaryTerm>()
         val jobs = ArrayList<String>()
-        override fun ids() = docs.keys.toList()
-        override fun read(id: String) = docs[id]
+        /** Rekaman yang ada tetapi gagal dibaca. */
+        val broken = HashSet<String>()
+        /** Rekaman yang ada di disk tetapi tidak termuat di pustaka. */
+        val unloaded = HashSet<String>()
+        override fun ids() = docs.keys.filter { it !in unloaded }
+        override fun unreadable(): Set<String> = unloaded
+        override fun read(id: String) = if (id in broken) error("rusak") else docs[id]?.takeIf { id !in unloaded }
         override fun audio(id: String) = audios[id]
         override fun busy(id: String) = false
         override fun write(id: String, doc: NotulaDocument, audio: File?) {
             docs[id] = doc
+            unloaded.remove(id)
             if (audio != null) { val f = File(audioDir, "$id.wav"); audio.copyTo(f, overwrite = true); audios[id] = f }
         }
         override fun delete(id: String) { docs.remove(id); audios.remove(id)?.delete() }
@@ -116,6 +122,89 @@ class SyncTest {
             server.stop()
             root.deleteRecursively()
         }
+    }
+
+    /** Pasangkan HP dan komputer uji, sinkron sekali, lalu jalankan [block] dengan klien yang siap dipakai. */
+    private fun paired(block: (desk: MemStore, phone: MemStore, client: SyncClient) -> Unit) {
+        val root = Files.createTempDirectory("sinkron").toFile()
+        val desk = MemStore(File(root, "desk"))
+        val phone = MemStore(File(root, "hp"))
+        val server = SyncServer(desk, { "Mac Uji" }, { })
+        try {
+            for (id in listOf("a", "b")) phone.docs[id] = doc("Rapat $id", "isi $id")
+            val info = server.newPairing().let { PairingInfo(it.deskId, it.name, listOf("127.0.0.1"), it.port, it.key) }
+            val client = SyncClient(phone, "HP Uji") { }
+            assertEquals(2, client.pair(info).pushed)
+            block(desk, phone, client)
+        } finally {
+            server.stop()
+            root.deleteRecursively()
+        }
+    }
+
+    /** 0.3.4: gagal dibaca di satu perangkat bukan berarti dihapus. */
+    @Test
+    fun unreadableIsNeverDeletedElsewhere() = paired { desk, phone, client ->
+        desk.broken += "a"
+        assertEquals(0, client.sync().deleted)
+        assertNotNull(phone.docs["a"]); assertNotNull(desk.docs["a"])
+        desk.broken.clear()
+
+        phone.broken += "a"
+        val r = client.sync()
+        assertEquals(0, r.deleted + r.pulled)
+        assertNotNull(phone.docs["a"]); assertNotNull(desk.docs["a"])
+        phone.broken.clear()
+        assertEquals(0, client.sync().let { it.deleted + it.pulled + it.pushed + it.conflicts })
+
+        // Berkas di komputer rusak sampai tidak termuat: dipulihkan dari HP, bukan dihapus di HP.
+        desk.unloaded += "a"
+        val healed = client.sync()
+        assertEquals(0, healed.deleted); assertEquals(1, healed.pushed)
+        assertEquals("isi a", desk.read("a")!!.segments[0].text)
+        assertNotNull(phone.docs["a"])
+
+        // Penghapusan sungguhan tetap diteruskan ke dua arah.
+        desk.delete("a")
+        assertEquals(1, client.sync().deleted)
+        assertNull(phone.docs["a"]); assertNotNull(phone.docs["b"])
+        phone.delete("b")
+        assertEquals(1, client.sync().deleted)
+        assertNull(desk.docs["b"])
+    }
+
+    /** Batu nisan keliru dari versi lama dicabut bila rekamannya ternyata masih ada. */
+    @Test
+    fun wrongTombstoneIsRemoved() = paired { desk, phone, client ->
+        desk.book.reconcile(setOf("b"))
+        assertTrue("a" in desk.book.tombstones())
+        desk.unloaded += "a"
+        assertEquals(0, client.sync().deleted)
+        assertNotNull(phone.docs["a"])
+        assertTrue("a" !in desk.book.tombstones())
+    }
+
+    /** Rekaman yang dikembalikan dari Sampah setelah penghapusannya tersinkron muncul lagi di kedua perangkat. */
+    @Test
+    fun restoredFromTrashComesBack() = paired { desk, phone, client ->
+        val a = phone.docs["a"]!!; val b = desk.docs["b"]!!
+        phone.delete("a"); desk.delete("b")
+        assertEquals(2, client.sync().deleted)
+        assertNull(desk.docs["a"]); assertNull(phone.docs["b"])
+        phone.docs["a"] = a
+        assertEquals(0, client.sync().deleted)
+        desk.docs["b"] = b
+        assertEquals(0, client.sync().deleted)
+        assertNotNull(desk.docs["a"]); assertNotNull(phone.docs["b"]); assertNotNull(phone.docs["a"])
+    }
+
+    /** Tanda koreksi ikut tersinkron. */
+    @Test
+    fun editedFlagSyncs() = paired { desk, phone, client ->
+        phone.docs["a"] = phone.docs["a"]!!.let { d -> d.copy(segments = d.segments.map { it.copy(text = "isi benar", edited = true) }) }
+        assertEquals(1, client.sync().pushed)
+        assertTrue(desk.docs["a"]!!.segments[0].edited)
+        assertEquals(0, client.sync().let { it.pushed + it.pulled + it.conflicts })
     }
 
     @Test

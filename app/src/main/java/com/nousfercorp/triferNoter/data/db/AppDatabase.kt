@@ -19,11 +19,13 @@ import androidx.room.RoomDatabase
         FieldNote::class,
         SpeakerName::class,
         VoiceProfile::class,
+        Trashed::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = true,
     // Notula 0.2.0: kamus, catatan rapat, tindak lanjut, mode lapangan, pembicara, profil suara.
-    autoMigrations = [AutoMigration(from = 1, to = 2)],
+    // Notula 0.3.4: Sampah.
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun recordingDao(): RecordingDao
@@ -35,6 +37,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun fieldNoteDao(): FieldNoteDao
     abstract fun speakerDao(): SpeakerDao
     abstract fun syncDao(): SyncDao
+    abstract fun trashDao(): TrashDao
 
     companion object {
         fun build(context: Context): AppDatabase =

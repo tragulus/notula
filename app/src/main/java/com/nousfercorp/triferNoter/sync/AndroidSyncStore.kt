@@ -2,6 +2,7 @@ package com.nousfercorp.triferNoter.sync
 
 import android.content.Context
 import androidx.room.withTransaction
+import com.nousfercorp.triferNoter.NoterApp
 import com.nousfercorp.triferNoter.data.db.AppDatabase
 import com.nousfercorp.triferNoter.data.db.FieldKind
 import com.nousfercorp.triferNoter.data.db.Recording
@@ -10,6 +11,7 @@ import com.nousfercorp.triferNoter.data.db.Term
 import com.nousfercorp.triferNoter.glossary.Glossary
 import com.nousfercorp.triferNoter.importer.NotulaImport
 import id.tragulus.notula.core.ActionItem
+import id.tragulus.notula.core.EditedSegments
 import id.tragulus.notula.core.FieldNote
 import id.tragulus.notula.core.MeetingNotes
 import id.tragulus.notula.core.NotulaDocument
@@ -47,18 +49,19 @@ class AndroidSyncStore(context: Context, private val db: AppDatabase, override v
 
     override fun ids(): List<String> = io {
         val all = db.syncDao().allRecordings()
-        val present = all.map { it.id.toString() }.toSet()
+        // 0.3.4: id rekaman di Sampah tetap dipetakan, supaya tersambung lagi bila dikembalikan.
+        val present = db.syncDao().allIds().map { it.toString() }.toSet()
         for ((s, l) in book.idMap()) if (l !in present) book.unmapId(s)
         all.map { syncIdOf(it.id) }
     }
 
     override fun read(id: String): NotulaDocument? = io {
-        val lid = localId(id) ?: return@io null
+        val lid = localId(id)?.takeIf { !db.trashDao().contains(it) } ?: return@io null
         val r = db.recordingDao().getById(lid) ?: return@io null
         val note = db.meetingNoteDao().get(lid)
         NotulaDocument(
             meta = RecordingMeta(title = r.title, createdAtEpochMs = r.createdAt, durationMs = r.durationMs, sourceDevice = "HP", audioEntry = "audio.wav"),
-            segments = db.segmentDao().getAll(lid).filter { it.text.isNotBlank() }.map { TranscriptSegment(it.startMs, it.endMs, it.text, it.speaker) },
+            segments = db.segmentDao().getAll(lid).filter { it.text.isNotBlank() }.map { TranscriptSegment(it.startMs, it.endMs, it.text, it.speaker, edited = it.edited) },
             speakers = db.speakerDao().getNames(lid).filter { it.name.isNotBlank() }.map { Speaker(it.speaker, it.name) },
             notes = MeetingNotes(
                 summary = note?.discussion.orEmpty(),
@@ -90,11 +93,15 @@ class AndroidSyncStore(context: Context, private val db: AppDatabase, override v
                     db.recordingDao().update(
                         existing.copy(title = title, createdAt = created, durationMs = doc.meta.durationMs.takeIf { it > 0 } ?: existing.durationMs, status = RecordingStatus.SELESAI.name, error = null),
                     )
+                    // 0.3.4: isi baru dari komputer mengeluarkan rekaman dari Sampah, dan tanda koreksi dipertahankan.
+                    db.trashDao().takeOut(existing.id)
+                    val old = db.segmentDao().getAll(existing.id).map { TranscriptSegment(it.startMs, it.endMs, it.text, edited = it.edited) }
+                    val merged = doc.copy(segments = EditedSegments.restoreFlags(old, doc.segments))
                     db.syncDao().clearSegments(existing.id)
                     db.syncDao().clearSpeakerNames(existing.id)
                     db.syncDao().clearActions(existing.id)
                     db.syncDao().clearFieldNotes(existing.id)
-                    NotulaImport.fillChildren(db, existing.id, doc, keep)
+                    NotulaImport.fillChildren(db, existing.id, merged, keep)
                     existing.id
                 } else {
                     val nid = db.recordingDao().insert(Recording(title = title, createdAt = created, durationMs = doc.meta.durationMs, status = RecordingStatus.SELESAI.name))
@@ -116,10 +123,9 @@ class AndroidSyncStore(context: Context, private val db: AppDatabase, override v
 
     override fun delete(id: String) {
         io {
+            // 0.3.4: masuk Sampah, tidak langsung hilang.
             val r = localId(id)?.let { db.recordingDao().getById(it) } ?: return@io
-            r.audioPath?.let { runCatching { File(it).delete() } }
-            db.recordingDao().delete(r)
-            book.unmapId(id)
+            (app as NoterApp).container.recordings.trash(r.id)
         }
     }
 

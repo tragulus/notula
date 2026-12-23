@@ -1,6 +1,7 @@
 package com.nousfercorp.triferNoter.data.db
 
 import androidx.room.ColumnInfo
+import androidx.room.Embedded
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Fts4
@@ -214,6 +215,32 @@ data class VoiceProfile(
     val embedding: ByteArray,
     val samples: Int = 1,
     val createdAt: Long = System.currentTimeMillis(),
+)
+
+/**
+ * Notula 0.3.4: rekaman di Sampah. Tabel tersendiri (bukan kolom di [Recording]) supaya layanan latar yang menulis ulang
+ * baris rekaman tidak bisa mengeluarkannya dari Sampah tanpa sengaja.
+ */
+@Entity(
+    tableName = "trash",
+    foreignKeys = [
+        ForeignKey(
+            entity = Recording::class,
+            parentColumns = ["id"],
+            childColumns = ["recordingId"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+)
+data class Trashed(
+    @PrimaryKey val recordingId: Long,
+    val deletedAt: Long,
+)
+
+/** Rekaman di Sampah beserta waktu dihapusnya. */
+data class TrashedRecording(
+    @Embedded val recording: Recording,
+    val deletedAt: Long,
 )
 
 /** Hasil pencarian lintas rekaman. */

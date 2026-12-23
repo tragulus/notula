@@ -156,7 +156,7 @@
     <string name="detail_edit_title">Edit transcript text</string>
     <string name="detail_edited">edited</string>
     <string name="delete_title">Delete note?</string>
-    <string name="delete_message">The audio recording and transcript will be deleted from this phone for good. This can\'t be undone.</string>
+    <string name="delete_message">The recording and transcript move to Trash (Settings › Trash) and are deleted for good after 30 days. After syncing, it also moves to Trash on the paired computer.</string>
     <string name="status_recording">Recording</string>
     <string name="status_finalizing">Processing</string>
     <string name="status_done">Done</string>
@@ -172,7 +172,7 @@
     <string name="record_pause">Pause</string>
     <string name="record_resume">Resume</string>
     <string name="record_stop">Done</string>
-    <string name="record_finish_notes">Done &amp; make minutes</string>
+    <string name="record_stop_recording">Stop recording</string>
     <string name="record_tool_photo">Photo</string>
     <string name="record_tool_location">Location</string>
     <string name="record_tool_note">Note</string>
@@ -444,4 +444,22 @@
     <string name="sync_refine_here_need_model">To refine on the phone, first download the Whisper model in the Refine card on the Source tab.</string>
     <string name="sync_refine_here_busy">Refine on the phone can be chosen once the other job on the phone finishes.</string>
     <string name="sync_refine_here_unsupported">This phone does not support Refine.</string>
+
+    <!-- Notula 0.3.4: Sampah dan pilihan setelah berhenti merekam -->
+    <string name="trash_title">Trash</string>
+    <string name="settings_trash_sub">Recordings deleted in the last 30 days</string>
+    <string name="trash_intro">Recordings here are deleted for good after 30 days.</string>
+    <string name="trash_none">Trash is empty.</string>
+    <string name="trash_empty_all">Empty</string>
+    <string name="trash_restore">Restore</string>
+    <string name="trash_days_left">%1$d days left</string>
+    <string name="trash_forever">Delete for good</string>
+    <string name="trash_forever_title">Delete for good?</string>
+    <string name="trash_forever_one">\"%1$s\" can\'t be restored after this.</string>
+    <string name="trash_forever_many">%1$d recordings can\'t be restored after this.</string>
+    <string name="keep_title">Keep this recording?</string>
+    <string name="keep_body">Recording has stopped. If you discard it, it goes to Trash and can be restored for 30 days.</string>
+    <string name="keep_save">Keep</string>
+    <string name="keep_discard">Discard</string>
+    <string name="keep_discarded">Moved to Trash</string>
 </resources>

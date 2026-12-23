@@ -73,13 +73,17 @@ class SyncClient(
         val peer = info.deskId
 
         progress("Membandingkan rekaman…")
-        val local = SyncLogic.manifest(store)
+        val listed = SyncLogic.manifest(store)
+        val local = listed.items
         ch.send(linkedMapOf("t" to "manifest"))
         val mm = ch.expect("manifest")
         val remote = LinkedHashMap<String, SyncLogic.Item>()
         (mm.json["items"] as? List<*>).orEmpty().forEach { o -> SyncLogic.parseItem(o.asObject()).takeIf { it.id.isNotBlank() }?.let { remote[it.id] = it } }
         val remoteTombs = mm.json["tombs"].asObject().keys
         book.setRemoteJobs(mm.json["jobs"].asObject().mapValues { it.value.asString() })
+        // 0.3.4: rekaman yang sedang gagal dibaca di salah satu sisi tidak dikirim, ditimpa, atau dihapus.
+        val skipped = listed.skipped + (mm.json["skip"] as? List<*>).orEmpty().map { it.asString() }
+        if (skipped.isNotEmpty()) log("${skipped.size} rekaman gagal dibaca, dilewati")
         val localTombs = book.tombstones().keys
         val bases = book.bases(peer)
 
@@ -119,7 +123,7 @@ class SyncClient(
 
         for (id in (local.keys + remote.keys).toList()) {
             val l = local[id]; val r = remote[id]; val b = bases[id]
-            if (l?.busy == true || r?.busy == true) continue
+            if (l?.busy == true || r?.busy == true || id in skipped) continue
             try {
                 when {
                     l != null && r != null -> {

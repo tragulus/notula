@@ -61,6 +61,8 @@ elseif(UNIX AND NOT APPLE)
 else()
     set(JNI_MD ${JNI_INCLUDE}/darwin)
 endif()
+# Notula 0.3.4: pengaturan whisper_full dan saringan pengulangan (whisper_run.h) dipakai bersama dengan HP.
+target_include_directories(notula_whisper PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../app/src/main/cpp)
 target_include_directories(notula_whisper PRIVATE ${JNI_INCLUDE} ${JNI_MD} ${WHISPER_SRC}/include ${WHISPER_SRC}/ggml/include)
 target_link_libraries(notula_whisper PRIVATE whisper ggml)
 set_target_properties(notula_whisper PROPERTIES CXX_STANDARD 17)

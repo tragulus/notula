@@ -1,5 +1,6 @@
 package id.tragulus.notula.desktop.engine
 
+import id.tragulus.notula.core.EditedSegments
 import id.tragulus.notula.core.NotulaDocument
 import id.tragulus.notula.core.sync.GlossaryTerm
 import id.tragulus.notula.core.sync.PairingInfo
@@ -63,7 +64,12 @@ private class DeskStore : SyncStore {
 
     private fun rec(id: String) = DeskSync.list().firstOrNull { it.id == id }
 
-    override fun ids(): List<String> = DeskSync.list().map { it.id }
+    override fun ids(): List<String> {
+        // 0.3.4: folder pustaka yang hilang bukan berarti semua rekaman dihapus.
+        check(Paths.library.isDirectory) { "Folder pustaka tidak ditemukan" }
+        return DeskSync.list().map { it.id }
+    }
+    override fun unreadable(): Set<String> = Library.unloaded(Paths.library, DeskSync.list().mapTo(HashSet()) { it.id })
     override fun read(id: String): NotulaDocument? = rec(id)?.doc
     override fun audio(id: String): File? = rec(id)?.wav?.takeIf { it.isFile }
     override fun busy(id: String): Boolean = Jobs.isBusy(id)
@@ -71,6 +77,8 @@ private class DeskStore : SyncStore {
     override fun write(id: String, doc: NotulaDocument, audio: File?) {
         val existing = rec(id)
         val dir = existing?.dir ?: File(Paths.library, id).apply { mkdirs() }
+        // 0.3.4: rekaman yang rusak di komputer dipulihkan dari HP; berkas rusaknya tetap disimpan.
+        if (existing == null) Library.keepBroken(dir)
         val wav = File(dir, "audio.wav")
         if (audio != null && audio.isFile) {
             val tmp = File(dir, "audio.sinkron.wav")
@@ -78,7 +86,8 @@ private class DeskStore : SyncStore {
             if (!tmp.renameTo(wav)) { wav.delete(); tmp.renameTo(wav) }
         }
         val duration = doc.meta.durationMs.takeIf { it > 0 } ?: if (wav.isFile) Audio.durationMs(wav) else 0L
-        val d = doc.copy(meta = doc.meta.copy(audioEntry = "audio.wav", durationMs = duration))
+        val segments = if (existing == null) doc.segments else EditedSegments.restoreFlags(existing.doc.segments, doc.segments)
+        val d = doc.copy(meta = doc.meta.copy(audioEntry = "audio.wav", durationMs = duration), segments = segments)
         if (existing != null) {
             existing.update { d }
             DeskSync.onChanged(existing)
@@ -91,8 +100,9 @@ private class DeskStore : SyncStore {
     override fun delete(id: String) {
         val r = rec(id) ?: return
         Jobs.cancel(id)
-        Library.delete(r)
+        // 0.3.4: masuk Sampah, tidak langsung hilang. Dilepas dari layar dulu supaya audionya tidak sedang dibuka.
         DeskSync.onRemoved(id)
+        try { Trash.put(r) } catch (e: Exception) { DeskSync.onAdded(r); throw e }
     }
 
     override fun glossary(): List<GlossaryTerm> = runCatching {

@@ -5,6 +5,32 @@ Nousfercorp (rilis 1.3, lisensi Apache-2.0). Lisensi dan atribusi asli dipertaha
 lihat `LICENSE`, `NOTICE`, dan layar Tentang/kredit di dalam aplikasi. Berkas ini mencatat
 perubahan yang dibuat di fork ini, sesuai ketentuan Apache License 2.0.
 
+## 0.3.4 — Sampah, tombol Berhenti merekam, dan sinkron yang lebih aman (24 Desember 2026)
+
+Versi HP 0.3.4 (versionCode 28) dan versi komputer 0.3.4 (Mac, Windows, Linux; nomor komputer melompat dari 0.3.1 supaya
+sama dengan HP). Belum diuji di HP, Mac, dan Windows sungguhan.
+
+### HP
+
+- Tombol di layar rekam kini "Berhenti merekam". Rekaman langsung berhenti dan tersimpan, lalu Notula menanyakan Simpan
+  atau Buang. Menutup pertanyaan itu sama dengan Simpan; yang dibuang masuk Sampah.
+- Sampah (Pengaturan > Ruang simpan > Sampah): rekaman yang dihapus, juga yang dihapus lewat sinkron dari komputer,
+  disimpan 30 hari dan bisa dikembalikan. Sesudah itu dihapus permanen saat Notula dibuka.
+- Sinkron: rekaman yang gagal dibaca di satu perangkat tidak lagi dianggap dihapus. Sebelumnya rekaman seperti itu ikut
+  terhapus di perangkat lain.
+- Transkrip yang dikoreksi di HP kini membawa tanda koreksi ke komputer (kolom `edited` di .notula, ditulis hanya bila
+  benar), jadi tidak hilang saat Rapikan diulang di HP atau di komputer.
+
+### Komputer
+
+- Hapus rekaman kini minta konfirmasi dan memindahkan rekaman ke Sampah (menu Berkas > Sampah) selama 30 hari.
+- Transkrip ulang dan Rapikan mempertahankan kalimat yang sudah dikoreksi di HP, sama seperti di HP.
+- Rapikan dengan Paling teliti memakai jendela penuh, dan kedua model memakai saringan pengulangan serta penjaga ekor
+  yang sama dengan HP 0.3.3 (docs/benchmark.md §9; diukur untuk versi HP, belum diukur ulang di komputer). Di PC tanpa
+  kartu grafis, Paling teliti jadi lebih lambat per potongan pendek.
+- Dokumen rekaman yang rusak tidak lagi membuat rekaman hilang: salinan terakhir dipakai bila ada, atau dipulihkan dari
+  HP saat sinkron. Berkas rusaknya disimpan sebagai doc.notula.rusak.
+
 ## 0.3.3 — Rapikan di HP lebih cepat (HP, 22 Desember 2026)
 
 Versi HP 0.3.3 (versionCode 27). Versi komputer tidak berubah. Kecepatan diukur di server ARM, belum di HP.

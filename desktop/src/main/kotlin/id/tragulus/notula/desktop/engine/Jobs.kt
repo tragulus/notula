@@ -7,6 +7,7 @@ import com.nousfercorp.triferNoter.importer.Checkpoints
 import com.nousfercorp.triferNoter.refine.LiveSpan
 import com.nousfercorp.triferNoter.refine.SegmentGate
 import com.nousfercorp.triferNoter.speakers.SpeakerLabeler
+import id.tragulus.notula.core.EditedSegments
 import id.tragulus.notula.core.Speaker
 import id.tragulus.notula.core.TranscriptSegment
 import java.io.File
@@ -186,6 +187,7 @@ object Jobs {
         // Pembanding untuk gerbang frasa penutup: transkrip yang sudah ada (hasil Transkrip/HP).
         val liveSpans = if (kind == JobKind.REFINE) rec.doc.segments.filter { it.source != "rapikan" }.map { LiveSpan(it.startMs, it.endMs, it.text) } else emptyList()
 
+        val fullWindow = model == MacModel.ACCURATE
         val fresh = ArrayList<Checkpoints.RefineSeg>()
         val ckpt = ckptFile(rec, kind)
         var startChunk = 0
@@ -222,13 +224,13 @@ object Jobs {
                     val covered = ArrayList<LongRange>()
                     val chunkT0 = System.currentTimeMillis()
                     val hasSpeech = ChunkPlanner.countSpeechFrames(mask, c.startFrame, c.endFrame) >= MIN_SPEECH_FRAMES
-                    if (hasSpeech && !runRange(raf, w, mask, s, e, covered, fresh, liveSpans)) { save(ckpt, chunks.size, i, fresh); return false }
+                    if (hasSpeech && !runRange(raf, w, mask, s, e, covered, fresh, liveSpans, fullWindow)) { save(ckpt, chunks.size, i, fresh); return false }
                     val tried = HashSet<Pair<Int, Int>>()
                     for (pass in 1..(if (hasSpeech) MAX_GAP_PASSES else 0)) {
                         val gaps = ChunkPlanner.findGaps(mask, c.startFrame, c.endFrame, covered).filter { tried.add(it.startFrame to it.endFrame) }
                         if (gaps.isEmpty()) break
                         for (g in gaps) {
-                            if (!runRange(raf, w, mask, ChunkPlanner.framesToSamples(g.startFrame), ChunkPlanner.framesToSamples(g.endFrame), covered, fresh, liveSpans)) {
+                            if (!runRange(raf, w, mask, ChunkPlanner.framesToSamples(g.startFrame), ChunkPlanner.framesToSamples(g.endFrame), covered, fresh, liveSpans, fullWindow)) {
                                 save(ckpt, chunks.size, i, fresh); return false
                             }
                         }
@@ -253,11 +255,13 @@ object Jobs {
         Log.write("proses", "kecepatan ${kind.label}: audio ${procAudio / 1000} dtk diproses ${procMs / 1000} dtk (RTF ${if (procAudio > 0) "%.3f".format(procMs.toDouble() / procAudio) else "?"})")
 
         val source = if (kind == JobKind.REFINE) "rapikan" else "live"
+        // Notula 0.3.4: segmen yang teksnya dikoreksi pengguna (di HP) dipertahankan, sama seperti di HP.
         val newSegs = fresh.sortedBy { it.startMs }.map { TranscriptSegment(it.startMs, it.endMs, it.text, speakerId = null, source = source) }
         rec.update { doc ->
             // Label pembicara lama dipertahankan menurut tumpang tindih waktu.
             val spans = doc.segments.filter { it.speakerId != null }.map { com.nousfercorp.triferNoter.speakers.SpeakerSpan(it.startMs, it.endMs, it.speakerId!!) }
-            doc.copy(segments = newSegs.map { s -> if (spans.isEmpty()) s else s.copy(speakerId = SpeakerLabeler.speakerFor(spans, s.startMs, s.endMs)) })
+            val labeled = newSegs.map { s -> if (spans.isEmpty()) s else s.copy(speakerId = SpeakerLabeler.speakerFor(spans, s.startMs, s.endMs)) }
+            doc.copy(segments = EditedSegments.merge(doc.segments, labeled))
         }
         return true
     }
@@ -275,12 +279,14 @@ object Jobs {
     /** Mengembalikan false bila dibatalkan. */
     private fun runRange(
         raf: RandomAccessFile, w: WhisperMac, mask: BooleanArray, from: Int, to: Int,
-        covered: MutableList<LongRange>, fresh: MutableList<Checkpoints.RefineSeg>, liveSpans: List<LiveSpan>,
+        covered: MutableList<LongRange>, fresh: MutableList<Checkpoints.RefineSeg>, liveSpans: List<LiveSpan>, fullWindow: Boolean,
     ): Boolean {
         val len = to - from
         if (len <= 0) return true
         val part = Audio.readFloat(raf, from.toLong(), len)
-        val audioCtx = minOf(FULL_AUDIO_CTX, (len * 50L / Audio.RATE).toInt() + AUDIO_CTX_MARGIN)
+        // Notula 0.3.4: jendela encoder penuh untuk model Paling teliti (turbo). Dengan jendela pendek turbo mengulang
+        // atau mengarang kalimat di akhir potongan (docs/benchmark.md §9); di HP sudah begitu sejak 0.3.3.
+        val audioCtx = if (fullWindow) FULL_AUDIO_CTX else minOf(FULL_AUDIO_CTX, (len * 50L / Audio.RATE).toInt() + AUDIO_CTX_MARGIN)
         val segs = w.transcribe(part, len, threads, audioCtx, language = Settings.transcriptLanguage) ?: return false
         val baseMs = from * 1000L / Audio.RATE
         for (s in segs) {

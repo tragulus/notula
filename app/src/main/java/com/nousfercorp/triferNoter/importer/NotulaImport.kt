@@ -71,7 +71,7 @@ object NotulaImport {
      */
     suspend fun fillChildren(db: AppDatabase, id: Long, doc: NotulaDocument, keep: MeetingNote?) {
         val segs = doc.segments.filter { it.text.isNotBlank() }.map {
-            Segment(recordingId = id, startMs = it.startMs, endMs = it.endMs, text = it.text.trim(), speaker = it.speakerId)
+            Segment(recordingId = id, startMs = it.startMs, endMs = it.endMs, text = it.text.trim(), edited = it.edited, speaker = it.speakerId)
         }
         if (segs.isNotEmpty()) db.segmentDao().insertAll(segs)
         for (s in doc.speakers) {

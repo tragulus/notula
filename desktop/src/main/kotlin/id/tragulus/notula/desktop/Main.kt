@@ -95,6 +95,7 @@ import id.tragulus.notula.desktop.engine.SelfTest
 import id.tragulus.notula.desktop.engine.NativeLibs
 import id.tragulus.notula.desktop.engine.DeskSync
 import id.tragulus.notula.desktop.engine.Settings
+import id.tragulus.notula.desktop.engine.Trash
 import id.tragulus.notula.desktop.engine.WhisperMac
 import id.tragulus.notula.desktop.engine.Update
 import kotlinx.coroutines.delay
@@ -139,12 +140,16 @@ private fun notulaApp() = application {
     var docTick by remember { mutableIntStateOf(0) }
     var job by remember { mutableStateOf<JobStatus?>(null) }
     var showSettings by remember { mutableStateOf(false) }
+    var showTrash by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf<Recording?>(null) }
     var updateState by remember { mutableStateOf<String?>(null) }
     var updateAvailable by remember { mutableStateOf<Update.Result.Available?>(null) }
 
     remember {
         Log.write("app", "Notula ${Platform.label} ${Paths.version} dibuka; ${System.getProperty("os.name")} ${System.getProperty("os.version")} ${System.getProperty("os.arch")}")
         recordings.addAll(Library.loadAll())
+        // Notula 0.3.4: isi Sampah yang lewat 30 hari dihapus permanen.
+        thread(name = "notula-sampah", isDaemon = true) { runCatching { Trash.purge() } }
         Jobs.onChanged = { SwingUtilities.invokeLater { docTick++ } }
         Jobs.resumeAfterStart(recordings.toList())
         // Notula 0.3.0: sinkron Wi-Fi dengan HP. Perubahan dari HP masuk ke daftar rekaman di layar.
@@ -463,11 +468,22 @@ private fun notulaApp() = application {
                 })
                 true
             }
+            val openPlayer = remember { arrayOfNulls<Player>(1) }
             fun deleteSelected() {
                 val rec = selected ?: return
-                if (Jobs.isBusy(rec.id)) return
-                Library.delete(rec)
+                if (!Jobs.isBusy(rec.id)) confirmDelete = rec
+            }
+            // Notula 0.3.4: pindah ke Sampah setelah dikonfirmasi; bisa dikembalikan selama 30 hari.
+            fun moveToTrash(rec: Recording) {
+                if (Jobs.isBusy(rec.id) || rec !in recordings) return
+                openPlayer[0]?.close()
+                runCatching { Trash.put(rec) }.onFailure { e ->
+                    Log.write("sampah", "gagal memindah ${rec.id}: ${e.message}")
+                    message = tr("Rekaman tidak bisa dihapus: ${e.message}", "Couldn't delete the recording: ${e.message}")
+                    return
+                }
                 recordings.remove(rec)
+                notice = tr("Dipindah ke Sampah: ${rec.doc.meta.title}. Buka lewat menu Berkas > Sampah.", "Moved to Trash: ${rec.doc.meta.title}. Open it from File > Trash.")
                 backStack.removeAll { it == Page.Rec(rec.id) }
                 fwdStack.removeAll { it == Page.Rec(rec.id) }
                 page = Page.All
@@ -487,7 +503,8 @@ private fun notulaApp() = application {
                     Item(tr("Impor audio…", "Import audio…"), onClick = { openImportDialog(window) })
                     Item(tr("Ekspor…", "Export…"), enabled = selected != null, onClick = { exportRec = selected })
                     Item(tr("Ekspor .notula…", "Export .notula…"), enabled = selected != null, onClick = ::exportNotula)
-                    Item(tr("Hapus rekaman", "Delete recording"), enabled = selected != null && !Jobs.isBusy(selected.id), onClick = ::deleteSelected)
+                    Item(tr("Hapus rekaman…", "Delete recording…"), enabled = selected != null && !Jobs.isBusy(selected.id), onClick = ::deleteSelected)
+                    Item(tr("Sampah…", "Trash…"), onClick = { showTrash = true })
                     Separator()
                     Item(tr("Keluar", "Quit"), onClick = ::quit)
                 }
@@ -507,6 +524,7 @@ private fun notulaApp() = application {
 
             // Pemutar audio untuk rekaman yang dibuka, dipakai bersama oleh transkrip dan bilah bawah.
             val player = remember(selected?.id) { selected?.takeIf { it.wav.exists() }?.let { Player(it.wav) } }
+            openPlayer[0] = player
             DisposableEffect(selected?.id) { onDispose { player?.close() } }
             var posMs by remember(selected?.id) { mutableStateOf(0L) }
             LaunchedEffect(selected?.id) { while (true) { posMs = player?.positionMs ?: 0L; delay(200) } }
@@ -554,7 +572,7 @@ private fun notulaApp() = application {
                                     MenuAction(tr("Buat catatan rapat", "Create meeting notes"), !busy && doc.segments.isNotEmpty()) { tab = 1; Jobs.enqueue(selected, JobKind.NOTES) },
                                     MenuAction(tr("Ekspor…", "Export…")) { exportRec = selected },
                                     MenuAction(tr("Ekspor .notula…", "Export .notula…")) { exportNotula() },
-                                    MenuAction(tr("Hapus rekaman", "Delete recording"), !busy) { deleteSelected() },
+                                    MenuAction(tr("Hapus rekaman…", "Delete recording…"), !busy) { deleteSelected() },
                                 )
                             } else emptyList()
                             TopBar(
@@ -612,6 +630,29 @@ private fun notulaApp() = application {
                     }
                 }
             }
+            confirmDelete?.let { rec ->
+                AlertDialog(
+                    onDismissRequest = { confirmDelete = null },
+                    title = { Text(tr("Hapus rekaman?", "Delete recording?")) },
+                    text = {
+                        Text(
+                            tr(
+                                "\"${rec.doc.meta.title}\" dipindah ke Sampah dan dihapus permanen setelah 30 hari.",
+                                "\"${rec.doc.meta.title}\" moves to Trash and is deleted for good after 30 days.",
+                            ) + if (DeskSync.book.peers().isEmpty()) "" else tr(
+                                " Setelah sinkron, rekaman ini juga dihapus di HP yang terpasang.",
+                                " After syncing, it is also deleted on the paired phone.",
+                            ),
+                        )
+                    },
+                    confirmButton = {
+                        TextButton(onClick = { confirmDelete = null; moveToTrash(rec) }) {
+                            Text(tr("Hapus", "Delete"), color = MaterialTheme.colorScheme.error)
+                        }
+                    },
+                    dismissButton = { TextButton(onClick = { confirmDelete = null }) { Text(tr("Batal", "Cancel")) } },
+                )
+            }
             exportRec?.let { rec ->
                 ExportDialog(
                     rec,
@@ -638,8 +679,15 @@ private fun notulaApp() = application {
                 )
             }
         }
+        if (showTrash) {
+            TrashWindow(
+                onRestored = { r -> if (recordings.none { it.id == r.id }) recordings.add(0, r); go(Page.Rec(r.id)); docTick++ },
+                onClose = { showTrash = false },
+            )
+        }
         if (showSettings) {
             SettingsWindow(
+                onOpenTrash = { showTrash = true },
                 theme = theme,
                 onTheme = { theme = it; Settings.theme = it },
                 updateState = updateState,
@@ -1080,6 +1128,7 @@ private fun NotesColumn(rec: Recording?, job: JobStatus?, docTick: Int, onSaved:
 /** Pengaturan, sama isinya dan gayanya dengan HP: tampilan, model, catatan rapat, ruang simpan, proses, pembaruan, tentang. */
 @Composable
 private fun SettingsWindow(
+    onOpenTrash: () -> Unit,
     theme: String,
     onTheme: (String) -> Unit,
     updateState: String?,
@@ -1186,6 +1235,7 @@ private fun SettingsWindow(
                     }
                     Hint(tr("Pustaka rekaman: ${Paths.sizeOf(Paths.library) / 1_000_000} MB di ${Paths.root.path}", "Recording library: ${Paths.sizeOf(Paths.library) / 1_000_000} MB in ${Paths.root.path}"))
                 }
+                OutlinedButton(onClick = onOpenTrash, shape = PillShape) { Text(tr("Buka Sampah", "Open Trash")) }
                 Divider()
 
                 SectionTitle(tr("Proses", "Jobs"))

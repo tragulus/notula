@@ -128,7 +128,11 @@ fun RecordScreen(
         onPauseResume = {
             RecordingService.send(context, if (paused) RecordingService.ACTION_RESUME else RecordingService.ACTION_PAUSE)
         },
-        onStop = { RecordingService.send(context, RecordingService.ACTION_STOP) },
+        // Notula 0.3.4: rekaman langsung dihentikan dan disimpan, lalu MainActivity menanyakan Simpan atau Buang.
+        onStop = {
+            RecordingController.askKeep(state.recordingId)
+            RecordingService.send(context, RecordingService.ACTION_STOP)
+        },
         modifier = modifier,
     )
 }
@@ -306,7 +310,7 @@ fun RecordContent(
                     ),
                     modifier = Modifier.weight(1f).height(52.dp),
                 ) {
-                    Text(stringResource(R.string.record_finish_notes), fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.record_stop_recording), fontWeight = FontWeight.SemiBold)
                 }
             }
             Spacer(Modifier.height(8.dp))
