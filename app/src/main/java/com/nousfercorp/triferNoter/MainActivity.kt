@@ -154,6 +154,9 @@ class MainActivity : ComponentActivity() {
                         return
                     }
                     if (RecordingController.state.value.phase == Phase.IDLE) {
+                        // Sisa rekaman sebelumnya (mis. dihentikan lewat notifikasi) jangan ikut membuka layarnya.
+                        RecordingController.consumeFinished()
+                        RecordingController.consumeError()
                         RecordingService.send(this@MainActivity, RecordingService.ACTION_START)
                         // Notula 0.2.7: tawarkan pengecualian penghemat baterai agar transkrip jalan saat layar terkunci.
                         if (!BackgroundRun.askedThisRun && !BackgroundRun.isExempt(this@MainActivity)) {
@@ -213,6 +216,9 @@ class MainActivity : ComponentActivity() {
                         Toast.makeText(this@MainActivity, R.string.import_need_model, Toast.LENGTH_LONG).show()
                     }
                 }
+
+                /** Rekaman yang baru dipilih Buang, supaya layarnya tidak dibuka. */
+                var discardedId by remember { mutableStateOf<Long?>(null) }
 
                 // Notula 0.2.17: laci samping ala Claude Duet (daftar berkas per tanggal), dibuka dengan geser atau tombol menu.
                 val drawerState = rememberDrawerState(DrawerValue.Closed)
@@ -287,10 +293,11 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                     composable(
-                        route = "$ROUTE_DETAIL/{id}?t={t}",
+                        route = "$ROUTE_DETAIL/{id}?t={t}&new={new}",
                         arguments = listOf(
                             navArgument("id") { type = NavType.LongType },
                             navArgument("t") { type = NavType.LongType; defaultValue = -1L },
+                            navArgument("new") { type = NavType.BoolType; defaultValue = false },
                         ),
                     ) { entry ->
                         val id = entry.arguments?.getLong("id") ?: return@composable
@@ -324,7 +331,6 @@ class MainActivity : ComponentActivity() {
                             onBack = { navController.popBackStack() },
                             onOpenDrawer = ::openDrawer,
                             onRecordClick = ::recordClick,
-                            onImportClick = ::importClick,
                             whisperState = whisperState,
                             onDownloadWhisper = { container.appScope.launch { activeWhisper.download() } },
                             onRefine = {
@@ -334,6 +340,7 @@ class MainActivity : ComponentActivity() {
                             onSendToAi = { navController.navigate("$ROUTE_SEND/$id") },
                             modifier = Modifier.fillMaxSize(),
                             initialSeekMs = seekMs,
+                            justRecorded = entry.arguments?.getBoolean("new") ?: false,
                             speakerModelState = speakerState,
                             onDownloadSpeakerModel = { container.appScope.launch { container.speakerModels.download() } },
                             onLabelSpeakers = {
@@ -341,10 +348,6 @@ class MainActivity : ComponentActivity() {
                                 offerProcessMode = true
                             },
                             refineModel = refineModel,
-                            installedRefineModels = buildSet {
-                                if (mediumState is ModelState.Ready) add("medium")
-                                if (turboState is ModelState.Ready) add("turbo")
-                            },
                             onRefineModelChange = container.settings::setRefineModel,
                             onContinueTranscript = { ImportService.continueTranscript(this@MainActivity, id) },
                             onRefineRange = { r ->
@@ -470,7 +473,11 @@ class MainActivity : ComponentActivity() {
                     }
                     composable(ROUTE_RECORD) {
                         RecordScreen(
-                            onFinished = { navController.popBackStack(ROUTE_HOME, inclusive = false) },
+                            // Selesai merekam: buka rekaman itu dengan pilihan Rapikan dan alat lain, bukan daftar.
+                            onFinished = { id ->
+                                if (id == null || id == discardedId) navController.popBackStack(ROUTE_HOME, inclusive = false)
+                                else navController.navigate("$ROUTE_DETAIL/$id?new=true") { popUpTo(ROUTE_HOME) }
+                            },
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
@@ -490,6 +497,9 @@ class MainActivity : ComponentActivity() {
                         dismissButton = {
                             TextButton(onClick = {
                                 RecordingController.clearKeepPrompt()
+                                // Bila layar rekam masih menyelesaikan berkas, layar itu yang kembali ke Beranda.
+                                discardedId = id
+                                if (currentDetailId == id) navController.popBackStack(ROUTE_HOME, inclusive = false)
                                 container.appScope.launch { container.recordings.trash(id) }
                                 Toast.makeText(this@MainActivity, R.string.keep_discarded, Toast.LENGTH_LONG).show()
                             }) { Text(stringResource(R.string.keep_discard), color = MaterialTheme.colorScheme.error) }

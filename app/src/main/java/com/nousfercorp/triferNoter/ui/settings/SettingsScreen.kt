@@ -8,6 +8,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -23,7 +24,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -52,10 +53,10 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.nousfercorp.triferNoter.R
+import com.nousfercorp.triferNoter.ui.components.AppProgress
 import com.nousfercorp.triferNoter.asr.ModelState
 import com.nousfercorp.triferNoter.recording.BackgroundRun
 import com.nousfercorp.triferNoter.settings.ThemeMode
-import com.nousfercorp.triferNoter.ui.components.SectionTitle
 import com.nousfercorp.triferNoter.ui.theme.TriferTheme
 import com.nousfercorp.triferNoter.update.AppUpdate
 import kotlinx.coroutines.Dispatchers
@@ -111,6 +112,7 @@ fun SettingsScreen(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
+                colors = com.nousfercorp.triferNoter.ui.components.plainTopBarColors(),
                 title = { Text(stringResource(R.string.settings_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -122,239 +124,229 @@ fun SettingsScreen(
     ) { inner ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(inner),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            item { SectionTitle(stringResource(R.string.settings_section_display).uppercase()) }
             item {
-                Text(stringResource(R.string.settings_theme), style = MaterialTheme.typography.bodyLarge)
-                Spacer(Modifier.height(8.dp))
-                val options = listOf(
-                    ThemeMode.SYSTEM to R.string.settings_theme_system,
-                    ThemeMode.LIGHT to R.string.settings_theme_light,
-                    ThemeMode.DARK to R.string.settings_theme_dark,
-                )
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    options.forEachIndexed { i, (mode, label) ->
-                        SegmentedButton(
-                            selected = theme == mode,
-                            onClick = { onThemeChange(mode) },
-                            shape = SegmentedButtonDefaults.itemShape(index = i, count = options.size),
-                            icon = {},
-                            colors = SegmentedButtonDefaults.colors(
-                                activeContainerColor = MaterialTheme.colorScheme.onBackground,
-                                activeContentColor = MaterialTheme.colorScheme.background,
-                            ),
-                        ) { Text(stringResource(label), maxLines = 1) }
+                SettingsGroup(stringResource(R.string.settings_section_display)) {
+                    Column {
+                        Text(stringResource(R.string.settings_theme), style = MaterialTheme.typography.bodyLarge)
+                        Spacer(Modifier.height(8.dp))
+                        val options = listOf(
+                            ThemeMode.SYSTEM to R.string.settings_theme_system,
+                            ThemeMode.LIGHT to R.string.settings_theme_light,
+                            ThemeMode.DARK to R.string.settings_theme_dark,
+                        )
+                        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                            options.forEachIndexed { i, (mode, label) ->
+                                SegmentedButton(
+                                    selected = theme == mode,
+                                    onClick = { onThemeChange(mode) },
+                                    shape = SegmentedButtonDefaults.itemShape(index = i, count = options.size),
+                                    icon = {},
+                                    colors = SegmentedButtonDefaults.colors(
+                                        activeContainerColor = MaterialTheme.colorScheme.onBackground,
+                                        activeContentColor = MaterialTheme.colorScheme.background,
+                                        inactiveContainerColor = MaterialTheme.colorScheme.surface,
+                                    ),
+                                ) { Text(stringResource(label), maxLines = 1) }
+                            }
+                        }
+                    }
+                    // Notula 0.2.16: bahasa antarmuka (Indonesia/Inggris).
+                    Column {
+                        val context = androidx.compose.ui.platform.LocalContext.current
+                        val activity = context as? android.app.Activity
+                        var lang by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(com.nousfercorp.triferNoter.util.AppLanguage.current(context)) }
+                        Text(stringResource(R.string.settings_language), style = MaterialTheme.typography.bodyLarge)
+                        Spacer(Modifier.height(8.dp))
+                        val langs = listOf(
+                            "system" to R.string.settings_language_system,
+                            "id" to R.string.settings_language_id,
+                            "en" to R.string.settings_language_en,
+                        )
+                        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                            langs.forEachIndexed { i, (tag, label) ->
+                                SegmentedButton(
+                                    selected = lang == tag,
+                                    onClick = {
+                                        lang = tag
+                                        activity?.let { com.nousfercorp.triferNoter.util.AppLanguage.set(it, tag) }
+                                    },
+                                    shape = SegmentedButtonDefaults.itemShape(index = i, count = langs.size),
+                                    icon = {},
+                                    colors = SegmentedButtonDefaults.colors(
+                                        activeContainerColor = MaterialTheme.colorScheme.onBackground,
+                                        activeContentColor = MaterialTheme.colorScheme.background,
+                                        inactiveContainerColor = MaterialTheme.colorScheme.surface,
+                                    ),
+                                ) { Text(stringResource(label), maxLines = 1) }
+                            }
+                        }
                     }
                 }
             }
-            // Notula 0.2.16: bahasa antarmuka (Indonesia/Inggris).
             item {
-                val context = androidx.compose.ui.platform.LocalContext.current
-                val activity = context as? android.app.Activity
-                var lang by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(com.nousfercorp.triferNoter.util.AppLanguage.current(context)) }
-                Text(stringResource(R.string.settings_language), style = MaterialTheme.typography.bodyLarge)
-                Spacer(Modifier.height(8.dp))
-                val langs = listOf(
-                    "system" to R.string.settings_language_system,
-                    "id" to R.string.settings_language_id,
-                    "en" to R.string.settings_language_en,
-                )
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    langs.forEachIndexed { i, (tag, label) ->
-                        SegmentedButton(
-                            selected = lang == tag,
-                            onClick = {
-                                lang = tag
-                                activity?.let { com.nousfercorp.triferNoter.util.AppLanguage.set(it, tag) }
-                            },
-                            shape = SegmentedButtonDefaults.itemShape(index = i, count = langs.size),
-                            icon = {},
-                            colors = SegmentedButtonDefaults.colors(
-                                activeContainerColor = MaterialTheme.colorScheme.onBackground,
-                                activeContentColor = MaterialTheme.colorScheme.background,
-                            ),
-                        ) { Text(stringResource(label), maxLines = 1) }
-                    }
-                }
-            }
-
-            // Notula 0.2.0: kamus istilah dan profil suara.
-            item { Divider() }
-            item { SectionTitle(stringResource(R.string.settings_section_tools).uppercase()) }
-            item {
-                LinkRow(
-                    title = stringResource(R.string.glossary_title),
-                    subtitle = stringResource(R.string.settings_glossary_sub),
-                    onClick = onOpenGlossary,
-                )
-            }
-            item {
-                LinkRow(
-                    title = stringResource(R.string.profiles_title),
-                    subtitle = stringResource(R.string.settings_profiles_sub),
-                    onClick = onOpenVoiceProfiles,
-                )
-            }
-
-            item { Divider() }
-            item { SectionTitle(stringResource(R.string.settings_section_models).uppercase()) }
-            // Notula 0.2.1: pilih model Rapikan. Memilih tidak langsung mengunduh; unduh lewat tombol di bawah.
-            item {
-                Text(stringResource(R.string.settings_refine_model), style = MaterialTheme.typography.bodyLarge)
-                Text(
-                    stringResource(R.string.settings_refine_model_sub),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(8.dp))
-                val choices = listOf(
-                    "medium" to R.string.settings_refine_medium,
-                    "turbo" to R.string.settings_refine_turbo,
-                )
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    choices.forEachIndexed { i, (id, label) ->
-                        SegmentedButton(
-                            selected = refineModel == id,
-                            onClick = { onRefineModelChange(id) },
-                            shape = SegmentedButtonDefaults.itemShape(index = i, count = choices.size),
-                            icon = {},
-                            colors = SegmentedButtonDefaults.colors(
-                                activeContainerColor = MaterialTheme.colorScheme.onBackground,
-                                activeContentColor = MaterialTheme.colorScheme.background,
-                            ),
-                        ) { Text(stringResource(label), maxLines = 1) }
-                    }
-                }
-            }
-            models.forEach { m ->
-                item { ModelRow(m, canDelete = canDeleteModels, onAskDelete = { pendingDelete = m }) }
-            }
-            if (!canDeleteModels) {
-                item {
-                    Text(
-                        stringResource(R.string.settings_models_busy),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                SettingsGroup(stringResource(R.string.settings_section_tools)) {
+                    LinkRow(
+                        title = stringResource(R.string.glossary_title),
+                        subtitle = stringResource(R.string.settings_glossary_sub),
+                        onClick = onOpenGlossary,
+                    )
+                    LinkRow(
+                        title = stringResource(R.string.profiles_title),
+                        subtitle = stringResource(R.string.settings_profiles_sub),
+                        onClick = onOpenVoiceProfiles,
                     )
                 }
             }
-
-            item { Divider() }
-            // Notula 0.3.0: sinkron Wi-Fi dengan Notula di komputer.
-            item { SectionTitle(stringResource(R.string.sync_section).uppercase()) }
-            item { com.nousfercorp.triferNoter.sync.PhoneSyncSettings() }
-            item { Divider() }
-            item { SectionTitle(stringResource(R.string.settings_section_storage).uppercase()) }
-            item { StorageBlock(storage) }
             item {
-                LinkRow(
-                    title = stringResource(R.string.trash_title),
-                    subtitle = stringResource(R.string.settings_trash_sub),
-                    onClick = onOpenTrash,
-                )
-            }
-
-            item { Divider() }
-            item { SectionTitle(stringResource(R.string.settings_section_privacy).uppercase()) }
-            item {
-                Row(
-                    modifier = Modifier.fillMaxWidth().clickable { onConsentReminderChange(!consentReminder) },
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.settings_consent), style = MaterialTheme.typography.bodyLarge)
+                SettingsGroup(stringResource(R.string.settings_section_models)) {
+                    // Notula 0.2.1: pilih model Rapikan. Memilih tidak langsung mengunduh; unduh lewat tombol di bawah.
+                    Column {
+                        Text(stringResource(R.string.settings_refine_model), style = MaterialTheme.typography.bodyLarge)
                         Text(
-                            stringResource(R.string.settings_consent_sub),
+                            stringResource(R.string.settings_refine_model_sub),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        val choices = listOf(
+                            "medium" to R.string.settings_refine_medium,
+                            "turbo" to R.string.settings_refine_turbo,
+                        )
+                        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                            choices.forEachIndexed { i, (id, label) ->
+                                SegmentedButton(
+                                    selected = refineModel == id,
+                                    onClick = { onRefineModelChange(id) },
+                                    shape = SegmentedButtonDefaults.itemShape(index = i, count = choices.size),
+                                    icon = {},
+                                    colors = SegmentedButtonDefaults.colors(
+                                        activeContainerColor = MaterialTheme.colorScheme.onBackground,
+                                        activeContentColor = MaterialTheme.colorScheme.background,
+                                        inactiveContainerColor = MaterialTheme.colorScheme.surface,
+                                    ),
+                                ) { Text(stringResource(label), maxLines = 1) }
+                            }
+                        }
+                    }
+                    models.forEach { m ->
+                        ModelRow(m, canDelete = canDeleteModels, onAskDelete = { pendingDelete = m })
+                    }
+                    if (!canDeleteModels) {
+                        Text(
+                            stringResource(R.string.settings_models_busy),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    Switch(checked = consentReminder, onCheckedChange = onConsentReminderChange)
                 }
             }
             item {
-                Text(
-                    stringResource(R.string.settings_privacy_note),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                SettingsGroup(stringResource(R.string.sync_section)) {
+                    com.nousfercorp.triferNoter.sync.PhoneSyncSettings()
+                }
             }
             item {
-                LinkRow(
-                    title = stringResource(R.string.settings_app_permissions),
-                    subtitle = stringResource(R.string.settings_app_permissions_sub),
-                    onClick = onOpenAppPermissions,
-                )
+                SettingsGroup(stringResource(R.string.settings_section_storage)) {
+                    StorageBlock(storage)
+                    LinkRow(
+                        title = stringResource(R.string.trash_title),
+                        subtitle = stringResource(R.string.settings_trash_sub),
+                        onClick = onOpenTrash,
+                    )
+                }
             }
-
-            // Notula 0.2.7: transkrip tetap jalan saat layar terkunci.
-            item { Divider() }
-            item { SectionTitle(stringResource(R.string.settings_section_background).uppercase()) }
-            item { BackgroundRunRow() }
             item {
-                LinkRow(
-                    title = stringResource(R.string.settings_battery_oem),
-                    subtitle = stringResource(R.string.settings_battery_oem_sub),
-                    onClick = onOpenAppPermissions,
-                )
-            }
-
-            // Notula 0.2.6: jalan keluar bila ada proses yang macet (kartu kemajuan tidak hilang).
-            item { Divider() }
-            item { SectionTitle(stringResource(R.string.settings_section_jobs).uppercase()) }
-            item {
-                Row(
-                    Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.settings_stop_jobs), style = MaterialTheme.typography.bodyLarge)
-                        Text(
-                            if (runningJobs > 0) stringResource(R.string.settings_stop_jobs_sub_running, runningJobs)
-                            else stringResource(R.string.settings_stop_jobs_sub_idle),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                SettingsGroup(stringResource(R.string.settings_section_privacy)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().clickable { onConsentReminderChange(!consentReminder) },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(stringResource(R.string.settings_consent), style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                stringResource(R.string.settings_consent_sub),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Switch(checked = consentReminder, onCheckedChange = onConsentReminderChange)
                     }
-                    OutlinedButton(onClick = onStopAllJobs, enabled = runningJobs > 0) {
-                        Text(stringResource(R.string.settings_stop_jobs_button))
+                    Text(
+                        stringResource(R.string.settings_privacy_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    LinkRow(
+                        title = stringResource(R.string.settings_app_permissions),
+                        subtitle = stringResource(R.string.settings_app_permissions_sub),
+                        onClick = onOpenAppPermissions,
+                    )
+                }
+            }
+            item {
+                SettingsGroup(stringResource(R.string.settings_section_background)) {
+                    BackgroundRunRow()
+                    LinkRow(
+                        title = stringResource(R.string.settings_battery_oem),
+                        subtitle = stringResource(R.string.settings_battery_oem_sub),
+                        onClick = onOpenAppPermissions,
+                    )
+                }
+            }
+            item {
+                SettingsGroup(stringResource(R.string.settings_section_jobs)) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(stringResource(R.string.settings_stop_jobs), style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                if (runningJobs > 0) stringResource(R.string.settings_stop_jobs_sub_running, runningJobs)
+                                else stringResource(R.string.settings_stop_jobs_sub_idle),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        OutlinedButton(onClick = onStopAllJobs, enabled = runningJobs > 0) {
+                            Text(stringResource(R.string.settings_stop_jobs_button))
+                        }
+                    }
+                    // Notula 0.2.12: log proses untuk dikirim bila proses berhenti sendiri.
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(stringResource(R.string.settings_send_log), style = MaterialTheme.typography.bodyLarge)
+                            Text(
+                                stringResource(R.string.settings_send_log_sub),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        OutlinedButton(onClick = onSendLog) {
+                            Text(stringResource(R.string.settings_send_log_button))
+                        }
                     }
                 }
             }
-            // Notula 0.2.12: log proses untuk dikirim bila proses berhenti sendiri.
             item {
-                Row(
-                    Modifier.fillMaxWidth().padding(vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Text(stringResource(R.string.settings_send_log), style = MaterialTheme.typography.bodyLarge)
-                        Text(
-                            stringResource(R.string.settings_send_log_sub),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    OutlinedButton(onClick = onSendLog) {
-                        Text(stringResource(R.string.settings_send_log_button))
-                    }
+                SettingsGroup(stringResource(R.string.settings_section_update)) {
+                    UpdateSection(version)
                 }
             }
-
-            item { Divider() }
-            item { SectionTitle(stringResource(R.string.settings_section_update).uppercase()) }
-            item { UpdateSection(version) }
-
-            item { Divider() }
-            item { SectionTitle(stringResource(R.string.settings_section_about).uppercase()) }
             item {
-                LinkRow(
-                    title = stringResource(R.string.settings_about),
-                    subtitle = stringResource(R.string.settings_about_sub, version),
-                    onClick = onOpenAbout,
-                )
+                SettingsGroup(stringResource(R.string.settings_section_about)) {
+                    LinkRow(
+                        title = stringResource(R.string.settings_about),
+                        subtitle = stringResource(R.string.settings_about_sub, version),
+                        onClick = onOpenAbout,
+                    )
+                }
             }
         }
     }
@@ -433,7 +425,7 @@ private fun UpdateSection(currentVersion: String) {
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
+            Column(Modifier.weight(1f).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(stringResource(R.string.settings_update), style = MaterialTheme.typography.bodyLarge)
                 Text(
                     stringResource(R.string.settings_update_sub, currentVersion),
@@ -478,7 +470,7 @@ private fun UpdateSection(currentVersion: String) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 } else {
-                    LinearProgressIndicator(progress = { fraction }, modifier = Modifier.fillMaxWidth())
+                    AppProgress(fraction)
                     Text(
                         stringResource(R.string.settings_update_downloading, (fraction * 100).toInt()),
                         style = MaterialTheme.typography.bodySmall,
@@ -490,13 +482,31 @@ private fun UpdateSection(currentVersion: String) {
     }
 }
 
+/** Satu bagian Pengaturan: judul kecil dan satu kartu berisi pilihan-pilihannya. */
 @Composable
-private fun Divider() = HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+private fun SettingsGroup(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            title,
+            style = MaterialTheme.typography.titleSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 4.dp),
+        )
+        Surface(
+            shape = RoundedCornerShape(22.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant,
+            contentColor = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp), content = content)
+        }
+    }
+}
 
 @Composable
 private fun ModelRow(m: ModelEntry, canDelete: Boolean, onAskDelete: () -> Unit) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(m.title, style = MaterialTheme.typography.bodyLarge)
             val status = when (val s = m.state) {
                 ModelState.Ready -> stringResource(R.string.settings_model_installed)
@@ -534,10 +544,10 @@ private fun BackgroundRunRow() {
         }
     }
     Row(
-        Modifier.fillMaxWidth().padding(vertical = 8.dp),
+        Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(stringResource(R.string.settings_battery), style = MaterialTheme.typography.bodyLarge)
             Text(
                 stringResource(if (exempt) R.string.settings_battery_on else R.string.settings_battery_off),
@@ -557,10 +567,10 @@ private fun BackgroundRunRow() {
 @Composable
 private fun LinkRow(title: String, subtitle: String, onClick: () -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 4.dp),
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(Modifier.weight(1f)) {
+        Column(Modifier.weight(1f).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
@@ -591,7 +601,7 @@ private fun StorageBlock(info: StorageInfo?) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(
             Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp))
-                .background(MaterialTheme.colorScheme.outlineVariant),
+                .background(MaterialTheme.colorScheme.outline),
         ) {
             val recW = (info.recBytes.toFloat() / total).coerceAtLeast(if (info.recBytes > 0) 0.01f else 0f)
             val modelW = (info.modelBytes.toFloat() / total).coerceAtLeast(if (info.modelBytes > 0) 0.01f else 0f)
@@ -600,7 +610,7 @@ private fun StorageBlock(info: StorageInfo?) {
         }
         StorageRow(recColor, stringResource(R.string.settings_storage_recordings, info.recCount), Formatter.formatShortFileSize(context, info.recBytes))
         StorageRow(modelColor, stringResource(R.string.settings_storage_models), Formatter.formatShortFileSize(context, info.modelBytes))
-        StorageRow(MaterialTheme.colorScheme.outlineVariant, stringResource(R.string.settings_storage_free), Formatter.formatShortFileSize(context, info.freeBytes))
+        StorageRow(MaterialTheme.colorScheme.outline, stringResource(R.string.settings_storage_free), Formatter.formatShortFileSize(context, info.freeBytes))
     }
 }
 

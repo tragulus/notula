@@ -49,9 +49,9 @@ Untuk rapat kantor, kuliah dosen, dan presentasi yang terlalu cepat untuk dicata
 
 <table>
   <tr>
-    <td width="33%" align="center"><img src="docs/screenshots/beranda_terang.webp" alt="Beranda dengan daftar rekaman dikelompokkan menurut tanggal, mode terang"><br><sub><b>Beranda</b><br>Rekaman per tanggal, lencana status, progres Rapikan</sub></td>
+    <td width="33%" align="center"><img src="docs/screenshots/beranda_terang.webp" alt="Beranda dengan daftar rekaman dikelompokkan menurut tanggal, mode terang"><br><sub><b>Beranda</b><br>Rekaman per tanggal, dengan progres Rapikan</sub></td>
     <td width="33%" align="center"><img src="docs/screenshots/rekam_gelap.webp" alt="Layar rekam dengan gelombang suara dan transkrip live, mode gelap"><br><sub><b>Rekam</b><br>Gelombang suara dan teks live, tanpa internet</sub></td>
-    <td width="33%" align="center"><img src="docs/screenshots/detail_terang.webp" alt="Layar detail rekaman dengan pemutar, tombol Rapikan, penanda, dan transkrip"><br><sub><b>Detail</b><br>Pemutar, Rapikan, penanda, dan transkrip berwaktu</sub></td>
+    <td width="33%" align="center"><img src="docs/screenshots/detail_terang.webp" alt="Layar detail rekaman dengan alat Rapikan, penanda, transkrip per pembicara, dan pemutar"><br><sub><b>Detail</b><br>Pemutar, Rapikan, penanda, dan transkrip berwaktu</sub></td>
   </tr>
   <tr>
     <td width="33%" align="center"><img src="docs/screenshots/kirim_gelap.webp" alt="Layar Kirim ke AI dengan pilihan templat, mode gelap"><br><sub><b>Kirim ke AI</b><br>Pilih templat, lalu salin atau bagikan ke aplikasi AI</sub></td>

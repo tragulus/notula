@@ -1,39 +1,33 @@
 package com.nousfercorp.triferNoter.ui.home
 
 import androidx.annotation.StringRes
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -47,7 +41,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -55,6 +48,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nousfercorp.triferNoter.R
+import com.nousfercorp.triferNoter.ui.components.AppProgress
 import com.nousfercorp.triferNoter.asr.ModelState
 import com.nousfercorp.triferNoter.data.db.Recording
 import com.nousfercorp.triferNoter.data.db.RecordingStatus
@@ -75,10 +69,12 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
-import com.nousfercorp.triferNoter.ui.components.SoonBadge
+import com.nousfercorp.triferNoter.ui.drawer.recColor
 
 private val dateFormat: DateTimeFormatter =
     DateTimeFormatter.ofPattern("d MMM, HH.mm", Locale.forLanguageTag("id-ID")).withZone(ZoneId.systemDefault())
+private val timeFormat: DateTimeFormatter =
+    DateTimeFormatter.ofPattern("HH.mm", Locale.forLanguageTag("id-ID")).withZone(ZoneId.systemDefault())
 private val monthFormat: DateTimeFormatter =
     DateTimeFormatter.ofPattern("LLLL yyyy", Locale.forLanguageTag("id-ID")).withZone(ZoneId.systemDefault())
 
@@ -145,10 +141,7 @@ fun HomeScreen(
     }
 }
 
-/**
- * Beranda Notula (gaya B): putih bersih, daftar berkas polos dikelompokkan per hari,
- * navigasi bawah sederhana dengan tombol rekam merah besar di tengah.
- */
+/** Beranda Notula: daftar berkas per tanggal, bilah atas melayang, kapsul rekam dan kapsul navigasi di bawah. */
 @Composable
 fun HomeContent(
     recordings: List<Recording>,
@@ -210,7 +203,7 @@ fun HomeContent(
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
-                start = 20.dp, end = 20.dp, top = innerPadding.calculateTopPadding() + 12.dp,
+                start = 16.dp, end = 16.dp, top = innerPadding.calculateTopPadding() + 4.dp,
                 bottom = innerPadding.calculateBottomPadding() + 24.dp,
             ),
         ) {
@@ -239,7 +232,7 @@ fun HomeContent(
                             text = labelRes?.let { stringResource(it) } ?: labelText,
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 20.dp, bottom = 4.dp),
+                            modifier = Modifier.padding(start = 4.dp, top = 18.dp, bottom = 4.dp),
                         )
                     }
                     items(list, key = { it.id }) { r ->
@@ -249,6 +242,7 @@ fun HomeContent(
                         RecordingRow(
                             rec = r,
                             deletable = !active && job == null,
+                            timeOnly = labelText == "today" || labelText == "yesterday",
                             progress = job?.fraction,
                             progressLabel = when (job?.kind) {
                                 JobKind.REFINE -> R.string.refine_progress
@@ -266,39 +260,9 @@ fun HomeContent(
     }
 }
 
-/** Kotak cari lintas rekaman: ketuk untuk membuka layar Cari. */
-@Composable
-private fun SearchBox(onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(top = 12.dp)
-            .height(44.dp)
-            .clip(RoundedCornerShape(22.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(22.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Icon(
-            painterResource(R.drawable.ic_cari),
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(18.dp),
-        )
-        Text(
-            stringResource(R.string.home_search_hint),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.weight(1f),
-        )
-    }
-}
-
 @Composable
 private fun HomeHeader(count: Int, totalMs: Long) {
-    Column(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 4.dp)) {
+    Column(Modifier.fillMaxWidth().padding(start = 4.dp, top = 4.dp)) {
         Text(
             stringResource(R.string.home_all_files),
             style = MaterialTheme.typography.headlineMedium,
@@ -377,6 +341,7 @@ private fun ModelBanner(state: ModelState, onDownload: () -> Unit) {
         modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
         shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceVariant,
+        contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.model_banner_title), style = MaterialTheme.typography.titleSmall)
@@ -387,12 +352,7 @@ private fun ModelBanner(state: ModelState, onDownload: () -> Unit) {
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    LinearProgressIndicator(
-                        progress = { state.fraction },
-                        modifier = Modifier.fillMaxWidth(),
-                        color = MaterialTheme.colorScheme.onBackground,
-                        trackColor = MaterialTheme.colorScheme.outlineVariant,
-                    )
+                    AppProgress(state.fraction)
                 }
                 is ModelState.Failed -> {
                     Text(stringResource(R.string.model_failed, state.message), style = MaterialTheme.typography.bodyMedium)
@@ -417,80 +377,97 @@ private fun ModelBanner(state: ModelState, onDownload: () -> Unit) {
     }
 }
 
-/** Satu berkas rekaman. Notula 0.2.18: kartu gelap membulat besar ala Claude Duet, tanpa garis pemisah. */
+/** Satu berkas rekaman: ikon berwarna (sama dengan di laci), judul, waktu dan durasi. Status hanya bila perlu perhatian. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun RecordingRow(
     rec: Recording,
     deletable: Boolean,
+    timeOnly: Boolean,
     progress: Float?,
     @StringRes progressLabel: Int,
     onClick: () -> Unit,
     onDelete: () -> Unit,
     onCancel: () -> Unit,
 ) {
-    val recordingNow = runCatching { RecordingStatus.valueOf(rec.status) }.getOrNull() == RecordingStatus.MEREKAM
+    val status = runCatching { RecordingStatus.valueOf(rec.status) }.getOrNull()
+    val recordingNow = status == RecordingStatus.MEREKAM
+    val failed = status == RecordingStatus.GAGAL || status == null
+    val accent = if (recordingNow) TriferTheme.extra.recording else recColor(rec.id)
+    val created = Instant.ofEpochMilli(rec.createdAt)
     Column(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp)
-            .clip(RoundedCornerShape(24.dp))
+        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
+            .clip(RoundedCornerShape(22.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant)
-            .clickable(onClick = onClick),
+            .clickable(onClick = onClick)
+            .padding(start = 14.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 18.dp, end = 8.dp, top = 16.dp, bottom = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (recordingNow) {
-                        Box(Modifier.size(8.dp).background(TriferTheme.extra.recording, CircleShape))
-                    }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(accent.copy(alpha = 0.18f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(painterResource(R.drawable.ic_rekam), contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
+            }
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Text(rec.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
+                    val time = (if (timeOnly) timeFormat else dateFormat).format(created)
                     Text(
-                        rec.title,
-                        style = MaterialTheme.typography.titleMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "${dateFormat.format(Instant.ofEpochMilli(rec.createdAt))} · ${formatDurationShort(rec.durationMs)}",
+                        text = if (rec.durationMs > 0) "$time · ${formatDurationShort(rec.durationMs)}" else time,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    Pill(
-                        text = statusLabel(rec.status),
-                        container = MaterialTheme.colorScheme.surface,
-                        content = if (recordingNow) TriferTheme.extra.recording
-                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    if (progress == null && status != RecordingStatus.SELESAI) {
+                        Pill(
+                            text = statusLabel(rec.status),
+                            container = if (failed || recordingNow) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.outlineVariant,
+                            content = if (failed || recordingNow) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
                 }
-                if (progress != null) {
+            }
+            if (deletable) RowMenu(onDelete) else Spacer(Modifier.width(8.dp))
+        }
+        if (progress != null) {
+            Row(Modifier.padding(start = 52.dp, end = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
                         stringResource(progressLabel, (progress * 100).toInt()),
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
-                    LinearProgressIndicator(
-                        progress = { progress },
-                        modifier = Modifier.fillMaxWidth().height(4.dp),
-                        color = MaterialTheme.colorScheme.onBackground,
-                        trackColor = MaterialTheme.colorScheme.surfaceVariant,
-                    )
+                    AppProgress(progress)
                 }
-            }
-            if (progress != null) {
                 TextButton(onClick = onCancel) { Text(stringResource(R.string.import_cancel)) }
             }
-            if (deletable) {
-                IconButton(onClick = onDelete, modifier = Modifier.size(36.dp)) {
-                    Icon(
-                        painterResource(R.drawable.ic_hapus),
-                        contentDescription = stringResource(R.string.action_delete),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(19.dp),
-                    )
-                }
-            }
+        }
+    }
+}
+
+/** Menu titik tiga di baris rekaman; Hapus disimpan di sini supaya tidak tersentuh saat menggulir. */
+@Composable
+private fun RowMenu(onDelete: () -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) {
+            Icon(
+                painterResource(R.drawable.ic_lainnya),
+                contentDescription = stringResource(R.string.action_more),
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.action_delete), color = MaterialTheme.colorScheme.error) },
+                leadingIcon = { Icon(painterResource(R.drawable.ic_hapus), contentDescription = null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(20.dp)) },
+                onClick = { open = false; onDelete() },
+            )
         }
     }
 }

@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
@@ -30,6 +29,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nousfercorp.triferNoter.R
+import com.nousfercorp.triferNoter.ui.components.AppProgress
 import com.nousfercorp.triferNoter.data.db.Recording
 import com.nousfercorp.triferNoter.importer.ImportController
 import com.nousfercorp.triferNoter.importer.JobKind
@@ -111,12 +111,7 @@ fun JobsScreen(
                             )
                             TextButton(onClick = { onCancel(id, job.kind) }) { Text(stringResource(R.string.import_cancel)) }
                         }
-                        LinearProgressIndicator(
-                            progress = { job.fraction },
-                            modifier = Modifier.fillMaxWidth().padding(end = 10.dp).height(4.dp),
-                            color = MaterialTheme.colorScheme.onBackground,
-                            trackColor = MaterialTheme.colorScheme.surface,
-                        )
+                        AppProgress(job.fraction, Modifier.padding(end = 10.dp))
                     }
                 }
                 item(key = "mode") {

@@ -52,6 +52,7 @@ fun VoiceProfilesScreen(repo: NotulaRepository, onBack: () -> Unit, modifier: Mo
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
+                colors = com.nousfercorp.triferNoter.ui.components.plainTopBarColors(),
                 title = { Text(stringResource(R.string.profiles_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {

@@ -5,6 +5,27 @@ Nousfercorp (rilis 1.3, lisensi Apache-2.0). Lisensi dan atribusi asli dipertaha
 lihat `LICENSE`, `NOTICE`, dan layar Tentang/kredit di dalam aplikasi. Berkas ini mencatat
 perubahan yang dibuat di fork ini, sesuai ketentuan Apache License 2.0.
 
+## 0.3.6 — Layout HP dirapikan (24 Desember 2026)
+
+Versi HP 0.3.6 (versionCode 30); versi komputer tidak berubah. Diperiksa lewat gambar layar hasil render (terang, gelap,
+huruf 1,3 kali, HP miring); belum diuji di HP sungguhan.
+
+- Beranda: bilah bawah lebih pendek dan tidak lagi tembus pandang ke daftar, ikon navigasi diberi nama, dan seluruh
+  kapsul "Rekam rapat" bisa diketuk. Tiap rekaman punya ikon berwarna yang sama dengan di laci. Label status hanya
+  muncul bila perlu perhatian (merekam, gagal, terhenti). Hapus pindah ke menu titik tiga.
+- Detail: transkrip langsung terlihat saat rekaman dibuka. Rapikan, Pembicara, Komputer, Foto, Lokasi, dan Catatan jadi
+  satu baris alat; kartunya terbuka saat diketuk. Tab menempel di atas saat digulir. Teks transkrip selebar layar, tiap
+  pembicara punya warna, dan kalimat yang sedang diputar disorot. Bilah bawah hanya berisi pemutar; merekam dan impor
+  dilakukan dari Beranda (rekam juga dari laci).
+- Rekam: saat HP dimiringkan, tombol Berhenti merekam tidak lagi terjepit dan transkrip tampil di samping kendali. Ruang
+  transkrip lebih luas. Merah hanya berarti merekam: tombol jeda netral, dan jadi merah saat dijeda untuk lanjut.
+- Selesai merekam, Notula langsung membuka rekaman itu dengan kartu Rapikan terbuka (atau kartu Komputer bila HP
+  dipasangkan), bukan kembali ke daftar. Bila memilih Buang, kembali ke Beranda.
+- Pengaturan: tiap bagian dikelompokkan dalam satu kartu.
+- Semua layar: tombol abu-abu yang menyatu dengan kartunya diganti hitam atau bergaris tepi. Tulisan terkecil naik dari 10 ke 11 sp, bagian durasi yang nol tidak ditulis ("48 mnt"), bilah kemajuan
+  tanpa titik di ujung, dan bilah atas di mode gelap sewarna latar. Dialog, menu, dan kartu Komputer tidak lagi
+  keunguan (warna bawaan Material).
+
 ## 0.3.5 — Teks live lebih cepat muncul dan lebih teliti (24 Desember 2026)
 
 Versi HP 0.3.5 (versionCode 29). Komputer tidak berubah. Belum diuji di HP sungguhan.
