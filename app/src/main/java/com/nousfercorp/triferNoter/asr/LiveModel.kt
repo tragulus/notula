@@ -70,7 +70,7 @@ object LiveModel {
     /** Notula ditinggalkan: tunggu sebentar, karena pengguna sering segera kembali. Dipanggil dari thread utama. */
     fun releaseLater() {
         lateRelease?.cancel(false)
-        lateRelease = worker.schedule({ release("Notula tidak tampil") }, LATE_RELEASE_SEC, TimeUnit.SECONDS)
+        lateRelease = worker.schedule({ release("Kerani tidak tampil") }, LATE_RELEASE_SEC, TimeUnit.SECONDS)
     }
 
     fun cancelLateRelease() {

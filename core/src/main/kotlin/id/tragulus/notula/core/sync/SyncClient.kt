@@ -49,7 +49,7 @@ class SyncClient(
         val info = store.book.pairing ?: error("Belum dipasangkan dengan komputer")
         progress("Mencari ${info.name}…")
         val sock = connect(info) ?: error(
-            "${info.name} tidak ditemukan. Pastikan Notula terbuka di komputer dan HP serta komputer memakai Wi-Fi yang sama.",
+            "${info.name} tidak ditemukan. Pastikan Kerani terbuka di komputer dan HP serta komputer memakai Wi-Fi yang sama.",
         )
         SyncChannel(sock).use { ch -> return session(ch, info, pairing, progress) }
     }

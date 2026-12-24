@@ -167,7 +167,7 @@ jobs:
           w = wave.open(r'$T/nada.wav', 'wb'); w.setnchannels(2); w.setsampwidth(2); w.setframerate(44100)
           w.writeframes(b''.join(struct.pack('<hh', v, v) for v in (int(8000 * math.sin(2 * math.pi * 440 * i / 44100)) for i in range(44100 * 3))))
           w.close()"
-          # Jalankan kelas utama dengan runtime Java yang dibundel dan opsi dari Notula.cfg (peluncur GUI tidak
+          # Jalankan kelas utama dengan runtime Java yang dibundel dan opsi dari Kerani.cfg (peluncur GUI tidak
           # menampilkan keluaran konsol).
           python - "$app" "$T/nada.wav" <<'PY'
           import glob, os, subprocess, sys
@@ -186,17 +186,54 @@ jobs:
               print(r.stdout, flush=True)
               print("kode keluar", r.returncode, flush=True)
               return r.returncode == 0 and "SELFTEST LULUS" in r.stdout
-          # 1) Peluncur Notula.exe sendiri (runtime hasil jlink). Peluncur GUI bisa saja tidak meneruskan keluaran konsol.
+          # 1) Peluncur Kerani.exe sendiri (runtime hasil jlink). Peluncur GUI bisa saja tidak meneruskan keluaran konsol.
           launcher = glob.glob(os.path.join(app, "*.exe"))[0]
           if run([launcher, "--selftest", wav]):
               sys.exit(0)
-          # 2) Kelas utama dengan jar dan opsi dari Notula.cfg, memakai java dari runtime app bila ada (jpackage biasanya
+          # 2) Kelas utama dengan jar dan opsi dari Kerani.cfg, memakai java dari runtime app bila ada (jpackage biasanya
           # membuang java.exe), atau dari JDK CI.
           java = os.path.join(app, "runtime", "bin", "java.exe")
           if not os.path.isfile(java):
               java = os.path.join(os.environ["JAVA_HOME"], "bin", "java.exe")
           sys.exit(0 if run([java] + opts + ["-cp", os.pathsep.join(cp), main, "--selftest", wav]) else 1)
           PY
+
+      # Kerani 0.3.7: Notula 0.3.4 yang terpasang diganti Kerani dengan penginstal sungguhan. Rekaman harus tetap ada
+      # setelah Kerani dipasang, setelah Notula lama dicopot, dan setelah Kerani sendiri dicopot.
+      - name: Uji ganti dari Notula 0.3.4 tanpa kehilangan rekaman
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $lokal = $env:LOCALAPPDATA
+          function Pasang($exe) {
+            $p = Start-Process -FilePath $exe -ArgumentList '/qn' -Wait -PassThru
+            if ($p.ExitCode -ne 0) { throw "pemasangan $exe gagal: $($p.ExitCode)" }
+          }
+          function Copot($nama) {
+            $e = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*', 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' -ErrorAction SilentlyContinue | Where-Object DisplayName -eq $nama | Select-Object -First 1
+            if (-not $e) { throw "$nama tidak terdaftar sebagai aplikasi terpasang" }
+            $p = Start-Process msiexec.exe -ArgumentList '/x', $e.PSChildName, '/qn' -Wait -PassThru
+            if ($p.ExitCode -ne 0) { throw "pencopotan $nama gagal: $($p.ExitCode)" }
+          }
+          function Harus($path) { if (-not (Test-Path $path)) { throw "hilang: $path" }; "ada: $path" }
+          gh release download desktop-v0.3.4 --repo $env:GITHUB_REPOSITORY --pattern 'notula-windows-0.3.4.exe' --dir lama
+          Pasang (Resolve-Path lama/notula-windows-0.3.4.exe).Path
+          Harus "$lokal\Notula\Notula.exe"
+          New-Item -ItemType Directory -Force "$lokal\Notula\library\uji" | Out-Null
+          Set-Content "$lokal\Notula\library\uji\audio.wav" 'rekaman uji'
+          Pasang (Resolve-Path "dist/notula-windows-$env:VER.exe").Path
+          Harus "$lokal\Kerani\Kerani.exe"
+          Harus "$lokal\Notula\library\uji\audio.wav"
+          Start-Process "$lokal\Kerani\Kerani.exe" -ArgumentList '--selftest' -Wait
+          Harus "$lokal\KeraniData\library\uji\audio.wav"
+          Set-Content "$lokal\Notula\sisa.txt" 'sisa'
+          Copot 'Notula'
+          "Folder lama ikut dihapus pencopot Notula: $(-not (Test-Path "$lokal\Notula\sisa.txt"))"
+          Harus "$lokal\KeraniData\library\uji\audio.wav"
+          Copot 'Kerani'
+          Harus "$lokal\KeraniData\library\uji\audio.wav"
 
       - name: Upload installer artifact
         uses: actions/upload-artifact@v4

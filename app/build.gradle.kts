@@ -20,13 +20,14 @@ android {
     }
 
     defaultConfig {
-        // Notula memakai ID aplikasi sendiri agar terpasang terpisah dari Trifer Noter.
+        // ID aplikasi sendiri agar terpasang terpisah dari Trifer Noter. Tetap "notula" setelah berganti nama jadi
+        // Kerani (0.3.7): bila diubah, Android menganggapnya aplikasi lain dan rekaman lama tidak ikut.
         // Nama paket kode (namespace) tetap, supaya JNI mesin transkripsi tidak berubah.
         applicationId = "id.tragulus.notula"
         minSdk = 29
         targetSdk = 36
-        versionCode = 30
-        versionName = "0.3.6"
+        versionCode = 31
+        versionName = "0.3.7"
 
         // Pustaka native sherpa-onnx hanya disediakan untuk arm64 (PRD: ABI arm64-v8a).
         ndk {

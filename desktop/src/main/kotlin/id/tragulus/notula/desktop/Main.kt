@@ -146,8 +146,19 @@ private fun notulaApp() = application {
     var updateAvailable by remember { mutableStateOf<Update.Result.Available?>(null) }
 
     remember {
-        Log.write("app", "Notula ${Platform.label} ${Paths.version} dibuka; ${System.getProperty("os.name")} ${System.getProperty("os.version")} ${System.getProperty("os.arch")}")
+        Log.write("app", "Kerani ${Platform.label} ${Paths.version} dibuka; ${System.getProperty("os.name")} ${System.getProperty("os.version")} ${System.getProperty("os.arch")}")
         recordings.addAll(Library.loadAll())
+        // Kerani 0.3.7: Notula lama tidak tertimpa karena nama aplikasinya berbeda; beri tahu bahwa boleh dihapus.
+        Platform.oldApp?.let { old ->
+            Log.write("app", "Notula lama masih terpasang: ${old.path}")
+            notice = if (Platform.isWindows) tr(
+                "Notula sekarang bernama Kerani dan semua rekaman sudah pindah ke sini. Notula lama boleh dicopot lewat Pengaturan Windows > Aplikasi.",
+                "Notula is now Kerani and all recordings have moved here. You can uninstall the old Notula in Windows Settings > Apps.",
+            ) else tr(
+                "Notula sekarang bernama Kerani dan semua rekaman tetap ada di sini. Notula lama di folder Applications boleh dihapus.",
+                "Notula is now Kerani and all recordings are still here. You can delete the old Notula from the Applications folder.",
+            )
+        }
         // Notula 0.3.4: isi Sampah yang lewat 30 hari dihapus permanen.
         thread(name = "notula-sampah", isDaemon = true) { runCatching { Trash.purge() } }
         Jobs.onChanged = { SwingUtilities.invokeLater { docTick++ } }
@@ -199,7 +210,7 @@ private fun notulaApp() = application {
             val r = Update.checkLatest()
             SwingUtilities.invokeLater {
                 when (r) {
-                    is Update.Result.UpToDate -> { updateAvailable = null; updateState = "Notula ${Paths.version} sudah terbaru." }
+                    is Update.Result.UpToDate -> { updateAvailable = null; updateState = "Kerani ${Paths.version} sudah terbaru." }
                     is Update.Result.Available -> { updateAvailable = r; updateState = "Versi ${r.version} tersedia." }
                     is Update.Result.NoDmg -> { updateAvailable = null; updateState = "Versi ${r.version} ada, tetapi berkas ${Platform.label}-nya belum diunggah." }
                     is Update.Result.Failed -> { updateAvailable = null; updateState = "Gagal memeriksa: ${r.message}" }
@@ -221,10 +232,10 @@ private fun notulaApp() = application {
             }.onSuccess {
                 SwingUtilities.invokeLater {
                     updateState = when {
-                        Platform.isWindows -> "Penginstal dibuka. Notula ditutup agar pembaruan bisa dipasang."
-                        Platform.isLinux && a.name.endsWith(".AppImage") -> "Pembaruan terpasang. Tutup dan buka lagi Notula."
-                        Platform.isLinux -> "Paket .deb dibuka di pemasang aplikasi. Pasang, lalu buka lagi Notula."
-                        else -> "DMG dibuka. Tutup Notula, lalu seret Notula ke Applications (Ganti)."
+                        Platform.isWindows -> "Penginstal dibuka. Kerani ditutup agar pembaruan bisa dipasang."
+                        Platform.isLinux && a.name.endsWith(".AppImage") -> "Pembaruan terpasang. Tutup dan buka lagi Kerani."
+                        Platform.isLinux -> "Paket .deb dibuka di pemasang aplikasi. Pasang, lalu buka lagi Kerani."
+                        else -> "DMG dibuka. Tutup Kerani, lalu seret Kerani ke Applications (Ganti)."
                     }
                 }
                 // Notula 0.2.19 (Windows): penginstal tidak bisa mengganti berkas yang sedang dipakai, jadi Notula
@@ -315,8 +326,8 @@ private fun notulaApp() = application {
             .onFailure { e ->
                 Log.write("rekam", "gagal mulai: ${e.message}")
                 message = tr(
-                    "Mikrofon tidak bisa dibuka: ${e.message}. Izinkan Notula di Pengaturan Sistem > Privasi & Keamanan > Mikrofon.",
-                    "Couldn't open the microphone: ${e.message}. Allow Notula in System Settings > Privacy & Security > Microphone.",
+                    "Mikrofon tidak bisa dibuka: ${e.message}. Izinkan Kerani di Pengaturan Sistem > Privasi & Keamanan > Mikrofon.",
+                    "Couldn't open the microphone: ${e.message}. Allow Kerani in System Settings > Privacy & Security > Microphone.",
                 )
             }
     }
@@ -375,7 +386,7 @@ private fun notulaApp() = application {
             val ink = if (dark) Color.White else Color.Black
             Tray(
                 icon = remember(recState, dark) { TrayLogo(recState == Recorder.State.RECORDING, ink, tile = Platform.isPc) },
-                tooltip = if (recState != Recorder.State.IDLE) tr("Notula merekam ${formatTimestamp(recMs)}", "Notula recording ${formatTimestamp(recMs)}") else "Notula",
+                tooltip = if (recState != Recorder.State.IDLE) tr("Kerani merekam ${formatTimestamp(recMs)}", "Kerani recording ${formatTimestamp(recMs)}") else "Kerani",
                 onAction = { mainVisible = true; mainWindow?.toFront() },
                 menu = {
                     if (recState == Recorder.State.IDLE) {
@@ -397,11 +408,11 @@ private fun notulaApp() = application {
                         }
                     }
                     Separator()
-                    Item(tr("Buka Notula", "Open Notula"), onClick = { mainVisible = true; mainWindow?.toFront() })
+                    Item(tr("Buka Kerani", "Open Kerani"), onClick = { mainVisible = true; mainWindow?.toFront() })
                     Item(tr("Impor audio…", "Import audio…"), onClick = { mainVisible = true; mainWindow?.let { openImportDialog(it) } })
                     Item(tr("Pengaturan…", "Settings…"), onClick = { showSettings = true })
                     Separator()
-                    Item(tr("Keluar Notula", "Quit Notula"), onClick = ::quit)
+                    Item(tr("Keluar Kerani", "Quit Kerani"), onClick = ::quit)
                 },
             )
         }
@@ -418,7 +429,7 @@ private fun notulaApp() = application {
             Window(
                 onCloseRequest = { pillVisible = false },
                 state = pillState,
-                title = tr("Perekam Notula", "Notula recorder"),
+                title = tr("Perekam Kerani", "Kerani recorder"),
                 undecorated = true,
                 transparent = true,
                 alwaysOnTop = true,
@@ -440,7 +451,7 @@ private fun notulaApp() = application {
         Window(
             onCloseRequest = { if (traySupported) mainVisible = false else quit() },
             visible = mainVisible,
-            title = "Notula",
+            title = "Kerani",
             icon = appIcon,
             state = rememberWindowState(width = 1240.dp, height = 820.dp),
         ) {
@@ -508,7 +519,7 @@ private fun notulaApp() = application {
                     Separator()
                     Item(tr("Keluar", "Quit"), onClick = ::quit)
                 }
-                Menu("Notula") {
+                Menu("Kerani") {
                     Item(tr("Pengaturan…", "Settings…"), onClick = { showSettings = true })
                     Item(tr("Cek Pembaruan…", "Check for Updates…"), onClick = { showSettings = true; checkUpdate() })
                 }
@@ -1261,7 +1272,7 @@ private fun SettingsWindow(
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     LogoTile(40.dp)
                     Column {
-                        Text("Notula ${Paths.version}", style = MaterialTheme.typography.titleMedium)
+                        Text("Kerani ${Paths.version}", style = MaterialTheme.typography.titleMedium)
                         Hint(if (Platform.isWindows) tr("untuk Windows (x64)", "for Windows (x64)") else if (Platform.isLinux) tr("untuk Linux (x64)", "for Linux (x64)") else tr("untuk Mac (Apple Silicon)", "for Mac (Apple Silicon)"))
                     }
                 }
@@ -1330,7 +1341,7 @@ private fun ExportDialog(rec: Recording, onDismiss: () -> Unit, onExport: (Expor
                 }
                 val empty = tr("Catatan rapat masih kosong; isi atau buat dulu di tab Catatan rapat.", "Meeting notes are empty; write or create them first in the Meeting notes tab.")
                 val hint = when (format) {
-                    Export.Format.NOTULA -> tr("Berisi audio, transkrip, pembicara, dan catatan rapat. Buka di Notula HP lewat tombol Impor.", "Holds audio, transcript, speakers, and meeting notes. Open it in Notula on the phone with Import.")
+                    Export.Format.NOTULA -> tr("Berisi audio, transkrip, pembicara, dan catatan rapat. Buka di Kerani HP lewat tombol Impor.", "Holds audio, transcript, speakers, and meeting notes. Open it in Kerani on the phone with Import.")
                     Export.Format.AI_MD, Export.Format.AI_ZIP -> tr("Prompt notulen, info rapat, catatan, dan transkrip lengkap untuk ditempel ke chat AI.", "A minutes prompt, meeting info, notes, and full transcript to paste into an AI chat.")
                     Export.Format.NOTES_MD -> if (hasNotes) tr("Catatan rapat rapi dalam Markdown: Ringkasan, Pembahasan per topik, Keputusan, tabel Tindak lanjut, menit asal. Enak dibuka di Obsidian, Notion, atau GitHub.", "Neat meeting notes in Markdown: Summary, Discussion by topic, Decisions, an Action items table, source minutes. Opens well in Obsidian, Notion, or GitHub.") else empty
                     else -> if (hasNotes) tr("Berisi info rapat, Ringkasan, Pembahasan per topik, Keputusan, dan tabel Tindak Lanjut.", "Holds meeting info, Summary, Discussion by topic, Decisions, and an Action items table.") else empty
@@ -1358,5 +1369,5 @@ private fun gpuStatusText(on: Boolean): String {
     return tr(
         "Transkrip, Rapikan, dan transkrip live memakai kartu grafis bila ada, dan kembali ke CPU bila tidak. ",
         "Transcription, Refine, and live transcript use the graphics card when there is one, and fall back to the CPU otherwise. ",
-    ) + now + if (changed) tr(" Perubahan berlaku setelah Notula dibuka ulang.", " The change applies after Notula is reopened.") else ""
+    ) + now + if (changed) tr(" Perubahan berlaku setelah Kerani dibuka ulang.", " The change applies after Kerani is reopened.") else ""
 }

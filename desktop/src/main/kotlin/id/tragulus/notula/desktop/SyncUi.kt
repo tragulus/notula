@@ -116,8 +116,8 @@ private fun PairDialog(info: PairingInfo, peersBefore: Int, onClose: (Boolean) -
             Column(verticalArrangement = Arrangement.spacedBy(10.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     tr(
-                        "Di HP: buka Notula › Pengaturan › Sinkron dengan komputer › Pindai kode QR, lalu arahkan kamera ke kode ini. HP dan komputer harus memakai Wi-Fi yang sama.",
-                        "On the phone: open Notula › Settings › Sync with computer › Scan QR code, then point the camera at this code. The phone and computer must use the same Wi-Fi.",
+                        "Di HP: buka Kerani › Pengaturan › Sinkron dengan komputer › Pindai kode QR, lalu arahkan kamera ke kode ini. HP dan komputer harus memakai Wi-Fi yang sama.",
+                        "On the phone: open Kerani › Settings › Sync with computer › Scan QR code, then point the camera at this code. The phone and computer must use the same Wi-Fi.",
                     ),
                     style = MaterialTheme.typography.bodyMedium,
                 )

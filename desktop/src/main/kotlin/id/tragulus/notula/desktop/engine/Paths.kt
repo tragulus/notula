@@ -2,7 +2,7 @@ package id.tragulus.notula.desktop.engine
 
 import java.io.File
 
-/** Folder data Notula: Mac ~/Library/Application Support/Notula, Windows %LOCALAPPDATA%\\Notula (0.2.19). */
+/** Folder data Kerani, lihat [Platform.dataRoot]. */
 object Paths {
     val root = Platform.dataRoot.apply { mkdirs() }
     val library = File(root, "library").apply { mkdirs() }

@@ -34,19 +34,43 @@ object Platform {
     /** Nama sistem untuk layar Tentang dan log. */
     val label: String get() = when { isWindows -> "Windows"; isLinux -> "Linux"; else -> "Mac" }
 
-    /** Folder data: Mac ~/Library/Application Support/Notula, Windows %LOCALAPPDATA%\Notula, Linux ~/.local/share/Notula. */
-    val dataRoot: File
-        get() = when {
+    private val localAppData: String
+        get() = System.getenv("LOCALAPPDATA")?.takeIf { it.isNotBlank() }
+            ?: File(System.getProperty("user.home"), "AppData/Local").path
+
+    /**
+     * Folder data: Mac ~/Library/Application Support/Notula, Windows %LOCALAPPDATA%\KeraniData, Linux ~/.local/share/Notula.
+     * Di Mac dan Linux nama lama dipertahankan saat Notula menjadi Kerani, supaya rekaman yang ada langsung terbaca.
+     */
+    val dataRoot: File by lazy {
+        when {
             isWindows -> {
-                val base = System.getenv("LOCALAPPDATA")?.takeIf { it.isNotBlank() }
-                    ?: File(System.getProperty("user.home"), "AppData/Local").path
-                File(base, "Notula")
+                val old = File(localAppData, "Notula")
+                // Notula lama yang masih terbuka memakai data itu; jangan dipindah selagi dipakai.
+                if (oldAppRunning(File(old, "Notula.exe"))) old else DataFolder.resolve(old, File(localAppData, "KeraniData"))
             }
             isLinux -> File(
                 System.getenv("XDG_DATA_HOME")?.takeIf { it.isNotBlank() } ?: File(System.getProperty("user.home"), ".local/share").path,
                 "Notula",
             )
             else -> File(System.getProperty("user.home"), "Library/Application Support/Notula")
+        }
+    }
+
+    private fun oldAppRunning(exe: File): Boolean = runCatching {
+        ProcessHandle.allProcesses().anyMatch { it.info().command().orElse("").equals(exe.path, ignoreCase = true) }
+    }.getOrDefault(false)
+
+    /**
+     * Kerani 0.3.7: Notula lama yang masih terpasang di samping Kerani dan sudah aman dihapus, atau null. Di Windows
+     * hanya bila datanya sudah dipindah, karena mencopot Notula menghapus folder %LOCALAPPDATA%\Notula.
+     */
+    val oldApp: File?
+        get() = when {
+            isWindows -> File(localAppData, "Notula/Notula.exe").takeIf { it.isFile && dataRoot.name != "Notula" }
+            isMac -> listOf(File("/Applications/Notula.app"), File(System.getProperty("user.home"), "Applications/Notula.app"))
+                .firstOrNull { it.isDirectory }
+            else -> null
         }
 
     /** Folder log: Mac ~/Library/Logs/Notula, Windows dan Linux <folder data>/Logs. */

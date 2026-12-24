@@ -23,7 +23,7 @@ object SelfTest {
             if (r.isSuccess) println("OK   $name: ${r.getOrNull()}")
             else { failed++; println("GAGAL $name: ${r.exceptionOrNull()}") }
         }
-        println("Notula ${Paths.version} selftest; resources=${NativeLibs.dir}")
+        println("Kerani ${Paths.version} selftest; resources=${NativeLibs.dir}")
         // 0.2.20: di Windows varian Vulkan ikut dibundel; dimuat bila mesin punya pemuat Vulkan, selain itu varian CPU.
         if (Platform.isPc) step("whisper Vulkan") {
             if (!NativeLibs.available("notula_whisper_vk") && Platform.isLinux) return@step "tidak dibundel; CPU dipakai"

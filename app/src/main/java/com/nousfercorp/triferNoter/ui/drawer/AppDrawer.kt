@@ -75,7 +75,7 @@ fun AppDrawer(
             Row(Modifier.fillMaxWidth().padding(start = 4.dp, top = 16.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                 LogoCircle(34.dp, animating = jobs.isNotEmpty())
                 Spacer(Modifier.width(12.dp))
-                Text("Notula", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                Text("Kerani", style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
                 IconButton(onClick = onSearch) {
                     Icon(painterResource(R.drawable.ic_cari), contentDescription = stringResource(R.string.search_title), tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
                 }

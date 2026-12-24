@@ -115,7 +115,7 @@ object NotulaFile {
             audioEntry = m["audioEntry"].asString().ifBlank { "audio.wav" },
         )
         require(meta.formatVersion <= FORMAT_VERSION) {
-            "Format .notula versi ${meta.formatVersion} lebih baru dari yang didukung ($FORMAT_VERSION). Perbarui Notula."
+            "Format .notula versi ${meta.formatVersion} lebih baru dari yang didukung ($FORMAT_VERSION). Perbarui Kerani."
         }
         val segments = entries["transcript.json"]?.let {
             Json.parse(it.toString(Charsets.UTF_8)).asList().map { raw ->

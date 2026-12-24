@@ -129,14 +129,14 @@ jobs:
           test -n "$app"
           echo "APP=$app" >> "$GITHUB_ENV"
           find "$app" -name notula-llm -type f -exec chmod +x {} \;
-          dir="$RUNNER_TEMP/Notula.AppDir"
+          dir="$RUNNER_TEMP/Kerani.AppDir"
           rm -rf "$dir"; mkdir -p "$dir"
-          cp -a "$app" "$dir/Notula"
+          cp -a "$app" "$dir/Kerani"
           cp desktop/icons/notula-1024.png "$dir/notula.png"
-          printf '%s\n' '#!/bin/sh' 'HERE="$(dirname "$(readlink -f "$0")")"' 'exec "$HERE/Notula/bin/Notula" "$@"' > "$dir/AppRun"
+          printf '%s\n' '#!/bin/sh' 'HERE="$(dirname "$(readlink -f "$0")")"' 'exec "$HERE/Kerani/bin/Kerani" "$@"' > "$dir/AppRun"
           chmod +x "$dir/AppRun"
-          printf '%s\n' '[Desktop Entry]' 'Type=Application' 'Name=Notula' 'Comment=Rekam rapat dan transkripsi offline' \
-            'Exec=Notula %F' 'Icon=notula' 'Categories=AudioVideo;Audio;Office;' 'Terminal=false' > "$dir/notula.desktop"
+          printf '%s\n' '[Desktop Entry]' 'Type=Application' 'Name=Kerani' 'Comment=Rekam rapat dan transkripsi offline' \
+            'Exec=Kerani %F' 'Icon=notula' 'Categories=AudioVideo;Audio;Office;' 'Terminal=false' > "$dir/notula.desktop"
           curl -fsSL -o "$RUNNER_TEMP/appimagetool" https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
           chmod +x "$RUNNER_TEMP/appimagetool"
           mkdir -p dist
@@ -157,7 +157,7 @@ jobs:
           w = wave.open('$RUNNER_TEMP/nada.wav', 'wb'); w.setnchannels(2); w.setsampwidth(2); w.setframerate(44100)
           w.writeframes(b''.join(struct.pack('<hh', v, v) for v in (int(8000 * math.sin(2 * math.pi * 440 * i / 44100)) for i in range(44100 * 3))))
           w.close()"
-          xvfb-run -a "$APP/bin/Notula" --selftest "$RUNNER_TEMP/nada.wav" | tee "$RUNNER_TEMP/selftest.txt"
+          xvfb-run -a "$APP/bin/Kerani" --selftest "$RUNNER_TEMP/nada.wav" | tee "$RUNNER_TEMP/selftest.txt"
           grep -q "SELFTEST LULUS" "$RUNNER_TEMP/selftest.txt"
           # AppImage dijalankan juga, supaya AppRun dan susunannya ikut teruji.
           APPIMAGE_EXTRACT_AND_RUN=1 xvfb-run -a "dist/notula-linux-$VER.AppImage" --selftest "$RUNNER_TEMP/nada.wav" | tail -5

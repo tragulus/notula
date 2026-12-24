@@ -110,7 +110,7 @@ jobs:
           awk -v v="$VER" '$0 ~ "^## "v" " {f=1; next} /^## / {f=0} f' CHANGELOG_NOTULA.md > catatan.txt
           { echo; echo "Versi HP (Android). Versi komputer punya rilis sendiri (tag desktop-v...)."; echo; echo "SHA-256 ${APK}: ${SHA}"; } >> catatan.txt
           gh release create "android-v${VER}" "$APK" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "Notula Android ${VER}" --notes-file catatan.txt --latest=false
+            --title "Kerani Android ${VER}" --notes-file catatan.txt --latest=false
           echo "terbit=1" >> "$GITHUB_OUTPUT"
 
       - name: Hapus kunci dari mesin build
@@ -151,7 +151,7 @@ jobs:
           awk -v v="$VER" '$0 ~ "^## "v" " {f=1; next} /^## / {f=0} f' CHANGELOG_NOTULA.md > catatan.txt
           { echo; echo "Versi komputer: Mac (Apple Silicon) notula-mac-${VER}.dmg, Windows (x64) notula-windows-${VER}.exe, Linux (x64) notula-linux-${VER}.AppImage dan .deb. Berkas menyusul setelah build tiap sistem selesai. Versi HP punya rilis sendiri (tag android-v...)."; } >> catatan.txt
           gh release create "desktop-v${VER}" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --title "Notula Komputer ${VER}" --notes-file catatan.txt --latest=false
+            --title "Kerani Komputer ${VER}" --notes-file catatan.txt --latest=false
           echo "terbit=1" >> "$GITHUB_OUTPUT"
 
   mac:

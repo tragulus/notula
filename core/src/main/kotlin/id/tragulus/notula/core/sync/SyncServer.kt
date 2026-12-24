@@ -102,7 +102,7 @@ class SyncServer(
         val clientVersion = hello.long("v").toInt()
         val use = minOf(clientVersion, SyncProtocol.VERSION)
         if (use < SyncProtocol.MIN_VERSION) {
-            ch.send(linkedMapOf("t" to "err", "msg" to "Versi Notula di HP terlalu lama. Perbarui Notula di HP."))
+            ch.send(linkedMapOf("t" to "err", "msg" to "Versi Kerani di HP terlalu lama. Perbarui Kerani di HP."))
             return
         }
         val phone = hello.str("phone")
@@ -110,7 +110,7 @@ class SyncServer(
         val pairing = hello.json["pair"] == true
         val key = if (pairing) pendingKey else store.book.peer(phone)?.key
         if (key == null) {
-            ch.send(linkedMapOf("t" to "err", "msg" to if (pairing) "Kode QR sudah tidak berlaku. Buka lagi Pasangkan HP di komputer." else "HP ini belum dipasangkan. Pindai kode QR di Pengaturan Notula komputer."))
+            ch.send(linkedMapOf("t" to "err", "msg" to if (pairing) "Kode QR sudah tidak berlaku. Buka lagi Pasangkan HP di komputer." else "HP ini belum dipasangkan. Pindai kode QR di Pengaturan Kerani komputer."))
             return
         }
         val sn = SyncProtocol.randomBytes(16)

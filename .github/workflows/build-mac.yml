@@ -147,12 +147,12 @@ jobs:
           echo "APP=$app" >> "$GITHUB_ENV"
           ver=$(grep -m1 'val notulaVersion' desktop/build.gradle.kts | sed -E 's/.*"(.*)".*/\1/')
           mkdir -p dist
-          # DMG: Notula.app + pintasan Applications, ikon volume = ikon app.
+          # DMG: Kerani.app + pintasan Applications, ikon volume = ikon app.
           stage="$RUNNER_TEMP/dmg"
           rm -rf "$stage"; mkdir -p "$stage"
-          ditto "$app" "$stage/Notula.app"
+          ditto "$app" "$stage/Kerani.app"
           ln -s /Applications "$stage/Applications"
-          hdiutil create -volname Notula -srcfolder "$stage" -ov -format UDRW "$RUNNER_TEMP/rw.dmg"
+          hdiutil create -volname Kerani -srcfolder "$stage" -ov -format UDRW "$RUNNER_TEMP/rw.dmg"
           mnt=$(hdiutil attach -nobrowse -noverify -noautoopen "$RUNNER_TEMP/rw.dmg" | awk -F'\t' '/\/Volumes\//{print $NF}' | tail -1)
           echo "mnt=$mnt"
           if [ -n "$mnt" ]; then
@@ -176,7 +176,7 @@ jobs:
           w.writeframes(b''.join(struct.pack('<h', int(8000 * math.sin(2 * math.pi * 440 * i / 44100))) for i in range(44100 * 3)))
           w.close()"
           afconvert -f m4af -d aac "$RUNNER_TEMP/nada.wav" "$RUNNER_TEMP/nada.m4a"
-          "$APP/Contents/MacOS/Notula" --selftest "$RUNNER_TEMP/nada.m4a"
+          "$APP/Contents/MacOS/Kerani" --selftest "$RUNNER_TEMP/nada.m4a"
 
       - name: Upload DMG artifact
         uses: actions/upload-artifact@v4

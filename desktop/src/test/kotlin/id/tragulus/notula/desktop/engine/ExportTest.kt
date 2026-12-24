@@ -83,7 +83,7 @@ class ExportTest {
     @Test
     fun namaBerkasAman() {
         assertEquals("Rapat RAB BadakJawa.docx", Export.fileName(doc.meta.title, "docx"))
-        assertEquals("Notula.pdf", Export.fileName("///", "pdf"))
+        assertEquals("Kerani.pdf", Export.fileName("///", "pdf"))
     }
 
     @Test
@@ -94,7 +94,7 @@ class ExportTest {
         com.nousfercorp.triferNoter.export.DocxWriter.write(blocks, docx)
         ZipFile(docx).use { z -> assertTrue(z.getEntry("word/document.xml") != null) }
         val pdf = File(dir, "a.pdf")
-        PdfExport.write(blocks, pdf, footer = "Notula")
+        PdfExport.write(blocks, pdf, footer = "Kerani")
         assertTrue(pdf.readBytes().copyOfRange(0, 5).toString(Charsets.US_ASCII) == "%PDF-")
         dir.deleteRecursively()
     }

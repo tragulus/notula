@@ -3,7 +3,7 @@ import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 
 // Versi komputer (Mac, Windows, Linux). Sejak 0.3.0 terpisah dari versi Android: rilis komputer bertag desktop-v<versi>
 // dan hanya terbit bila nilai ini berubah. Dibaca juga oleh build-mac.yml, build-windows.yml, build-linux.yml, rilis.yml.
-val notulaVersion = "0.3.4"
+val notulaVersion = "0.3.7"
 
 plugins {
     alias(libs.plugins.kotlin.jvm)
@@ -92,7 +92,7 @@ compose.desktop {
             // Notula 0.2.19: penginstal Windows (.exe) dari kode yang sama.
             // Notula 0.3.0: paket Linux (.deb); AppImage disusun build-linux.yml dari createDistributable.
             targetFormats(TargetFormat.Dmg, TargetFormat.Exe, TargetFormat.Deb)
-            packageName = "Notula"
+            packageName = "Kerani"
             // macOS menolak versi bundel dengan MAJOR 0, jadi 0.x.y ditulis 1.x.y di Info.plist.
             // Nama DMG dan judul tetap memakai notulaVersion.
             packageVersion = "1." + notulaVersion.substringAfter('.')
@@ -101,6 +101,7 @@ compose.desktop {
             // java.net.http dan java.prefs dipakai (unduh model, Cek Pembaruan, pengaturan).
             modules("java.net.http", "java.prefs", "java.desktop", "jdk.unsupported", "java.logging", "java.xml")
             macOS {
+                // ID bundel tetap sejak masih bernama Notula.
                 bundleID = "id.tragulus.notula"
                 // Notula Mac 0.2.15: ikon app = logo HP "Titik dan baris" (desktop/icons/make_icon.py).
                 iconFile.set(project.layout.projectDirectory.file("icons/notula.icns"))
@@ -108,9 +109,9 @@ compose.desktop {
                 infoPlist {
                     extraKeysRawXml = """
                         <key>NSMicrophoneUsageDescription</key>
-                        <string>Notula merekam rapat dari mikrofon Mac. Audio disimpan dan diproses di Mac ini. / Notula records meetings from the Mac microphone. Audio stays on this Mac.</string>
+                        <string>Kerani merekam rapat dari mikrofon Mac. Audio disimpan dan diproses di Mac ini. / Kerani records meetings from the Mac microphone. Audio stays on this Mac.</string>
                         <key>NSLocalNetworkUsageDescription</key>
-                        <string>Notula menyinkronkan rekaman dengan HP Tuan lewat Wi-Fi yang sama, tanpa internet. / Notula syncs recordings with your phone over the same Wi-Fi, without the internet.</string>
+                        <string>Kerani menyinkronkan rekaman dengan HP Tuan lewat Wi-Fi yang sama, tanpa internet. / Kerani syncs recordings with your phone over the same Wi-Fi, without the internet.</string>
                     """.trimIndent()
                 }
                 // Tanpa akun Apple Developer: tanda tangan ad-hoc dilakukan di CI
@@ -118,23 +119,26 @@ compose.desktop {
             }
             // Notula 0.2.19: Windows 10/11 x64. Dipasang per pengguna (tanpa hak admin) di %LOCALAPPDATA%, dengan
             // pintasan Start dan desktop. upgradeUuid tetap supaya penginstal baru menimpa versi lama.
+            // Kerani 0.3.7: upgradeUuid sengaja baru (sekali ini saja). Dengan yang lama, penginstal mencopot Notula dan
+            // ikut menghapus %LOCALAPPDATA%\\Notula beserta rekaman di dalamnya, sebelum Kerani sempat memindahkannya.
             windows {
                 packageVersion = notulaVersion
                 exePackageVersion = notulaVersion
                 iconFile.set(project.layout.projectDirectory.file("icons/notula.ico"))
-                menuGroup = "Notula"
+                menuGroup = "Kerani"
                 shortcut = true
                 menu = true
                 perUserInstall = true
                 dirChooser = false
-                upgradeUuid = "E7F63A6C-8747-525B-A3A3-0A16969EBBE8"
+                upgradeUuid = "59FB1770-0801-4907-AEDA-C921CA027383"
             }
             // Notula 0.3.0: Linux x64 (.deb untuk Ubuntu/Debian; AppImage untuk distro lain).
+            // Nama paket tetap "notula" supaya .deb baru menimpa yang lama.
             linux {
                 packageName = "notula"
                 packageVersion = notulaVersion
                 debPackageVersion = notulaVersion
-                debMaintainer = "Notula <noreply@github.com>"
+                debMaintainer = "Kerani <noreply@github.com>"
                 iconFile.set(project.layout.projectDirectory.file("icons/notula-1024.png"))
                 menuGroup = "AudioVideo"
                 appCategory = "AudioVideo"

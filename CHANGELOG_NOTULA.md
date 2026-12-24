@@ -1,9 +1,25 @@
-# Catatan perubahan Notula
+# Catatan perubahan Kerani (dulu Notula)
 
-Notula adalah fork dari [Trifer Noter](https://github.com/ICR-1/trifer-noter) buatan
+Kerani adalah fork dari [Trifer Noter](https://github.com/ICR-1/trifer-noter) buatan
 Nousfercorp (rilis 1.3, lisensi Apache-2.0). Lisensi dan atribusi asli dipertahankan:
 lihat `LICENSE`, `NOTICE`, dan layar Tentang/kredit di dalam aplikasi. Berkas ini mencatat
 perubahan yang dibuat di fork ini, sesuai ketentuan Apache License 2.0.
+
+## 0.3.7 — Notula berganti nama menjadi Kerani (24 Desember 2026)
+
+Versi HP 0.3.7 (versionCode 31) dan versi komputer 0.3.7 (Mac, Windows, Linux). Fungsinya sama; yang berubah nama yang
+terlihat di aplikasi, notifikasi, hasil ekspor, penginstal, dan situs. Belum diuji di HP, Mac, dan PC sungguhan.
+
+- HP: pembaruan dipasang seperti biasa di atas Notula. Rekaman, pengaturan, dan pasangan komputer tetap.
+- Mac: Kerani terpasang di samping Notula, bukan menimpanya. Seret Kerani ke Applications, buka, lalu hapus Notula.
+  Rekaman langsung terbaca.
+- Windows: Kerani terpasang di samping Notula. **Buka Kerani dulu, baru copot Notula.** Saat pertama dibuka, Kerani
+  memindahkan rekaman, model, dan pasangan HP ke folder barunya sendiri.
+- Windows: rekaman tidak lagi disimpan di folder pemasangan (%LOCALAPPDATA%\Notula), karena folder itu dihapus
+  penginstal saat versi lama dicopot. Data kini di %LOCALAPPDATA%\KeraniData dan tidak ikut terhapus.
+- Linux: .deb dan AppImage menggantikan Notula seperti biasa.
+- HP dan komputer yang salah satunya masih Notula tetap bisa sinkron, dan berkas .notula tetap bisa dibuka. Nama berkas
+  unduhan (notula-...) dan alamat GitHub belum berubah supaya Cek Pembaruan di versi lama tetap jalan.
 
 ## 0.3.6 — Layout HP dirapikan (24 Desember 2026)
 
