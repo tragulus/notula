@@ -98,7 +98,7 @@ object LiveModel {
         val info = android.app.ActivityManager.MemoryInfo()
         context.getSystemService(android.app.ActivityManager::class.java).getMemoryInfo(info)
         val ok = !info.lowMemory && info.availMem >= MIN_FREE_BYTES
-        if (!ok) ProcessLog.log("live", "model tidak disiapkan: sisa memori ${info.availMem / 1_000_000} MB")
+        ProcessLog.log("live", "memori sisa ${info.availMem / 1_000_000} dari ${info.totalMem / 1_000_000} MB" + if (ok) "" else ", model tidak disiapkan")
         return ok
     }
 

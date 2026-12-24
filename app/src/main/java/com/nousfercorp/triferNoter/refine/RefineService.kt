@@ -248,7 +248,7 @@ class RefineService : Service() {
             com.nousfercorp.triferNoter.asr.LiveModel.release("Rapikan")
             val rebuilt = if (store.needsFastBuild()) rebuildModel(store, id, modelId, lastProgressAt) else false
             if (id in cancelled) throw CancellationException("dibatalkan saat model dibuat ulang")
-            val whisper = withContext(Dispatchers.IO) {
+            var whisper = withContext(Dispatchers.IO) {
                 try {
                     WhisperEngine(store.runFile.path, WorkPower.heavyThreads)
                 } catch (e: IllegalStateException) {
@@ -312,10 +312,26 @@ class RefineService : Service() {
                     do {
                         while (fresh.size > keep) fresh.removeAt(fresh.lastIndex)
                         if (WorkPower.recordingActive) {
-                            withContext(Dispatchers.IO) { saveCheckpoint(id, chunks.size, i, fresh, RefineExtra.encode(null, range)) }
-                        }
-                        yieldToRecording(id, lastProgressAt)
-                        synchronized(yieldLock) {
+                            withContext(Dispatchers.IO) {
+                                saveCheckpoint(id, chunks.size, i, fresh, RefineExtra.encode(null, range))
+                                // Model Rapikan (±0,9 GB) ikut dilepas: log HP nyata mencatat memori kritis saat model
+                                // live dan Rapikan sama-sama dimuat. Memuatnya lagi hanya beberapa detik.
+                                synchronized(yieldLock) { engine = null }
+                                whisper.close()
+                            }
+                            yieldToRecording(id, lastProgressAt)
+                            if (id in cancelled || ImportController.isCancelled(id)) {
+                                cancelled.add(id)
+                                break
+                            }
+                            whisper = withContext(Dispatchers.IO) { WhisperEngine(store.runFile.path, WorkPower.heavyThreads) }
+                            synchronized(yieldLock) {
+                                yielded = false
+                                engine = whisper
+                            }
+                            lastProgressAt.set(SystemClock.uptimeMillis())
+                            ProcessLog.log("rapikan", "id=$id dilanjutkan setelah merekam, potongan ${i + 1}/${chunks.size}")
+                        } else synchronized(yieldLock) {
                             if (yielded) {
                                 yielded = false
                                 whisper.clearAbort()

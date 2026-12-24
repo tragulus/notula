@@ -280,3 +280,14 @@ WER di sini lebih tinggi daripada §2 karena ucapannya lebih banyak dan angka ya
   `StreamingAsr` di PC dengan jeda 8,5–11,5 dtk antar ucapan (810 kata): 14,6% → **12,5%** setelah 1 dtk audio terakhir
   diumpankan ulang. Jeda sepanjang itu sengaja dipilih untuk memicu masalahnya.
 - **Muat model**: 4–6 dtk di PC, memori ±440 MB. Di HP dicatat di log proses mulai 0.3.5.
+
+### Dari log HP HUAWEI LMR-LX9 (Kirin, 0.3.3–0.3.4, 23–24 Des 2026)
+
+| Rapikan | Versi | RTF | Suhu |
+|---|---|---|---|
+| turbo, klip pendek | 0.3.2 dan sebelumnya | 1,8–2,3 | – |
+| turbo q8_0, ±1 menit | 0.3.3 | 1,13 | – |
+| turbo q8_0, 50 dtk | 0.3.4 | 1,25 | panas-sedang ke panas |
+| turbo q8_0, 141 dtk | 0.3.4 | **9,5** | panas sejak awal, memori sempat kritis |
+
+Turbo q8_0 lebih cepat daripada 0.3.2 bila HP belum panas, tetapi bisa berkali-kali lebih lambat saat HP panas atau memorinya sesak.
