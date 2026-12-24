@@ -17,7 +17,23 @@ name: Build Mac
 on:
   push:
     branches: [main, master]
+    paths:
+      - 'desktop/**'
+      - 'core/**'
+      - 'third_party/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle.properties'
+      - '.github/workflows/build-mac.yml'
   pull_request:
+    paths:
+      - 'desktop/**'
+      - 'core/**'
+      - 'third_party/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle.properties'
+      - '.github/workflows/build-mac.yml'
   workflow_dispatch:
   workflow_call:
     inputs:
@@ -184,7 +200,7 @@ jobs:
           name: notula-mac-dmg
           path: dist/*.dmg
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 7
 
       - name: Unggah DMG ke rilis
         if: inputs.release_tag != ''
