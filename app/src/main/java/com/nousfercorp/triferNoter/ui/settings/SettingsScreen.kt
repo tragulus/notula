@@ -43,7 +43,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -52,15 +51,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nousfercorp.triferNoter.R
 import com.nousfercorp.triferNoter.ui.components.AppProgress
 import com.nousfercorp.triferNoter.asr.ModelState
 import com.nousfercorp.triferNoter.recording.BackgroundRun
 import com.nousfercorp.triferNoter.settings.ThemeMode
 import com.nousfercorp.triferNoter.ui.theme.TriferTheme
-import com.nousfercorp.triferNoter.update.AppUpdate
+import com.nousfercorp.triferNoter.update.UpdateSession
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
@@ -368,60 +367,11 @@ fun SettingsScreen(
     }
 }
 
-/** Keadaan menu Cek Pembaruan di layar Pengaturan. */
-private sealed interface UpdateUiState {
-    object Idle : UpdateUiState
-    object Checking : UpdateUiState
-    class Message(val textRes: Int, val arg: String? = null) : UpdateUiState
-    class Available(val release: AppUpdate.Release) : UpdateUiState
-    class Downloading(val release: AppUpdate.Release, val fraction: Float?) : UpdateUiState
-}
-
+/** Cek Pembaruan. Keadaannya ada di [UpdateSession], jadi unduhan tetap jalan saat bagian ini tidak tampil. */
 @Composable
 private fun UpdateSection(currentVersion: String) {
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var state by remember { mutableStateOf<UpdateUiState>(UpdateUiState.Idle) }
-
-    fun check() {
-        state = UpdateUiState.Checking
-        scope.launch {
-            state = when (val result = AppUpdate.check(currentVersion)) {
-                is AppUpdate.CheckResult.UpToDate ->
-                    UpdateUiState.Message(R.string.settings_update_latest, result.latestVersion)
-                is AppUpdate.CheckResult.Available -> UpdateUiState.Available(result.release)
-                AppUpdate.CheckResult.NoRelease ->
-                    UpdateUiState.Message(R.string.settings_update_no_release)
-                is AppUpdate.CheckResult.NoApk ->
-                    UpdateUiState.Message(R.string.settings_update_no_apk, result.tag)
-                is AppUpdate.CheckResult.Failed ->
-                    UpdateUiState.Message(R.string.settings_update_failed, result.message)
-            }
-        }
-    }
-
-    fun downloadAndInstall(release: AppUpdate.Release) {
-        state = UpdateUiState.Downloading(release, null)
-        scope.launch {
-            try {
-                val apk = AppUpdate.download(context, release) { fraction ->
-                    state = UpdateUiState.Downloading(release, fraction)
-                }
-                state = if (AppUpdate.install(context, apk)) {
-                    UpdateUiState.Available(release)
-                } else {
-                    UpdateUiState.Message(R.string.settings_update_permission)
-                }
-            } catch (e: Exception) {
-                state = UpdateUiState.Message(
-                    R.string.settings_update_download_failed,
-                    e.message ?: e.javaClass.simpleName,
-                )
-                // Notula 0.2.3: jalan cadangan, buka halaman rilis agar APK bisa diunduh lewat peramban.
-                AppUpdate.openReleasePage(context)
-            }
-        }
-    }
+    val state by UpdateSession.state.collectAsStateWithLifecycle()
 
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -434,33 +384,34 @@ private fun UpdateSection(currentVersion: String) {
                 )
             }
             when (val s = state) {
-                UpdateUiState.Checking, is UpdateUiState.Downloading -> Unit
-                is UpdateUiState.Available -> OutlinedButton(onClick = { downloadAndInstall(s.release) }) {
+                UpdateSession.State.Checking, is UpdateSession.State.Downloading -> Unit
+                is UpdateSession.State.Available -> OutlinedButton(onClick = { UpdateSession.downloadAndInstall(context, s.release) }) {
                     Text(stringResource(R.string.settings_update_install))
                 }
-                else -> OutlinedButton(onClick = { check() }) {
+                else -> OutlinedButton(onClick = { UpdateSession.check(context, currentVersion) }) {
                     Text(stringResource(R.string.settings_update_check))
                 }
             }
         }
         when (val s = state) {
-            UpdateUiState.Idle -> Unit
-            UpdateUiState.Checking -> Text(
+            UpdateSession.State.Idle -> Unit
+            UpdateSession.State.Checking -> Text(
                 stringResource(R.string.settings_update_checking),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            is UpdateUiState.Message -> Text(
+            is UpdateSession.State.Message -> Text(
                 if (s.arg == null) stringResource(s.textRes) else stringResource(s.textRes, s.arg),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            is UpdateUiState.Available -> Text(
-                stringResource(R.string.settings_update_available, s.release.version),
+            is UpdateSession.State.Available -> Text(
+                s.message?.let { m -> if (m.arg == null) stringResource(m.textRes) else stringResource(m.textRes, m.arg) }
+                    ?: stringResource(R.string.settings_update_available, s.release.version),
                 style = MaterialTheme.typography.bodySmall,
                 color = TriferTheme.extra.recording,
             )
-            is UpdateUiState.Downloading -> {
+            is UpdateSession.State.Downloading -> {
                 val fraction = s.fraction
                 if (fraction == null) {
                     LinearProgressIndicator(Modifier.fillMaxWidth())

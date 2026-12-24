@@ -5,6 +5,14 @@ Nousfercorp (rilis 1.3, lisensi Apache-2.0). Lisensi dan atribusi asli dipertaha
 lihat `LICENSE`, `NOTICE`, dan layar Tentang/kredit di dalam aplikasi. Berkas ini mencatat
 perubahan yang dibuat di fork ini, sesuai ketentuan Apache License 2.0.
 
+## 0.3.8 — Unduhan pembaruan tidak lagi terputus (HP, 24 Desember 2026)
+
+Versi HP 0.3.8 (versionCode 32). Versi komputer tidak berubah.
+
+- Unduhan pembaruan tetap jalan saat Pengaturan digulir atau ditutup, dan saat HP diputar. Sebelumnya unduhan batal
+  begitu bagian Pembaruan keluar dari layar, lalu harus diulang dari awal.
+- Unduhan yang terputus karena jaringan dicoba lagi sendiri dan dilanjutkan dari titik terakhir.
+
 ## 0.3.7 — Notula berganti nama menjadi Kerani (24 Desember 2026)
 
 Versi HP 0.3.7 (versionCode 31) dan versi komputer 0.3.7 (Mac, Windows, Linux). Fungsinya sama; yang berubah nama yang
