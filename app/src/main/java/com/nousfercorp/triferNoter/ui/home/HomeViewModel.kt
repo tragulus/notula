@@ -15,7 +15,7 @@ class HomeViewModel(private val repo: RecordingRepository) : ViewModel() {
         repo.observeAll().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     fun delete(recording: Recording) {
-        viewModelScope.launch { repo.delete(recording) }
+        viewModelScope.launch { repo.trash(recording.id) }
     }
 
     class Factory(private val repo: RecordingRepository) : ViewModelProvider.Factory {

@@ -120,6 +120,11 @@ interface SyncStore {
     val tempDir: File
     /** Semua id rekaman, termasuk yang sedang direkam/diproses. */
     fun ids(): List<String>
+    /**
+     * Notula 0.3.4: rekaman yang ada di perangkat ini tetapi tidak termuat (mis. berkasnya rusak), jadi tidak ada di
+     * [ids]. Tidak boleh dianggap dihapus.
+     */
+    fun unreadable(): Set<String> = emptySet()
     fun read(id: String): NotulaDocument?
     fun audio(id: String): File?
     /** Rekaman sedang direkam atau diproses; dilewati dulu, ikut di sinkron berikutnya. */
@@ -181,9 +186,13 @@ class SyncBook(private val file: File) {
         return at
     }
 
-    /** Rekaman yang dulu ada tetapi kini hilang dicatat sebagai terhapus. */
+    /**
+     * Rekaman yang dulu ada tetapi kini hilang dicatat sebagai terhapus. [present] harus memuat semua rekaman yang masih
+     * ada, juga yang gagal dibaca; batu nisan keliru untuk rekaman yang masih ada dicabut (0.3.4).
+     */
     @Synchronized fun reconcile(present: Set<String>) {
         val now = System.currentTimeMillis()
+        if (tombs.keys.removeAll(present)) dirty = true
         for (id in stamps.keys.toList()) if (id !in present) { stamps.remove(id); tombs[id] = now; dirty = true }
         val old = now - 180L * 24 * 3600 * 1000
         if (tombs.values.removeAll { it < old }) dirty = true
@@ -303,11 +312,19 @@ object SyncLogic {
         return Item(id, h, store.book.stamp(id, h), doc.meta.title, a, store.busy(id))
     }
 
-    fun manifest(store: SyncStore): Map<String, Item> {
+    /** Daftar rekaman; [skipped] = terdaftar tetapi gagal dibaca saat ini, jadi dilewati di sinkron kali ini. */
+    class Manifest(val items: Map<String, Item>, val skipped: Set<String>)
+
+    /**
+     * Notula 0.3.4: hanya rekaman yang benar-benar tidak ada lagi yang dicatat sebagai terhapus. Dulu rekaman yang gagal
+     * dibaca ikut dicatat terhapus, lalu sinkron menghapusnya di perangkat lain.
+     */
+    fun manifest(store: SyncStore): Manifest {
+        val ids = store.ids()
         val out = LinkedHashMap<String, Item>()
-        for (id in store.ids()) runCatching { item(store, id) }.getOrNull()?.let { out[id] = it }
-        store.book.reconcile(out.keys)
-        return out
+        for (id in ids) runCatching { item(store, id) }.getOrNull()?.let { out[id] = it }
+        store.book.reconcile(ids.toSet() + store.unreadable())
+        return Manifest(out, ids.toSet() - out.keys)
     }
 
     /** Salin rekaman [id] ke [newId] dengan akhiran judul; dipakai saat bentrok (kedua sisi berubah). */

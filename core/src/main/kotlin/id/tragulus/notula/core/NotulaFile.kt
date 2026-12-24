@@ -53,10 +53,11 @@ object NotulaFile {
             ).toByteArray(Charsets.UTF_8))
             entry("transcript.json", Json.stringify(
                 document.segments.map {
-                    linkedMapOf(
+                    linkedMapOf<String, Any?>(
                         "startMs" to it.startMs, "endMs" to it.endMs, "text" to it.text,
                         "speakerId" to it.speakerId, "source" to it.source,
-                    )
+                        // 0.3.4: ditulis hanya bila benar, supaya sidik sinkron rekaman lama tidak berubah.
+                    ).apply { if (it.edited) put("edited", true) }
                 },
             ).toByteArray(Charsets.UTF_8))
             entry("speakers.json", Json.stringify(
@@ -125,6 +126,7 @@ object NotulaFile {
                     text = o["text"].asString(),
                     speakerId = o["speakerId"].asLongOrNull()?.toInt(),
                     source = o["source"].asString().ifBlank { "live" },
+                    edited = o["edited"].asBoolean(),
                 )
             }
         } ?: emptyList()

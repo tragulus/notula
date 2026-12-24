@@ -36,6 +36,12 @@ object Jobs {
         }
     }
 
+    /** Notula 0.3.4: rekaman masuk Sampah; hentikan prosesnya, kemajuan disimpan. */
+    fun cancelFor(context: Context, id: Long) {
+        val running = ImportController.progress.value[id]?.kind
+        for (kind in JobKind.entries) if (kind == running || PendingJobs.contains(context, id, kind)) cancel(context, id, kind)
+    }
+
     /** "Hentikan semua proses" di Pengaturan: semua kartu dibersihkan, status macet di basis data dipulihkan. */
     fun cancelAll(context: Context) {
         PendingJobs.clearAll(context)

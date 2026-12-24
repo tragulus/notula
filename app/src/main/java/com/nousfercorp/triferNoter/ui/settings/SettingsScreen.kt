@@ -91,6 +91,7 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
     onOpenGlossary: () -> Unit = {},
     onOpenVoiceProfiles: () -> Unit = {},
+    onOpenTrash: () -> Unit = {},
     refineModel: String = "medium",
     onRefineModelChange: (String) -> Unit = {},
     runningJobs: Int = 0,
@@ -247,6 +248,13 @@ fun SettingsScreen(
             item { Divider() }
             item { SectionTitle(stringResource(R.string.settings_section_storage).uppercase()) }
             item { StorageBlock(storage) }
+            item {
+                LinkRow(
+                    title = stringResource(R.string.trash_title),
+                    subtitle = stringResource(R.string.settings_trash_sub),
+                    onClick = onOpenTrash,
+                )
+            }
 
             item { Divider() }
             item { SectionTitle(stringResource(R.string.settings_section_privacy).uppercase()) }

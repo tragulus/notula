@@ -5,12 +5,15 @@ import com.nousfercorp.triferNoter.data.db.AppDatabase
 import com.nousfercorp.triferNoter.data.db.Bookmark
 import com.nousfercorp.triferNoter.data.db.Recording
 import com.nousfercorp.triferNoter.data.db.Segment
+import com.nousfercorp.triferNoter.data.db.Trashed
+import com.nousfercorp.triferNoter.data.db.TrashedRecording
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 import java.io.File
 
-class RecordingRepository(private val db: AppDatabase) {
+/** [onTrashed] dipanggil setelah sebuah rekaman masuk Sampah, untuk menghentikan proses yang masih berjalan. */
+class RecordingRepository(private val db: AppDatabase, private val onTrashed: (Long) -> Unit = {}) {
     fun observeAll(): Flow<List<Recording>> = db.recordingDao().observeAll()
 
     fun observe(id: Long): Flow<Recording?> = db.recordingDao().observeById(id)
@@ -48,8 +51,26 @@ class RecordingRepository(private val db: AppDatabase) {
         if (clean.isNotEmpty()) db.segmentDao().updateText(segmentId, clean)
     }
 
-    /** Hapus catatan: baris database (segmen, penanda, chunk ikut terhapus lewat CASCADE) dan berkas audio. */
-    suspend fun delete(recording: Recording) = withContext(Dispatchers.IO) {
+    // ---------------------------------------------------------------- Sampah (0.3.4)
+    fun observeTrash(): Flow<List<TrashedRecording>> = db.trashDao().observe()
+
+    /** Pindahkan ke Sampah; dihapus permanen setelah [TrashRules.KEEP_DAYS] hari. */
+    suspend fun trash(id: Long) {
+        db.trashDao().put(Trashed(id, System.currentTimeMillis()))
+        onTrashed(id)
+    }
+
+    suspend fun restore(id: Long) = db.trashDao().takeOut(id)
+
+    /** Hapus permanen yang sudah lewat batas waktu. */
+    suspend fun purgeTrash(now: Long = System.currentTimeMillis()): Int {
+        val old = db.trashDao().olderThan(TrashRules.purgeBefore(now))
+        old.forEach { deleteForever(it) }
+        return old.size
+    }
+
+    /** Hapus permanen: baris database (segmen, penanda, chunk ikut terhapus lewat CASCADE) dan berkas audio. */
+    suspend fun deleteForever(recording: Recording) = withContext(Dispatchers.IO) {
         recording.audioPath?.let { runCatching { File(it).delete() } }
         // Notula: foto mode lapangan ikut dihapus.
         db.fieldNoteDao().getAll(recording.id).forEach { n -> n.photoPath?.let { runCatching { File(it).delete() } } }

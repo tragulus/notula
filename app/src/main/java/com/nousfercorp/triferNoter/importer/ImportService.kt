@@ -176,6 +176,8 @@ class ImportService : Service() {
      */
     private suspend fun process(id: Long) {
         val dao = db.recordingDao()
+        // Notula 0.3.4: rekaman yang dibuang sesaat setelah berhenti tidak ditranskripsi lagi.
+        if (db.trashDao().contains(id)) { ImportController.clear(id); PendingJobs.remove(this, id, JobKind.TRANSCRIBE); return }
         val rec = dao.getById(id) ?: run { ImportController.clear(id); PendingJobs.discard(this, id, JobKind.TRANSCRIBE); return }
         val ctx = currentCoroutineContext()
         var asr: StreamingAsr? = null

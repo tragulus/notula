@@ -20,7 +20,9 @@ class AppContainer(app: Application) {
     /** Lingkup proses untuk pekerjaan yang harus selamat dari perpindahan layar (mis. unduh model). */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     val database: AppDatabase by lazy { AppDatabase.build(app) }
-    val recordings: RecordingRepository by lazy { RecordingRepository(database) }
+    val recordings: RecordingRepository by lazy {
+        RecordingRepository(database) { id -> com.nousfercorp.triferNoter.importer.Jobs.cancelFor(app, id) }
+    }
     val modelStore: ModelStore by lazy { ModelStore(app) }
     /** Notula: preferensi layar Pengaturan (tema, pengingat izin). */
     val settings: AppSettings by lazy { AppSettings(app) }
@@ -47,7 +49,12 @@ class NoterApp : Application() {
         container = AppContainer(this)
         com.nousfercorp.triferNoter.util.ProcessLog.init(this)
         // Pulihkan rekaman yang terputus bila proses sebelumnya dimatikan sistem.
-        appScope.launch { RecordingRecovery.run(this@NoterApp, container.database) }
+        appScope.launch {
+            RecordingRecovery.run(this@NoterApp, container.database)
+            // Notula 0.3.4: isi Sampah yang lewat 30 hari dihapus permanen.
+            runCatching { container.recordings.purgeTrash() }
+                .onSuccess { n -> if (n > 0) com.nousfercorp.triferNoter.util.ProcessLog.log("app", "Sampah: $n rekaman dihapus permanen") }
+        }
     }
 
     // Notula 0.2.12: catat tekanan memori; sistem bisa menghentikan proses tak lama setelahnya.

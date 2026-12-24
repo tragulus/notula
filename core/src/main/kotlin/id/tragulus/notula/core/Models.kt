@@ -17,6 +17,8 @@ data class TranscriptSegment(
     val speakerId: Int? = null,
     /** "live" atau "rapikan". */
     val source: String = "live",
+    /** Notula 0.3.4: teks dikoreksi pengguna; dipertahankan saat Transkrip/Rapikan diulang. */
+    val edited: Boolean = false,
 )
 
 data class Speaker(

@@ -10,13 +10,14 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface RecordingDao {
-    @Query("SELECT * FROM recording ORDER BY createdAt DESC")
+    /** Tanpa yang ada di Sampah (0.3.4), begitu juga [observeById]. */
+    @Query("SELECT * FROM recording WHERE id NOT IN (SELECT recordingId FROM trash) ORDER BY createdAt DESC")
     fun observeAll(): Flow<List<Recording>>
 
     @Query("SELECT * FROM recording WHERE id = :id")
     suspend fun getById(id: Long): Recording?
 
-    @Query("SELECT * FROM recording WHERE id = :id")
+    @Query("SELECT * FROM recording WHERE id = :id AND id NOT IN (SELECT recordingId FROM trash)")
     fun observeById(id: Long): Flow<Recording?>
 
     @Query("SELECT * FROM recording WHERE status = :status")
@@ -95,7 +96,7 @@ interface SegmentDao {
         FROM segment
         JOIN segment_fts ON segment.id = segment_fts.rowid
         JOIN recording ON recording.id = segment.recordingId
-        WHERE segment_fts MATCH :query
+        WHERE segment_fts MATCH :query AND recording.id NOT IN (SELECT recordingId FROM trash)
         ORDER BY recording.createdAt DESC, segment.startMs
         LIMIT 500
         """,

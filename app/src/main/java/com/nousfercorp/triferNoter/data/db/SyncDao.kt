@@ -19,6 +19,11 @@ interface SyncDao {
     @Query("DELETE FROM field_note WHERE recordingId = :id AND kind != 'FOTO'")
     suspend fun clearFieldNotes(id: Long)
 
-    @Query("SELECT * FROM recording ORDER BY createdAt DESC")
+    /** Rekaman aktif; yang di Sampah dianggap terhapus oleh sinkron. */
+    @Query("SELECT * FROM recording WHERE id NOT IN (SELECT recordingId FROM trash) ORDER BY createdAt DESC")
     suspend fun allRecordings(): List<Recording>
+
+    /** Semua id, termasuk yang di Sampah. */
+    @Query("SELECT id FROM recording")
+    suspend fun allIds(): List<Long>
 }

@@ -93,7 +93,7 @@ class DetailViewModel(
     fun delete(onDone: () -> Unit) {
         val rec = recording.value ?: return
         viewModelScope.launch {
-            repo.delete(rec)
+            repo.trash(rec.id)
             onDone()
         }
     }

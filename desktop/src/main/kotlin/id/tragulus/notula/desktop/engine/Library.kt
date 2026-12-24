@@ -26,7 +26,8 @@ class Recording(val id: String, val dir: File, doc: NotulaDocument) {
     @Synchronized
     fun save() {
         val tmp = File(dir, "doc.notula.tmp")
-        tmp.outputStream().use { NotulaFile.write(doc, null, it) }
+        // 0.3.4: pastikan isi sudah di disk sebelum mengganti berkas lama, agar tidak rusak bila listrik padam.
+        tmp.outputStream().use { it.write(NotulaFile.toBytes(doc)); it.fd.sync() }
         if (!tmp.renameTo(docFile)) { docFile.delete(); tmp.renameTo(docFile) }
     }
 
@@ -42,13 +43,42 @@ object Library {
 
     fun loadAll(): List<Recording> = Paths.library.listFiles().orEmpty()
         .filter { it.isDirectory }
-        .mapNotNull { dir ->
-            val f = File(dir, "doc.notula")
-            runCatching { Recording(dir.name, dir, f.inputStream().use { NotulaFile.read(it) }) }
-                .onFailure { Log.write("pustaka", "gagal membaca ${dir.name}: ${it.message}") }
-                .getOrNull()
-        }
+        .mapNotNull { load(it) }
         .sortedByDescending { it.doc.meta.createdAtEpochMs }
+
+    /**
+     * Muat rekaman di [dir]; null bila tidak terbaca. 0.3.4: bila doc.notula rusak atau hilang tetapi salinan yang
+     * sedang ditulis (doc.notula.tmp) utuh, salinan itu dipakai.
+     */
+    fun load(dir: File): Recording? {
+        val main = File(dir, "doc.notula")
+        val tmp = File(dir, "doc.notula.tmp")
+        val first = runCatching { Recording(dir.name, dir, readDoc(main)) }
+            .onFailure { Log.write("pustaka", "gagal membaca ${dir.name}: ${it.message}") }
+        first.getOrNull()?.let { return it }
+        if (!tmp.isFile) return null
+        val doc = runCatching { readDoc(tmp) }.getOrNull() ?: return null
+        Log.write("pustaka", "${dir.name} dipulihkan dari doc.notula.tmp")
+        keepBroken(dir)
+        tmp.renameTo(main)
+        return Recording(dir.name, dir, doc)
+    }
+
+    private fun readDoc(f: File): NotulaDocument = f.inputStream().use { NotulaFile.read(it) }
+
+    /** Simpan doc.notula yang tidak terbaca sebagai doc.notula.rusak sebelum diganti; tidak pernah dibuang diam-diam. */
+    fun keepBroken(dir: File) {
+        val f = File(dir, "doc.notula")
+        if (!f.isFile) return
+        var to = File(dir, "doc.notula.rusak")
+        if (to.exists()) to = File(dir, "doc.notula.rusak-${System.currentTimeMillis()}")
+        f.renameTo(to)
+    }
+
+    /** Rekaman yang ada di folder pustaka tetapi tidak termuat ([loaded] = yang termuat), mis. karena berkasnya rusak. */
+    fun unloaded(library: File, loaded: Set<String>): Set<String> = library.listFiles().orEmpty()
+        .filter { it.isDirectory && it.name !in loaded && (File(it, "doc.notula").exists() || File(it, "doc.notula.tmp").exists()) }
+        .mapTo(HashSet()) { it.name }
 
     /** Impor audio atau .notula; audio diubah ke WAV 16 kHz mono agar bisa diputar dan diproses. */
     fun import(src: File): Recording {
@@ -86,9 +116,5 @@ object Library {
             dir.deleteRecursively()
             throw e
         }
-    }
-
-    fun delete(rec: Recording) {
-        rec.dir.deleteRecursively()
     }
 }

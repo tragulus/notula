@@ -279,7 +279,8 @@ class RecordingService : Service() {
                 }
                 val complete = live.finish()
                 transcriber = null
-                needContinue = !complete && duration > 0
+                // 0.3.4: tidak dilanjutkan bila pengguna memilih Buang.
+                needContinue = !complete && duration > 0 && !db.trashDao().contains(id)
             }
             if (id > 0) {
                 db.recordingDao().getById(id)?.let { rec ->

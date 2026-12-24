@@ -91,7 +91,7 @@ class DebugTranscribeActivity : ComponentActivity() {
             runBlocking(Dispatchers.IO) {
                 container.database.recordingDao().observeAll().first()
                     .filter { it.title in titles }
-                    .forEach { container.recordings.delete(it) }
+                    .forEach { container.recordings.deleteForever(it) }
             }
             finish()
             return

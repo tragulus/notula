@@ -130,11 +130,13 @@ class SyncServer(
             val m = try { ch.recv() } catch (_: java.io.EOFException) { break }
             when (m.type) {
                 "manifest" -> {
-                    val items = SyncLogic.manifest(store)
+                    val listed = SyncLogic.manifest(store)
+                    val items = listed.items
                     ch.send(linkedMapOf(
                         "t" to "manifest",
                         "items" to items.values.map { SyncLogic.itemJson(it) },
                         "tombs" to store.book.tombstones(),
+                        "skip" to listed.skipped.toList(),
                         "jobs" to items.keys.mapNotNull { id -> store.jobState(id)?.let { id to it } }.toMap(),
                     ))
                 }
@@ -157,8 +159,12 @@ class SyncServer(
                 }
                 "del" -> {
                     val id = safeId(m.str("id")) ?: ""
-                    if (id.isNotEmpty() && store.read(id) != null) { store.delete(id); store.book.forget(id); changed++ }
-                    ch.send(linkedMapOf("t" to "ok"))
+                    val r = runCatching {
+                        if (id.isNotEmpty() && store.read(id) != null) { store.delete(id); store.book.forget(id); changed++ }
+                    }
+                    // 0.3.4: gagal menghapus tidak memutus sinkron; dicoba lagi di sinkron berikutnya.
+                    r.onFailure { log("hapus $id gagal: ${it.message}") }
+                    ch.send(if (r.isSuccess) linkedMapOf("t" to "ok") else linkedMapOf("t" to "err", "msg" to "Tidak bisa menghapus di ${deviceName()}"))
                 }
                 "fork" -> {
                     val newId = safeId(m.str("new")) ?: UUID.randomUUID().toString()

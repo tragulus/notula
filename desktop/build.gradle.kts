@@ -3,7 +3,7 @@ import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 
 // Versi komputer (Mac, Windows, Linux). Sejak 0.3.0 terpisah dari versi Android: rilis komputer bertag desktop-v<versi>
 // dan hanya terbit bila nilai ini berubah. Dibaca juga oleh build-mac.yml, build-windows.yml, build-linux.yml, rilis.yml.
-val notulaVersion = "0.3.1"
+val notulaVersion = "0.3.4"
 
 plugins {
     alias(libs.plugins.kotlin.jvm)

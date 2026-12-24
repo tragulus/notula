@@ -18,6 +18,7 @@ import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalNavigationDrawer
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.rememberCoroutineScope
@@ -70,6 +71,7 @@ import com.nousfercorp.triferNoter.ui.jobs.JobsScreen
 import com.nousfercorp.triferNoter.ui.process.ProcessModeActivity
 import com.nousfercorp.triferNoter.ui.search.SearchScreen
 import com.nousfercorp.triferNoter.ui.speakers.VoiceProfilesScreen
+import com.nousfercorp.triferNoter.ui.trash.TrashScreen
 
 class MainActivity : ComponentActivity() {
     // Notula 0.2.16: bahasa antarmuka pilihan untuk Android 12 ke bawah (13+ diatur Android sendiri).
@@ -423,6 +425,7 @@ class MainActivity : ComponentActivity() {
                             onRefineModelChange = container.settings::setRefineModel,
                             onOpenGlossary = { navController.navigate(ROUTE_GLOSSARY) { launchSingleTop = true } },
                             onOpenVoiceProfiles = { navController.navigate(ROUTE_PROFILES) { launchSingleTop = true } },
+                            onOpenTrash = { navController.navigate(ROUTE_TRASH) { launchSingleTop = true } },
                         )
                     }
                     composable(ROUTE_SEARCH) {
@@ -439,6 +442,10 @@ class MainActivity : ComponentActivity() {
                     composable(ROUTE_PROFILES) {
                         VoiceProfilesScreen(repo = container.notula, onBack = { navController.popBackStack() }, modifier = Modifier.fillMaxSize())
                     }
+                    // Notula 0.3.4: Sampah.
+                    composable(ROUTE_TRASH) {
+                        TrashScreen(repo = container.recordings, onBack = { navController.popBackStack() }, modifier = Modifier.fillMaxSize())
+                    }
                     composable(ROUTE_ABOUT) {
                         AboutScreen(onBack = { navController.popBackStack() }, modifier = Modifier.fillMaxSize())
                     }
@@ -449,6 +456,26 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                 }
+                }
+
+                // Notula 0.3.4: setelah Berhenti merekam. Rekaman sudah tersimpan; menutup dialog sama dengan Simpan.
+                val keepPrompt by RecordingController.keepPrompt.collectAsState()
+                keepPrompt?.let { id ->
+                    AlertDialog(
+                        onDismissRequest = { RecordingController.clearKeepPrompt() },
+                        title = { Text(stringResource(R.string.keep_title)) },
+                        text = { Text(stringResource(R.string.keep_body)) },
+                        confirmButton = {
+                            TextButton(onClick = { RecordingController.clearKeepPrompt() }) { Text(stringResource(R.string.keep_save)) }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = {
+                                RecordingController.clearKeepPrompt()
+                                container.appScope.launch { container.recordings.trash(id) }
+                                Toast.makeText(this@MainActivity, R.string.keep_discarded, Toast.LENGTH_LONG).show()
+                            }) { Text(stringResource(R.string.keep_discard), color = MaterialTheme.colorScheme.error) }
+                        },
+                    )
                 }
 
                 if (askBattery) {
@@ -515,5 +542,6 @@ class MainActivity : ComponentActivity() {
         const val ROUTE_GLOSSARY = "glossary"
         const val ROUTE_PROFILES = "profiles"
         const val ROUTE_JOBS = "jobs"
+        const val ROUTE_TRASH = "trash"
     }
 }

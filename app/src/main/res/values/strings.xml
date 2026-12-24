@@ -167,7 +167,7 @@
     <string name="detail_edit_title">Ubah teks transkrip</string>
     <string name="detail_edited">diedit</string>
     <string name="delete_title">Hapus catatan?</string>
-    <string name="delete_message">Rekaman audio dan transkrip akan dihapus permanen dari HP ini. Tindakan ini tidak dapat dibatalkan.</string>
+    <string name="delete_message">Rekaman dan transkrip dipindah ke Sampah (Pengaturan › Sampah) dan dihapus permanen setelah 30 hari. Setelah sinkron, rekaman ini juga masuk Sampah di komputer yang terpasang.</string>
 
     <!-- Status rekaman -->
     <string name="status_recording">Merekam</string>
@@ -188,7 +188,7 @@
     <string name="record_resume">Lanjut</string>
     <string name="record_stop">Selesai</string>
     <!-- Notula tahap 1 -->
-    <string name="record_finish_notes">Selesai &amp; buat notulensi</string>
+    <string name="record_stop_recording">Berhenti merekam</string>
     <string name="record_tool_photo">Foto</string>
     <string name="record_tool_location">Lokasi</string>
     <string name="record_tool_note">Catatan</string>
@@ -479,4 +479,22 @@
     <string name="sync_refine_here_need_model">Untuk Rapikan di HP, unduh dulu model Whisper di kartu Rapikan pada tab Sumber.</string>
     <string name="sync_refine_here_busy">Rapikan di HP bisa dipilih setelah proses lain di HP selesai.</string>
     <string name="sync_refine_here_unsupported">HP ini tidak mendukung Rapikan.</string>
+
+    <!-- Notula 0.3.4: Sampah dan pilihan setelah berhenti merekam -->
+    <string name="trash_title">Sampah</string>
+    <string name="settings_trash_sub">Rekaman yang dihapus dalam 30 hari terakhir</string>
+    <string name="trash_intro">Rekaman di sini dihapus permanen setelah 30 hari.</string>
+    <string name="trash_none">Sampah kosong.</string>
+    <string name="trash_empty_all">Kosongkan</string>
+    <string name="trash_restore">Kembalikan</string>
+    <string name="trash_days_left">%1$d hari lagi</string>
+    <string name="trash_forever">Hapus permanen</string>
+    <string name="trash_forever_title">Hapus permanen?</string>
+    <string name="trash_forever_one">\"%1$s\" tidak bisa dikembalikan lagi.</string>
+    <string name="trash_forever_many">%1$d rekaman tidak bisa dikembalikan lagi.</string>
+    <string name="keep_title">Simpan rekaman ini?</string>
+    <string name="keep_body">Rekaman sudah berhenti. Bila dibuang, rekaman masuk Sampah dan masih bisa dikembalikan selama 30 hari.</string>
+    <string name="keep_save">Simpan</string>
+    <string name="keep_discard">Buang</string>
+    <string name="keep_discarded">Dipindah ke Sampah</string>
 </resources>
