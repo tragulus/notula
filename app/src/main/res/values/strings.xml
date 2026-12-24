@@ -68,7 +68,7 @@
     <string name="model_failed">Unduhan gagal: %1$s</string>
     <string name="model_retry">Coba lagi</string>
     <string name="record_state_finalizing">MENYELESAIKAN…</string>
-    <string name="live_loading">Memuat model transkripsi…</string>
+    <string name="live_loading">Memuat model transkripsi… Suara sudah direkam, teksnya akan menyusul.</string>
     <string name="live_waiting">Mulai berbicara. Teks akan muncul di sini.</string>
     <string name="live_catching_up">Mengejar… (tertinggal %1$d detik)</string>
     <string name="live_no_model">Model transkripsi belum terpasang. Rekaman tetap tersimpan. Pasang model di Beranda untuk teks live.</string>
@@ -383,6 +383,7 @@
     <string name="settings_refine_medium">Cepat</string>
     <string name="settings_refine_turbo">Paling teliti</string>
     <string name="job_keep_open">Selama proses berjalan dan Notula terbuka, layar dibiarkan menyala agar HP tidak menghentikannya. Untuk meninggalkan HP, pakai Mode proses (layar gelap). Bila HP tetap menghentikan Notula, proses dilanjutkan dari titik terakhir saat Notula dibuka lagi.</string>
+    <string name="job_paused_recording">Dijeda selama merekam, dilanjutkan sesudahnya</string>
     <string name="job_waiting_other">Menunggu proses lain selesai</string>
     <string name="refine_model_hint_fast">Whisper medium. Disarankan: akurat dan cukup cepat.</string>
     <string name="refine_model_hint_slow">Whisper large-v3-turbo. Lebih teliti, sekitar 2 kali lebih lama daripada Cepat.</string>

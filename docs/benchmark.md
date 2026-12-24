@@ -259,3 +259,24 @@ cmake -S tools/bench/cpp -B b && cmake --build b --target notula_bench
 b/notula_bench requant turbo-q5_0.bin turbo-q8_0.bin q8_0
 b/notula_bench wav turbo-q8_0.bin 4 1 1500 klip/*.wav      # TANPA_PENJAGA=1 = perilaku 0.3.2
 ```
+
+## 10. Model live: bahasa, jeda panjang, dan waktu muat (0.3.5, 2026-12-24)
+
+**Belum diukur di HP.** Diukur di PC x86 (sherpa-onnx, 1 utas per proses) dengan model asli dan FLEURS Indonesia (test, kalimat unik).
+WER di sini lebih tinggi daripada §2 karena ucapannya lebih banyak dan angka yang ditulis dengan digit di acuan
+("150" vs "seratus lima puluh") dihitung salah.
+
+| Pengaturan | Ucapan 1–60 (1.166 kata) | Ucapan 61–160 (2.075 kata) | Gabungan |
+|---|---|---|---|
+| 0.3.4 | 15,01% | 17,98% | 16,9% |
+| Token non-Latin dikunci | 13,64% | – | – |
+| **Token non-Latin dikunci + konteks awal `<ID>` (0.3.5)** | **12,78%** | **17,35%** | **15,7%** |
+| Beam search 4 jalur | 17,75% | – | – |
+
+- Model multibahasa ini kadang menulis kata Indonesia dengan aksara lain ("ПРОФЕССОР ПАМЯЛО ФЕРГУСОН") dan kata itu dibuang
+  `LiveText`. `IndonesianModel` mengubah bias joiner dan satu baris embedding decoder di salinan berkas model.
+- Beam search lebih buruk dan lebih lambat, jadi tidak dipakai.
+- **Diam lama**: stream kosong dibuang tiap 10 dtk. Bila orang baru mulai bicara saat itu, awal ucapannya hilang. Tiruan
+  `StreamingAsr` di PC dengan jeda 8,5–11,5 dtk antar ucapan (810 kata): 14,6% → **12,5%** setelah 1 dtk audio terakhir
+  diumpankan ulang. Jeda sepanjang itu sengaja dipilih untuk memicu masalahnya.
+- **Muat model**: 4–6 dtk di PC, memori ±440 MB. Di HP dicatat di log proses mulai 0.3.5.

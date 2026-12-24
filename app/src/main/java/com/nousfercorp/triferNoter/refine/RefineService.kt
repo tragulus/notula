@@ -178,6 +178,8 @@ class RefineService : Service() {
         // STALL_TIMEOUT_MS menghentikan whisper lewat abort, lalu memberi pesan yang jelas.
         val lastProgressAt = AtomicLong(SystemClock.uptimeMillis())
         val stalled = AtomicBoolean(false)
+        // Notula 0.3.5: true = potongan yang sedang berjalan dihentikan karena pengguna mulai merekam; diulang nanti.
+        yielded = false
         val sleepWatch = ProcessLog.SleepWatch("rapikan")
         ProcessLog.log("rapikan", "proses id=$id mulai, utas maks=${WorkPower.heavyThreads}; ${WorkPower.cpuSummary()}")
         val watchdog = scope.launch {
@@ -196,6 +198,12 @@ class RefineService : Service() {
                     engine?.abort()
                     break
                 }
+                if (WorkPower.recordingActive) synchronized(yieldLock) {
+                    engine?.let {
+                        it.abort()
+                        yielded = true
+                    }
+                }
             }
         }
         try {
@@ -212,6 +220,7 @@ class RefineService : Service() {
             )
             if (!heldHeavy) throw CancellationException("dibatalkan saat menunggu")
             lastProgressAt.set(SystemClock.uptimeMillis())
+            yieldToRecording(id, lastProgressAt)
             check(WhisperSupport.isSupported) { getString(R.string.refine_error_unsupported) }
             val store = container.whisperModel
             check(store.isInstalled()) { getString(R.string.refine_error_no_model) }
@@ -235,6 +244,8 @@ class RefineService : Service() {
             val totalAudioMs = chunks.sumOf { (ChunkPlanner.framesToSamples(it.endFrame) - ChunkPlanner.framesToSamples(it.startFrame)) * 1000L / 16_000 }
             val modelId = container.settings.refineModel.value
             val loadStart = SystemClock.elapsedRealtime()
+            // Notula 0.3.5: beri tempat untuk model Rapikan (±0,8 GB).
+            com.nousfercorp.triferNoter.asr.LiveModel.release("Rapikan")
             val rebuilt = if (store.needsFastBuild()) rebuildModel(store, id, modelId, lastProgressAt) else false
             if (id in cancelled) throw CancellationException("dibatalkan saat model dibuat ulang")
             val whisper = withContext(Dispatchers.IO) {
@@ -296,30 +307,46 @@ class RefineService : Service() {
                     // Whisper kadang melewatkan kalimat (awal, tengah, atau akhir) pada jendela berisi beberapa
                     // kalimat. Setelah satu potongan diproses, cari suara yang belum punya segmen (dari energi
                     // audio) dan proses ulang celahnya sebagai potongan kecil.
-                    val covered = ArrayList<LongRange>()
-                    val chunkMs = startSample * 1000L / 16_000
-                    val prompt = RefinePrompt.build(live, chunkMs, chunkMs + n * 1000L / 16_000, mode)
-                    // Notula 0.2.8: potongan yang praktis senyap dilewati (Whisper hanya berhalusinasi di sana).
-                    val hasSpeech = ChunkPlanner.countSpeechFrames(mask, c.startFrame, c.endFrame) >= MIN_SPEECH_FRAMES
-                    val chunkT0 = SystemClock.elapsedRealtime()
-                    if (hasSpeech) runRange(raf, whisper, id, mask, startSample, startSample + n, covered, fresh, "chunk ${i + 1}/${chunks.size}", prompt, liveSpans)
-                    lastProgressAt.set(SystemClock.uptimeMillis())
-                    val tried = HashSet<Pair<Int, Int>>()
-                    for (pass in 1..(if (hasSpeech) MAX_GAP_PASSES else 0)) {
-                        if (id in cancelled) break
-                        val gaps = ChunkPlanner.findGaps(mask, c.startFrame, c.endFrame, covered)
-                            .filter { tried.add(it.startFrame to it.endFrame) }
-                        if (gaps.isEmpty()) break
-                        for (g in gaps) {
-                            if (id in cancelled) break
-                            val gs = ChunkPlanner.framesToSamples(g.startFrame)
-                            val ge = ChunkPlanner.framesToSamples(g.endFrame)
-                            val gMs = gs * 1000L / 16_000
-                            val gPrompt = RefinePrompt.build(live, gMs, ge * 1000L / 16_000, mode)
-                            runRange(raf, whisper, id, mask, gs, ge, covered, fresh, "celah ${g.startFrame * 0.02f}s", gPrompt, liveSpans)
-                            lastProgressAt.set(SystemClock.uptimeMillis())
+                    val keep = fresh.size
+                    var chunkT0 = SystemClock.elapsedRealtime()
+                    do {
+                        while (fresh.size > keep) fresh.removeAt(fresh.lastIndex)
+                        if (WorkPower.recordingActive) {
+                            withContext(Dispatchers.IO) { saveCheckpoint(id, chunks.size, i, fresh, RefineExtra.encode(null, range)) }
                         }
-                    }
+                        yieldToRecording(id, lastProgressAt)
+                        synchronized(yieldLock) {
+                            if (yielded) {
+                                yielded = false
+                                whisper.clearAbort()
+                            }
+                        }
+                        if (id in cancelled) break
+                        val covered = ArrayList<LongRange>()
+                        val chunkMs = startSample * 1000L / 16_000
+                        val prompt = RefinePrompt.build(live, chunkMs, chunkMs + n * 1000L / 16_000, mode)
+                        // Notula 0.2.8: potongan yang praktis senyap dilewati (Whisper hanya berhalusinasi di sana).
+                        val hasSpeech = ChunkPlanner.countSpeechFrames(mask, c.startFrame, c.endFrame) >= MIN_SPEECH_FRAMES
+                        chunkT0 = SystemClock.elapsedRealtime()
+                        if (hasSpeech) runRange(raf, whisper, id, mask, startSample, startSample + n, covered, fresh, "chunk ${i + 1}/${chunks.size}", prompt, liveSpans)
+                        lastProgressAt.set(SystemClock.uptimeMillis())
+                        val tried = HashSet<Pair<Int, Int>>()
+                        for (pass in 1..(if (hasSpeech) MAX_GAP_PASSES else 0)) {
+                            if (id in cancelled || yielded) break
+                            val gaps = ChunkPlanner.findGaps(mask, c.startFrame, c.endFrame, covered)
+                                .filter { tried.add(it.startFrame to it.endFrame) }
+                            if (gaps.isEmpty()) break
+                            for (g in gaps) {
+                                if (id in cancelled || yielded) break
+                                val gs = ChunkPlanner.framesToSamples(g.startFrame)
+                                val ge = ChunkPlanner.framesToSamples(g.endFrame)
+                                val gMs = gs * 1000L / 16_000
+                                val gPrompt = RefinePrompt.build(live, gMs, ge * 1000L / 16_000, mode)
+                                runRange(raf, whisper, id, mask, gs, ge, covered, fresh, "celah ${g.startFrame * 0.02f}s", gPrompt, liveSpans)
+                                lastProgressAt.set(SystemClock.uptimeMillis())
+                            }
+                        }
+                    } while (yielded)
                     if (id in cancelled) abortedByUser = true
                     if (abortedByUser) break
                     // Kecepatan per audio unik (termasuk pengisian celah) untuk perkiraan sisa waktu.
@@ -416,6 +443,18 @@ class RefineService : Service() {
         }
     }
 
+    private val yieldLock = Any()
+    @Volatile private var yielded = false
+
+    private suspend fun yieldToRecording(id: Long, lastProgressAt: AtomicLong) = WorkPower.yieldToRecording(
+        onWaiting = {
+            ProcessLog.log("rapikan", "id=$id dijeda selama merekam")
+            notify(buildNotification(getString(R.string.job_paused_recording), -1, id))
+        },
+        onTick = { lastProgressAt.set(SystemClock.uptimeMillis()) },
+        cancelled = { id in cancelled || ImportController.isCancelled(id) },
+    )
+
     /**
      * Notula 0.3.3: sekali per model, ubah unduhan q5_0 menjadi q8_0 sebelum dipakai. Gagal (mis. ruang simpan kurang)
      * tidak menghentikan Rapikan: unduhan asli tetap dipakai.
@@ -469,6 +508,7 @@ class RefineService : Service() {
         val threads = tuner?.next() ?: WorkPower.heavyThreads
         val t0 = SystemClock.elapsedRealtime()
         val segs = withContext(whisperDispatcher) { whisper.transcribe(part, len, audioCtx, prompt, threads) }
+        if (yielded) return 0 // dihentikan di tengah; potongan ini diulang dari awal
         val procMs = SystemClock.elapsedRealtime() - t0
         val audioMs = len * 1000L / 16_000
         meter?.add(audioMs, procMs)

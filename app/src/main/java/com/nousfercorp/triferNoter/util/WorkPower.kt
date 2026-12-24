@@ -5,6 +5,8 @@ import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.PowerManager
 import android.os.Process
+import com.nousfercorp.triferNoter.recording.Phase
+import com.nousfercorp.triferNoter.recording.RecordingController
 import kotlinx.coroutines.ExecutorCoroutineDispatcher
 import kotlinx.coroutines.asCoroutineDispatcher
 import java.io.File
@@ -104,6 +106,24 @@ object WorkPower {
             delay(500)
         }
         return true
+    }
+
+    /** Notula 0.3.5: sedang merekam (termasuk dijeda) atau menyelesaikan teksnya. */
+    val recordingActive: Boolean get() = RecordingController.state.value.phase != Phase.IDLE
+
+    /**
+     * Notula 0.3.5: proses latar berhenti sementara selama merekam. Dulu Rapikan rekaman sebelumnya tetap memakai semua
+     * inti cepat, sehingga model live lama dimuat dan teks live tertinggal. [onWaiting] dipanggil sekali bila perlu
+     * menunggu, [onTick] tiap setengah detik (menunggu bukan macet).
+     */
+    suspend fun yieldToRecording(onWaiting: () -> Unit = {}, onTick: () -> Unit = {}, cancelled: () -> Boolean) {
+        if (!recordingActive) return
+        onWaiting()
+        while (recordingActive && !cancelled()) {
+            onTick()
+            delay(500)
+        }
+        onTick()
     }
 
     fun releaseHeavy() {

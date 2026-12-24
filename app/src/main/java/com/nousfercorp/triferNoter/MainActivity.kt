@@ -34,6 +34,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -46,6 +48,7 @@ import com.nousfercorp.triferNoter.ui.detail.DetailViewModel
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.nousfercorp.triferNoter.ai.AiPrefs
+import com.nousfercorp.triferNoter.asr.LiveModel
 import com.nousfercorp.triferNoter.asr.ModelState
 import com.nousfercorp.triferNoter.ui.send.SendToAiScreen
 import com.nousfercorp.triferNoter.importer.ImportController
@@ -93,6 +96,22 @@ class MainActivity : ComponentActivity() {
                     kotlinx.coroutines.delay(2_000)
                     com.nousfercorp.triferNoter.sync.PhoneSync.syncNow(applicationContext, quiet = true)
                     kotlinx.coroutines.delay(5 * 60_000L)
+                }
+            }
+        }
+        // Notula 0.3.5: siapkan model live saat app tampil dan tidak ada proses lain, supaya teks cepat muncul
+        // ketika mulai merekam. Dilepas 2 menit setelah app ditinggalkan.
+        lifecycleScope.launch {
+            repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+                LiveModel.cancelLateRelease()
+                try {
+                    combine(container.modelStore.state, ImportController.progress) { m, jobs ->
+                        m is ModelState.Ready && jobs.isEmpty()
+                    }.distinctUntilChanged().collect { ready ->
+                        if (ready) LiveModel.preload(applicationContext, container.modelStore)
+                    }
+                } finally {
+                    LiveModel.releaseLater()
                 }
             }
         }

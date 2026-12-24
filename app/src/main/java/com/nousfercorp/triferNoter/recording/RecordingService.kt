@@ -158,7 +158,9 @@ class RecordingService : Service() {
             // Transkrip live berjalan di thread terpisah; perekaman tidak pernah menunggunya.
             val store = (application as NoterApp).container.modelStore
             if (store.isInstalled()) {
-                transcriber = LiveTranscriber(store.dir, recordingId, db, scope).also { it.start() }
+                transcriber = LiveTranscriber(store.dir, recordingId, db, scope) {
+                    com.nousfercorp.triferNoter.util.ProcessLog.briefState(this)
+                }.also { it.start() }
             } else {
                 RecordingController.update { it.copy(liveStatus = LiveStatus.OFF_NO_MODEL) }
             }

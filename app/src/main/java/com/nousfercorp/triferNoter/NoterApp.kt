@@ -1,6 +1,7 @@
 package com.nousfercorp.triferNoter
 
 import android.app.Application
+import com.nousfercorp.triferNoter.asr.LiveModel
 import com.nousfercorp.triferNoter.asr.ModelStore
 import com.nousfercorp.triferNoter.asr.WhisperModelStore
 import com.nousfercorp.triferNoter.asr.WhisperVariant
@@ -61,10 +62,13 @@ class NoterApp : Application() {
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
         com.nousfercorp.triferNoter.util.ProcessLog.log("app", "onTrimMemory level=$level")
+        // Notula 0.3.5: di bawah UI_HIDDEN = memori HP menipis saat tampil; di atasnya = Notula lama ditinggal.
+        if (level >= TRIM_MEMORY_RUNNING_LOW && level != TRIM_MEMORY_UI_HIDDEN) LiveModel.release("memori, level=$level")
     }
 
     override fun onLowMemory() {
         super.onLowMemory()
         com.nousfercorp.triferNoter.util.ProcessLog.log("app", "onLowMemory")
+        LiveModel.release("memori HP habis")
     }
 }

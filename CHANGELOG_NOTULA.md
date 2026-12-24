@@ -5,6 +5,20 @@ Nousfercorp (rilis 1.3, lisensi Apache-2.0). Lisensi dan atribusi asli dipertaha
 lihat `LICENSE`, `NOTICE`, dan layar Tentang/kredit di dalam aplikasi. Berkas ini mencatat
 perubahan yang dibuat di fork ini, sesuai ketentuan Apache License 2.0.
 
+## 0.3.5 — Teks live lebih cepat muncul dan lebih teliti (24 Desember 2026)
+
+Versi HP 0.3.5 (versionCode 29). Komputer tidak berubah. Belum diuji di HP sungguhan.
+
+- Model transkripsi live disiapkan saat Notula dibuka dan dipakai lagi oleh rekaman berikutnya. Sebelumnya dimuat ulang
+  (±340 MB) tiap kali tombol rekam ditekan. Memorinya dilepas 2 menit setelah Notula ditinggalkan, saat memori HP
+  menipis, atau saat Rapikan berjalan.
+- Rapikan, Kenali pembicara, dan transkripsi impor dijeda selama merekam, lalu dilanjutkan sendiri. Sebelumnya semuanya
+  berebut prosesor dengan teks live.
+- Model live dikunci ke bahasa Indonesia dan huruf Latin. Kata yang tadinya ditulis dengan aksara lain lalu hilang kini
+  ikut tertulis. Kesalahan kata pada 160 ucapan uji: 16,9% menjadi 15,7% (docs/benchmark.md §10).
+- Awal ucapan setelah diam lama (±10 detik) tidak lagi hilang.
+- Log proses mencatat lama muat model, waktu teks pertama, dan kapan teks tertinggal.
+
 ## 0.3.4 — Sampah, tombol Berhenti merekam, dan sinkron yang lebih aman (24 Desember 2026)
 
 Versi HP 0.3.4 (versionCode 28) dan versi komputer 0.3.4 (Mac, Windows, Linux; nomor komputer melompat dari 0.3.1 supaya

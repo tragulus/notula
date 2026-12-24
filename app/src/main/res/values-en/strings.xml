@@ -65,7 +65,7 @@
     <string name="model_failed">Download failed: %1$s</string>
     <string name="model_retry">Try again</string>
     <string name="record_state_finalizing">FINISHING…</string>
-    <string name="live_loading">Loading the transcription model…</string>
+    <string name="live_loading">Loading the transcription model… Audio is already being recorded, the text will catch up.</string>
     <string name="live_waiting">Start speaking. Text will appear here.</string>
     <string name="live_catching_up">Catching up… (%1$d seconds behind)</string>
     <string name="live_no_model">The transcription model is not installed. The recording is still saved. Install the model on Home for live text.</string>
@@ -351,6 +351,7 @@
     <string name="settings_refine_medium">Fast</string>
     <string name="settings_refine_turbo">Most accurate</string>
     <string name="job_keep_open">While a job runs and Notula is open, the screen stays on so the phone does not stop it. To leave the phone, use Process mode (dark screen). If the phone still stops Notula, the job resumes from the last point when Notula opens again.</string>
+    <string name="job_paused_recording">Paused while recording, continues afterwards</string>
     <string name="job_waiting_other">Waiting for another job to finish</string>
     <string name="refine_model_hint_fast">Whisper medium. Recommended: accurate and fast enough.</string>
     <string name="refine_model_hint_slow">Whisper large-v3-turbo. More accurate, takes about twice as long as Fast.</string>
