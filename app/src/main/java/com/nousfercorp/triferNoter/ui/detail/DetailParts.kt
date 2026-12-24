@@ -18,7 +18,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -46,7 +45,12 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.background
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.semantics.Role
 import com.nousfercorp.triferNoter.R
+import com.nousfercorp.triferNoter.ui.components.AppProgress
 import com.nousfercorp.triferNoter.asr.ModelState
 import com.nousfercorp.triferNoter.data.db.ActionItem
 import com.nousfercorp.triferNoter.data.db.FieldKind
@@ -69,7 +73,7 @@ fun FieldNoteRow(note: FieldNote, onSeek: () -> Unit, onDelete: () -> Unit) {
     val context = LocalContext.current
     val kind = runCatching { FieldKind.valueOf(note.kind) }.getOrNull()
     Row(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp),
+        modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.Top,
     ) {
@@ -147,27 +151,44 @@ fun FieldNoteRow(note: FieldNote, onSeek: () -> Unit, onDelete: () -> Unit) {
     }
 }
 
-/** Tombol kecil mode lapangan di bawah pemutar (menempel pada posisi pemutar). */
+/** Alat di tab Transkrip yang membuka kartu sendiri. */
+enum class DetailTool { REFINE, SPEAKERS, COMPUTER }
+
+/** Satu baris alat yang bisa digeser: Rapikan, Pembicara, Komputer (bila dipasangkan), lalu alat lapangan. */
 @Composable
-fun FieldToolRow(onPhoto: () -> Unit, onLocation: () -> Unit, onNote: () -> Unit) {
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        listOf(
-            Triple(R.drawable.ic_foto, R.string.record_tool_photo, onPhoto),
-            Triple(R.drawable.ic_lokasi, R.string.record_tool_location, onLocation),
-            Triple(R.drawable.ic_catatan, R.string.record_tool_note, onNote),
-        ).forEach { (icon, label, action) ->
-            // Notula 0.2.2: padding kecil agar label "Lokasi" dan "Catatan" muat (sebelumnya terpotong habis).
-            OutlinedButton(
-                onClick = action,
-                shape = RoundedCornerShape(50),
-                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
-                modifier = Modifier.weight(1f),
-            ) {
-                Icon(painterResource(icon), contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(Modifier.width(4.dp))
-                Text(stringResource(label), style = MaterialTheme.typography.labelMedium, maxLines = 1, softWrap = false)
-            }
-        }
+fun DetailToolRow(
+    open: DetailTool?,
+    onOpen: (DetailTool) -> Unit,
+    speakers: Boolean,
+    computer: Boolean,
+    onPhoto: () -> Unit,
+    onLocation: () -> Unit,
+    onNote: () -> Unit,
+) {
+    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ToolChip(R.drawable.ic_proses, stringResource(R.string.sync_process_refine), open == DetailTool.REFINE) { onOpen(DetailTool.REFINE) }
+        if (speakers) ToolChip(R.drawable.ic_rekam, stringResource(R.string.speakers_title), open == DetailTool.SPEAKERS) { onOpen(DetailTool.SPEAKERS) }
+        if (computer) ToolChip(R.drawable.ic_kirim_ke_ai, stringResource(R.string.detail_tool_computer), open == DetailTool.COMPUTER) { onOpen(DetailTool.COMPUTER) }
+        ToolChip(R.drawable.ic_foto, stringResource(R.string.record_tool_photo), onClick = onPhoto)
+        ToolChip(R.drawable.ic_lokasi, stringResource(R.string.record_tool_location), onClick = onLocation)
+        ToolChip(R.drawable.ic_catatan, stringResource(R.string.record_tool_note), onClick = onNote)
+    }
+}
+
+/** Kapsul kecil berikon; gelap saat [selected] (kartunya sedang terbuka). */
+@Composable
+fun ToolChip(icon: Int, label: String, selected: Boolean = false, onClick: () -> Unit) {
+    val ink = if (selected) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.onSurface
+    Row(
+        Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(50))
+            .background(if (selected) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.surfaceVariant)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Icon(painterResource(icon), contentDescription = null, tint = ink, modifier = Modifier.size(17.dp))
+        Text(label, style = MaterialTheme.typography.labelLarge, color = ink, maxLines = 1, softWrap = false)
     }
 }
 
@@ -189,7 +210,7 @@ fun SpeakerCard(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             when (state) {
-                is ModelState.Ready -> FilledTonalButton(onClick = onRun, enabled = canRun, shape = RoundedCornerShape(50)) {
+                is ModelState.Ready -> Button(onClick = onRun, enabled = canRun, shape = RoundedCornerShape(50)) {
                     Text(stringResource(if (hasLabels) R.string.speakers_rerun else R.string.speakers_run))
                 }
                 is ModelState.Downloading -> {
@@ -197,12 +218,7 @@ fun SpeakerCard(
                         stringResource(R.string.refine_model_downloading, (state.fraction * 100).toInt()),
                         style = MaterialTheme.typography.bodyMedium,
                     )
-                    LinearProgressIndicator(
-                        progress = { state.fraction },
-                        modifier = Modifier.fillMaxWidth(),
-                        color = MaterialTheme.colorScheme.onBackground,
-                        trackColor = MaterialTheme.colorScheme.outlineVariant,
-                    )
+                    AppProgress(state.fraction)
                 }
                 is ModelState.Failed -> {
                     Text(stringResource(R.string.model_failed, state.message), color = MaterialTheme.colorScheme.error)

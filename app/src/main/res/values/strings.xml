@@ -120,6 +120,8 @@
     <string name="action_delete">Hapus</string>
     <string name="action_cancel">Batal</string>
     <string name="action_save">Simpan</string>
+    <string name="action_more">Lainnya</string>
+    <string name="detail_tool_computer">Komputer</string>
     <string name="detail_edit">Ubah teks</string>
     <string name="detail_send_ai">Kirim ke AI</string>
 
@@ -476,7 +478,7 @@
     <string name="sync_process_body_choice">Pilih tempat memproses. Di HP berjalan tanpa jaringan; di %1$s biasanya lebih cepat, hasilnya kembali ke HP lewat sinkron.</string>
     <string name="sync_process_on_phone">Di HP</string>
     <string name="sync_process_on_desk">Di %1$s</string>
-    <string name="sync_refine_here_need_model">Untuk Rapikan di HP, unduh dulu model Whisper di kartu Rapikan pada tab Sumber.</string>
+    <string name="sync_refine_here_need_model">Untuk Rapikan di HP, unduh dulu model Whisper lewat Rapikan di tab Transkrip.</string>
     <string name="sync_refine_here_busy">Rapikan di HP bisa dipilih setelah proses lain di HP selesai.</string>
     <string name="sync_refine_here_unsupported">HP ini tidak mendukung Rapikan.</string>
 

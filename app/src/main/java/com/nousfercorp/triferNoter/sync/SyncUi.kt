@@ -146,7 +146,7 @@ fun ComputerProcessCard(
     var reply by remember { mutableStateOf("") }
     val remote = remember(st.lastSync, st.running) { PhoneSync.remoteJob(context, recordingId) }
     Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurface),
         shape = RoundedCornerShape(16.dp),
         modifier = Modifier.fillMaxWidth(),
     ) {

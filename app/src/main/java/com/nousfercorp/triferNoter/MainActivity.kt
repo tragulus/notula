@@ -305,7 +305,6 @@ class MainActivity : ComponentActivity() {
                             onBack = { navController.popBackStack() },
                             onOpenDrawer = ::openDrawer,
                             onRecordClick = ::recordClick,
-                            onImportClick = ::importClick,
                             whisperState = whisperState,
                             onDownloadWhisper = { container.appScope.launch { activeWhisper.download() } },
                             onRefine = {
@@ -322,10 +321,6 @@ class MainActivity : ComponentActivity() {
                                 offerProcessMode = true
                             },
                             refineModel = refineModel,
-                            installedRefineModels = buildSet {
-                                if (mediumState is ModelState.Ready) add("medium")
-                                if (turboState is ModelState.Ready) add("turbo")
-                            },
                             onRefineModelChange = container.settings::setRefineModel,
                             onContinueTranscript = { ImportService.continueTranscript(this@MainActivity, id) },
                             onRefineRange = { r ->

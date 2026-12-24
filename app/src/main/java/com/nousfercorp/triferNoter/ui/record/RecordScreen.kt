@@ -10,22 +10,28 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -45,10 +51,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nousfercorp.triferNoter.R
@@ -62,13 +68,11 @@ import com.nousfercorp.triferNoter.ui.theme.TriferTheme
 import com.nousfercorp.triferNoter.util.formatClock
 import kotlin.math.sqrt
 import kotlinx.coroutines.launch
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.ui.draw.clip
-import com.nousfercorp.triferNoter.ui.components.dashedOutline
 
 /** Jumlah batang gelombang yang ditampilkan (≈ beberapa detik terakhir). */
 const val WAVE_BARS = 48
@@ -160,160 +164,155 @@ fun RecordContent(
         animationSpec = infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "dotAlpha",
     )
 
-    Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .padding(horizontal = 24.dp, vertical = 16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Spacer(Modifier.height(16.dp))
+    val active = recording || paused
 
-            // Status: teks polos dengan titik merah berkedip saat merekam.
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Box(Modifier.size(9.dp).alpha(if (recording) pulse else 1f).background(accent, CircleShape))
-                Text(
-                    text = when (state.phase) {
-                        Phase.RECORDING -> stringResource(R.string.record_state_recording)
-                        Phase.PAUSED -> stringResource(R.string.record_state_paused)
-                        Phase.FINALIZING -> stringResource(R.string.record_state_finalizing)
-                        Phase.IDLE -> stringResource(R.string.record_starting)
-                    },
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (recording) extra.recording else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-
-            Spacer(Modifier.height(24.dp))
-
+    val status: @Composable () -> Unit = {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Box(Modifier.size(9.dp).alpha(if (recording) pulse else 1f).background(accent, CircleShape))
             Text(
-                text = formatClock(state.elapsedMs),
-                fontSize = 56.sp,
-                fontWeight = FontWeight.Light,
-                fontFamily = FontFamily.Monospace,
-                color = MaterialTheme.colorScheme.onBackground,
+                text = when (state.phase) {
+                    Phase.RECORDING -> stringResource(R.string.record_state_recording)
+                    Phase.PAUSED -> stringResource(R.string.record_state_paused)
+                    Phase.FINALIZING -> stringResource(R.string.record_state_finalizing)
+                    Phase.IDLE -> stringResource(R.string.record_starting)
+                },
+                style = MaterialTheme.typography.labelMedium,
+                color = if (recording) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Text(
-                text = stringResource(
-                    R.string.record_remaining,
-                    formatClock(RecordingLimits.remainingMs(state.elapsedMs)),
+        }
+    }
+    val clock: @Composable (Boolean) -> Unit = { small ->
+        Text(
+            text = formatClock(state.elapsedMs),
+            fontSize = if (small) 38.sp else 52.sp,
+            lineHeight = if (small) 44.sp else 60.sp,
+            fontWeight = FontWeight.Light,
+            maxLines = 1,
+            softWrap = false,
+            // Angka selebar sama supaya timer tidak bergoyang tiap detik.
+            style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum"),
+            color = MaterialTheme.colorScheme.onBackground,
+        )
+        Text(
+            text = stringResource(R.string.record_remaining, formatClock(RecordingLimits.remainingMs(state.elapsedMs))),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+    val wave: @Composable (Dp) -> Unit = { h ->
+        Waveform(levels = levels, active = recording, color = MaterialTheme.colorScheme.onBackground, modifier = Modifier.fillMaxWidth().height(h))
+    }
+    val notices: @Composable () -> Unit = {
+        if (state.nearLimit) {
+            NoticeCard(
+                text = stringResource(R.string.record_near_limit, (RecordingLimits.remainingMs(state.elapsedMs) / 60_000).toInt()),
+                container = extra.processingContainer,
+                content = extra.onProcessingContainer,
+            )
+        }
+        if (paused && state.pausedBySystem) {
+            NoticeCard(
+                text = stringResource(R.string.record_paused_system),
+                container = MaterialTheme.colorScheme.secondaryContainer,
+                content = MaterialTheme.colorScheme.onSecondaryContainer,
+            )
+        }
+        if (state.micSilenced && active) {
+            NoticeCard(
+                text = stringResource(R.string.record_mic_silenced),
+                container = MaterialTheme.colorScheme.errorContainer,
+                content = MaterialTheme.colorScheme.onErrorContainer,
+            )
+        }
+    }
+    // Alat saat merekam: mode lapangan (foto, lokasi, catatan) dan penanda.
+    val tools: @Composable () -> Unit = {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            ToolButton(R.drawable.ic_foto, stringResource(R.string.record_tool_photo), active && onPhoto != null, { onPhoto?.invoke() }, Modifier.weight(1f))
+            ToolButton(R.drawable.ic_lokasi, stringResource(R.string.record_tool_location), active && onLocation != null, { onLocation?.invoke() }, Modifier.weight(1f))
+            ToolButton(R.drawable.ic_catatan, stringResource(R.string.record_tool_note), active && onNote != null, { onNote?.invoke() }, Modifier.weight(1f))
+            ToolButton(R.drawable.ic_penanda, stringResource(R.string.record_bookmark), active, onBookmark, Modifier.weight(1f), count = state.bookmarkCount)
+        }
+    }
+    // Merah hanya untuk merekam: tombol jeda netral, dan berubah merah saat dijeda (ketuk untuk lanjut merekam).
+    val controls: @Composable (Dp) -> Unit = { size ->
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+            FilledIconButton(
+                onClick = onPauseResume,
+                enabled = active,
+                modifier = Modifier.size(size),
+                colors = IconButtonDefaults.filledIconButtonColors(
+                    containerColor = if (paused) extra.recording else MaterialTheme.colorScheme.surfaceVariant,
+                    contentColor = if (paused) extra.onRecording else MaterialTheme.colorScheme.onSurface,
                 ),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-
-            Spacer(Modifier.height(20.dp))
-            Waveform(
-                levels = levels,
-                active = recording,
-                color = MaterialTheme.colorScheme.onBackground,
-                modifier = Modifier.fillMaxWidth().height(56.dp),
-            )
-            Spacer(Modifier.height(20.dp))
-
-            if (state.nearLimit) {
-                NoticeCard(
-                    text = stringResource(
-                        R.string.record_near_limit,
-                        (RecordingLimits.remainingMs(state.elapsedMs) / 60_000).toInt(),
-                    ),
-                    container = extra.processingContainer,
-                    content = extra.onProcessingContainer,
-                )
-                Spacer(Modifier.height(12.dp))
-            }
-            if (paused && state.pausedBySystem) {
-                NoticeCard(
-                    text = stringResource(R.string.record_paused_system),
-                    container = MaterialTheme.colorScheme.secondaryContainer,
-                    content = MaterialTheme.colorScheme.onSecondaryContainer,
-                )
-                Spacer(Modifier.height(12.dp))
-            }
-
-            if (state.micSilenced && (recording || paused)) {
-                NoticeCard(
-                    text = stringResource(R.string.record_mic_silenced),
-                    container = MaterialTheme.colorScheme.errorContainer,
-                    content = MaterialTheme.colorScheme.onErrorContainer,
-                )
-                Spacer(Modifier.height(12.dp))
-            }
-
-            LiveTranscriptCard(state = state, lines = lines, modifier = Modifier.fillMaxWidth().weight(1f))
-
-            Spacer(Modifier.height(16.dp))
-
-            // Alat saat merekam: mode lapangan (foto, lokasi, catatan) dan penanda.
-            val active = recording || paused
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                ToolButton(R.drawable.ic_foto, stringResource(R.string.record_tool_photo), enabled = active && onPhoto != null, placeholder = onPhoto == null, onClick = { onPhoto?.invoke() }, modifier = Modifier.weight(1f))
-                ToolButton(R.drawable.ic_lokasi, stringResource(R.string.record_tool_location), enabled = active && onLocation != null, placeholder = onLocation == null, onClick = { onLocation?.invoke() }, modifier = Modifier.weight(1f))
-                ToolButton(R.drawable.ic_catatan, stringResource(R.string.record_tool_note), enabled = active && onNote != null, placeholder = onNote == null, onClick = { onNote?.invoke() }, modifier = Modifier.weight(1f))
-                ToolButton(
-                    R.drawable.ic_penanda,
-                    stringResource(R.string.record_bookmark) + if (state.bookmarkCount > 0) " · ${state.bookmarkCount}" else "",
-                    enabled = recording || paused,
-                    placeholder = false,
-                    onClick = onBookmark,
-                    modifier = Modifier.weight(1f),
+                Icon(
+                    painterResource(if (paused) R.drawable.ic_rekam else R.drawable.ic_jeda),
+                    contentDescription = stringResource(if (paused) R.string.record_resume else R.string.record_pause),
+                    modifier = Modifier.size(26.dp),
                 )
             }
-            if (onPhoto == null) {
-                Text(
-                    stringResource(R.string.record_tools_soon),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth().padding(top = 6.dp),
-                )
-            }
-
-            Spacer(Modifier.height(16.dp))
-
-            // Tombol jeda/lanjut merah besar dan tombol selesai hitam berbentuk pil.
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-                verticalAlignment = Alignment.CenterVertically,
+            Button(
+                onClick = onStop,
+                enabled = active,
+                shape = RoundedCornerShape(50),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.onBackground,
+                    contentColor = MaterialTheme.colorScheme.background,
+                ),
+                modifier = Modifier.weight(1f).height(size),
             ) {
-                FilledIconButton(
-                    onClick = onPauseResume,
-                    enabled = recording || paused,
-                    modifier = Modifier.size(72.dp),
-                    colors = IconButtonDefaults.filledIconButtonColors(
-                        containerColor = extra.recording,
-                        contentColor = extra.onRecording,
-                    ),
-                ) {
-                    Icon(
-                        painterResource(if (paused) R.drawable.ic_rekam else R.drawable.ic_jeda),
-                        contentDescription = stringResource(if (paused) R.string.record_resume else R.string.record_pause),
-                        modifier = Modifier.size(28.dp),
-                    )
+                Icon(painterResource(R.drawable.ic_stop), contentDescription = null, modifier = Modifier.size(20.dp))
+                Spacer(Modifier.width(8.dp))
+                Text(stringResource(R.string.record_stop_recording), maxLines = 1)
+            }
+        }
+    }
+
+    Surface(modifier = modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
+        BoxWithConstraints(Modifier.fillMaxSize().safeDrawingPadding()) {
+            if (maxWidth > maxHeight && maxHeight < 480.dp) {
+                // HP dimiringkan: kendali di kiri, transkrip di kanan, supaya tombol tidak terjepit.
+                Row(Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                    Column(Modifier.weight(0.45f).fillMaxHeight(), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Column(
+                            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            status()
+                            clock(true)
+                            wave(32.dp)
+                            tools()
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        controls(52.dp)
+                    }
+                    Column(Modifier.weight(0.55f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        notices()
+                        LiveTranscriptCard(state = state, lines = lines, modifier = Modifier.fillMaxWidth().weight(1f))
+                    }
                 }
-                Button(
-                    onClick = onStop,
-                    enabled = recording || paused,
-                    shape = RoundedCornerShape(50),
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = MaterialTheme.colorScheme.onBackground,
-                        contentColor = MaterialTheme.colorScheme.background,
-                    ),
-                    modifier = Modifier.weight(1f).height(52.dp),
+            } else {
+                Column(
+                    Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
-                    Text(stringResource(R.string.record_stop_recording), fontWeight = FontWeight.SemiBold)
+                    Spacer(Modifier.height(8.dp))
+                    status()
+                    Spacer(Modifier.height(8.dp))
+                    clock(false)
+                    Spacer(Modifier.height(14.dp))
+                    wave(44.dp)
+                    Spacer(Modifier.height(16.dp))
+                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) { notices() }
+                    LiveTranscriptCard(state = state, lines = lines, modifier = Modifier.fillMaxWidth().padding(top = 8.dp).weight(1f))
+                    Spacer(Modifier.height(12.dp))
+                    tools()
+                    Spacer(Modifier.height(12.dp))
+                    controls(60.dp)
                 }
             }
-            Spacer(Modifier.height(8.dp))
         }
     }
 }
@@ -401,31 +400,32 @@ private fun LiveTranscriptCard(state: RecState, lines: List<String>, modifier: M
     }
 }
 
-/** Tombol alat kecil di layar rekam; garis putus-putus bila fiturnya belum aktif. */
+/** Tombol alat kecil di layar rekam; [count] tampil sebagai angka di samping ikon. */
 @Composable
 private fun ToolButton(
     icon: Int,
     label: String,
     enabled: Boolean,
-    placeholder: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    count: Int = 0,
 ) {
-    val shape = RoundedCornerShape(12.dp)
-    val tint = if (placeholder || !enabled) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface
-    val outline = if (placeholder) Modifier.dashedOutline(MaterialTheme.colorScheme.outline, 12.dp)
-    else Modifier.border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+    val tint = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline
     Column(
         modifier = modifier
-            .height(60.dp)
-            .then(outline)
-            .clip(shape)
-            .clickable(enabled = enabled, onClick = onClick),
+            .heightIn(min = 56.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 2.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
-        Text(label, style = MaterialTheme.typography.labelSmall, color = tint, modifier = Modifier.padding(top = 4.dp), maxLines = 1)
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+            if (count > 0) Text(count.toString(), style = MaterialTheme.typography.labelLarge, color = tint)
+        }
+        Text(label, style = MaterialTheme.typography.labelSmall, color = tint, maxLines = 1, softWrap = false)
     }
 }
 

@@ -4,7 +4,17 @@ import android.os.SystemClock
 import androidx.compose.runtime.produceState
 import kotlinx.coroutines.delay
 import com.nousfercorp.triferNoter.importer.Jobs
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.platform.LocalDensity
+import com.nousfercorp.triferNoter.sync.ComputerProcessCard
+import com.nousfercorp.triferNoter.sync.PhoneSync
+import com.nousfercorp.triferNoter.ui.drawer.recColor
 import com.nousfercorp.triferNoter.ui.components.CircleButton
 import com.nousfercorp.triferNoter.ui.components.FloatingBar
 import com.nousfercorp.triferNoter.data.db.MeetingNote
@@ -22,6 +32,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -31,19 +42,15 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -51,12 +58,9 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.RangeSlider
 import com.nousfercorp.triferNoter.refine.RefineRange
 import com.nousfercorp.triferNoter.refine.RefineSpeed
-import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -72,6 +76,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.nousfercorp.triferNoter.R
+import com.nousfercorp.triferNoter.ui.components.AppProgress
 import com.nousfercorp.triferNoter.asr.ModelState
 import com.nousfercorp.triferNoter.asr.WhisperSupport
 import com.nousfercorp.triferNoter.data.db.Recording
@@ -85,8 +90,6 @@ import com.nousfercorp.triferNoter.recording.RecordingController
 import com.nousfercorp.triferNoter.refine.RefineService
 import com.nousfercorp.triferNoter.ui.components.AppCard
 import com.nousfercorp.triferNoter.ui.components.Pill
-import com.nousfercorp.triferNoter.ui.components.SectionTitle
-import com.nousfercorp.triferNoter.ui.theme.TriferTheme
 import com.nousfercorp.triferNoter.util.formatClock
 import com.nousfercorp.triferNoter.util.formatDurationShort
 import java.time.Instant
@@ -111,9 +114,9 @@ private val dateFormat: DateTimeFormatter =
 
 /**
  * Detail rekaman Notula (gaya B): judul besar polos, tombol utama hitam berbentuk pil,
- * tab Sumber/Catatan bergaris bawah, transkrip polos dengan cap waktu kecil abu-abu.
+ * tab yang menempel saat digulir, satu baris alat, lalu transkrip.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
 fun DetailScreen(
     viewModel: DetailViewModel,
@@ -128,13 +131,11 @@ fun DetailScreen(
     onDownloadSpeakerModel: () -> Unit = {},
     onLabelSpeakers: () -> Unit = {},
     refineModel: String = "medium",
-    installedRefineModels: Set<String> = emptySet(),
     onRefineModelChange: (String) -> Unit = {},
     onContinueTranscript: () -> Unit = {},
     onRefineRange: (RefineRange) -> Unit = {},
     onOpenDrawer: () -> Unit = {},
     onRecordClick: () -> Unit = {},
-    onImportClick: () -> Unit = {},
 ) {
     val rec by viewModel.recording.collectAsState()
     val segments by viewModel.segments.collectAsState()
@@ -174,12 +175,13 @@ fun DetailScreen(
         modifier = modifier,
         containerColor = MaterialTheme.colorScheme.background,
         bottomBar = {
-            // Notula 0.2.18: pemutar di dalam kapsul input ala Claude Duet, di atas baris +, mikrofon, dan tombol rekam.
+            // Di layar ini bilah bawah hanya pemutar, supaya transkrip dapat tempat. Baris rekam tampil bila sedang merekam.
             FloatingBar(
                 isRecording = recState.phase != Phase.IDLE,
-                onImport = onImportClick,
+                onImport = null,
                 onRecord = onRecordClick,
-                hint = stringResource(if (recState.phase != Phase.IDLE) R.string.home_recording_now else R.string.bar_record_hint),
+                hint = stringResource(R.string.home_recording_now),
+                showRecord = recState.phase != Phase.IDLE,
                 top = playerTop,
             )
         },
@@ -193,8 +195,10 @@ fun DetailScreen(
                 CircleButton(R.drawable.ic_menu, stringResource(R.string.drawer_open), onOpenDrawer, size = 46.dp)
                 Spacer(Modifier.width(8.dp))
                 CircleButton(R.drawable.ic_kembali, stringResource(R.string.detail_back), onBack, size = 46.dp)
+                // Judul lengkap ada di isi layar; di bilah atas baru muncul setelah judul itu tergulir.
+                val titleHidden by remember { derivedStateOf { listState.firstVisibleItemIndex > 0 } }
                 Text(
-                    current?.title.orEmpty(),
+                    if (titleHidden) current?.title.orEmpty() else "",
                     style = MaterialTheme.typography.titleMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -228,8 +232,30 @@ fun DetailScreen(
                 .sortedBy { it.first }
                 .map { it.second }
         }
-        val headerItems = 1 + (if (importProgress[current.id] != null) 1 else 0) + 1 + 1 + 1 + 1 + 1 + 1 +
-            (if (bookmarks.isNotEmpty()) 1 else 0) + 1
+        val job = importProgress[current.id]
+        val canContinue = job == null && current.audioPath != null &&
+            (current.status == RecordingStatus.TERHENTI.name || current.status == RecordingStatus.GAGAL.name)
+        val sync by PhoneSync.state.collectAsState()
+        LaunchedEffect(Unit) { PhoneSync.refresh(context) }
+        // Alat transkrip yang sedang dibuka (Rapikan, Pembicara, Komputer). Tertutup saat layar dibuka.
+        var openTool by rememberSaveable { mutableStateOf<DetailTool?>(null) }
+        val showTool = when (openTool) {
+            DetailTool.SPEAKERS -> segments.isNotEmpty() && current.audioPath != null
+            DetailTool.COMPUTER -> sync.paired
+            DetailTool.REFINE -> true
+            null -> false
+        }
+
+        // Jumlah item sebelum baris transkrip pertama; harus sama dengan susunan LazyColumn di bawah.
+        // Tetap: kepala, tombol, tab, baris alat.
+        val headerItems = 4 + listOf(canContinue, job != null, player.error, showTool, bookmarks.isNotEmpty()).count { it }
+        // Tab menempel di atas saat digulir, jadi hasil Cari digeser setinggi tab supaya tidak tertutup.
+        val tabsHeight = with(LocalDensity.current) { 64.dp.roundToPx() }
+
+        // Kalimat yang sedang diputar disorot. derivedStateOf: daftar hanya digambar ulang saat kalimatnya berganti.
+        val playingId by remember(segments) {
+            derivedStateOf { segments.lastOrNull { it.startMs <= player.positionMs }?.id }
+        }
 
         // Dibuka dari hasil Cari: putar dari menit itu dan gulir ke segmennya.
         var seekDone by remember { mutableStateOf(false) }
@@ -238,28 +264,27 @@ fun DetailScreen(
                 seekDone = true
                 player.seekTo(initialSeekMs)
                 val idx = timeline.indexOfFirst { it is Segment && it.startMs >= initialSeekMs }.coerceAtLeast(0)
-                listState.scrollToItem(headerItems + idx)
+                listState.scrollToItem(headerItems + idx, -tabsHeight)
             }
         }
 
         LazyColumn(
             state = listState,
-            modifier = Modifier.fillMaxSize().padding(inner),
-            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+            modifier = Modifier.fillMaxSize().padding(top = inner.calculateTopPadding()),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = inner.calculateBottomPadding() + 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item { DetailHeader(current) }
 
             // Notula 0.2.13: transkripsi pertama yang terhenti (rekaman atau impor) bisa dilanjutkan dari titik terakhir.
-            if (importProgress[current.id] == null && current.audioPath != null &&
-                (current.status == RecordingStatus.TERHENTI.name || current.status == RecordingStatus.GAGAL.name)
-            ) {
+            if (canContinue) {
                 val doneMs = segments.maxOfOrNull { it.endMs } ?: 0L
                 val pct = if (current.durationMs > 0) (doneMs * 100 / current.durationMs).toInt().coerceIn(0, 99) else 0
                 item {
                     Surface(
                         shape = MaterialTheme.shapes.medium,
                         color = MaterialTheme.colorScheme.surfaceVariant,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -267,7 +292,7 @@ fun DetailScreen(
                                 stringResource(R.string.transcript_continue_text, pct),
                                 style = MaterialTheme.typography.bodyMedium,
                             )
-                            FilledTonalButton(onClick = onContinueTranscript) {
+                            Button(onClick = onContinueTranscript, shape = RoundedCornerShape(50)) {
                                 Text(stringResource(R.string.transcript_continue_button))
                             }
                         }
@@ -275,12 +300,13 @@ fun DetailScreen(
                 }
             }
 
-            importProgress[current.id]?.let { job ->
+            job?.let { job ->
                 val p = job.fraction
                 item {
                     Surface(
                         shape = MaterialTheme.shapes.medium,
                         color = MaterialTheme.colorScheme.surfaceVariant,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -303,12 +329,7 @@ fun DetailScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                            LinearProgressIndicator(
-                                progress = { p },
-                                modifier = Modifier.fillMaxWidth(),
-                                color = MaterialTheme.colorScheme.onBackground,
-                                trackColor = MaterialTheme.colorScheme.outlineVariant,
-                            )
+                            AppProgress(p)
                             // Notula 0.2.6: lama berjalan, agar terlihat bahwa proses masih hidup walau persen belum naik.
                             val elapsed by produceState(0L, job.startedAt) {
                                 while (true) {
@@ -377,7 +398,7 @@ fun DetailScreen(
                         onClick = onSendToAi,
                         enabled = segments.isNotEmpty(),
                         shape = RoundedCornerShape(50),
-                        modifier = Modifier.weight(1f).height(48.dp),
+                        modifier = Modifier.weight(1f).height(46.dp),
                     ) {
                         Icon(painterResource(R.drawable.ic_kirim_ke_ai), contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
@@ -386,7 +407,7 @@ fun DetailScreen(
                     OutlinedButton(
                         onClick = { exportOpen = true },
                         shape = RoundedCornerShape(50),
-                        modifier = Modifier.height(48.dp),
+                        modifier = Modifier.height(46.dp),
                     ) {
                         Icon(painterResource(R.drawable.ic_ekspor), contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
@@ -395,24 +416,12 @@ fun DetailScreen(
                 }
             }
 
-            // Notula 0.3.0: minta komputer yang dipasangkan memproses rekaman ini (tampil bila HP sudah dipasangkan).
-            item {
-                com.nousfercorp.triferNoter.sync.ComputerProcessCard(
-                    recordingId = current.id,
-                    hasAudio = current.audioPath != null,
-                    hasTranscript = segments.isNotEmpty(),
-                    // Notula 0.3.2: Rapikan juga bisa dipilih di HP dari kartu ini, tidak selalu ke komputer.
-                    onRefineHere = onRefine.takeIf { canRefine && WhisperSupport.isSupported && whisperState is ModelState.Ready },
-                    refineHereHint = when {
-                        !WhisperSupport.isSupported -> stringResource(R.string.sync_refine_here_unsupported)
-                        !canRefine -> stringResource(R.string.sync_refine_here_busy)
-                        whisperState !is ModelState.Ready -> stringResource(R.string.sync_refine_here_need_model)
-                        else -> null
-                    },
-                )
+            // Tab menempel di atas supaya mudah pindah walau transkripnya panjang.
+            stickyHeader {
+                Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(vertical = 4.dp)) {
+                    DetailTabs(selected = tab, onSelect = { tab = it })
+                }
             }
-
-            item { DetailTabs(selected = tab, onSelect = { tab = it }) }
 
             if (tab == 0) {
                 if (player.error) {
@@ -424,78 +433,78 @@ fun DetailScreen(
                         )
                     }
                 }
-                item { FieldToolRow(onPhoto = field.takePhoto, onLocation = field.addLocation, onNote = field.addNote) }
+                // Semua alat dalam satu baris; kartu Rapikan, Pembicara, dan Komputer terbuka saat diketuk.
                 item {
-                    if (segments.isNotEmpty() && current.audioPath != null) {
-                        SpeakerCard(
-                            state = speakerModelState,
-                            hasLabels = segments.any { it.speaker != null },
-                            canRun = idle,
-                            onDownload = onDownloadSpeakerModel,
-                            onRun = onLabelSpeakers,
-                        )
-                    }
+                    DetailToolRow(
+                        open = openTool.takeIf { showTool },
+                        onOpen = { openTool = if (openTool == it) null else it },
+                        speakers = segments.isNotEmpty() && current.audioPath != null,
+                        computer = sync.paired,
+                        onPhoto = field.takePhoto,
+                        onLocation = field.addLocation,
+                        onNote = field.addNote,
+                    )
                 }
-                // Notula 0.2.2: kartu Rapikan dipindah ke tab Sumber agar selalu terlihat.
-                if (canRefine) {
-                    item {
-                        RefineCard(
-                            supported = WhisperSupport.isSupported,
-                            state = whisperState,
-                            durationMs = current.durationMs,
-                            onDownload = onDownloadWhisper,
-                            onRefine = onRefine,
-                            onRefineRange = onRefineRange,
-                            model = refineModel,
-                            installed = installedRefineModels,
-                            onModelChange = onRefineModelChange,
-                        )
-                    }
-                } else {
-                    item {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            SectionTitle(stringResource(R.string.refine_title))
-                            Text(
-                                stringResource(R.string.refine_body),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                if (showTool) {
+                    item(key = "tool") {
+                        val startRefine = { openTool = null; onRefine() }
+                        when (openTool) {
+                            DetailTool.SPEAKERS -> SpeakerCard(
+                                state = speakerModelState,
+                                hasLabels = segments.any { it.speaker != null },
+                                canRun = idle,
+                                onDownload = onDownloadSpeakerModel,
+                                onRun = { openTool = null; onLabelSpeakers() },
                             )
-                        }
-                    }
-                }
-
-                if (bookmarks.isNotEmpty()) {
-                    item {
-                        Column {
-                            SectionTitle(stringResource(R.string.detail_bookmarks))
-                            LazyRow(
-                                modifier = Modifier.padding(top = 8.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                items(bookmarks, key = { it.id }) { b ->
-                                    AssistChip(
-                                        onClick = { player.seekTo(b.timeMs) },
-                                        label = { Text(formatClock(b.timeMs)) },
-                                        leadingIcon = {
-                                            Icon(painterResource(R.drawable.ic_penanda), contentDescription = null, modifier = Modifier.size(16.dp))
-                                        },
-                                    )
+                            // Notula 0.3.0: minta komputer yang dipasangkan memproses rekaman ini.
+                            DetailTool.COMPUTER -> ComputerProcessCard(
+                                recordingId = current.id,
+                                hasAudio = current.audioPath != null,
+                                hasTranscript = segments.isNotEmpty(),
+                                // Notula 0.3.2: Rapikan juga bisa dipilih di HP dari kartu ini, tidak selalu ke komputer.
+                                onRefineHere = startRefine.takeIf { canRefine && WhisperSupport.isSupported && whisperState is ModelState.Ready },
+                                refineHereHint = when {
+                                    !WhisperSupport.isSupported -> stringResource(R.string.sync_refine_here_unsupported)
+                                    !canRefine -> stringResource(R.string.sync_refine_here_busy)
+                                    whisperState !is ModelState.Ready -> stringResource(R.string.sync_refine_here_need_model)
+                                    else -> null
+                                },
+                            )
+                            else -> if (canRefine && WhisperSupport.isSupported) {
+                                RefineCard(
+                                    state = whisperState,
+                                    durationMs = current.durationMs,
+                                    onDownload = onDownloadWhisper,
+                                    onRefine = startRefine,
+                                    onRefineRange = { openTool = null; onRefineRange(it) },
+                                    model = refineModel,
+                                    onModelChange = onRefineModelChange,
+                                )
+                            } else {
+                                AppCard(container = MaterialTheme.colorScheme.surfaceVariant) {
+                                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        Text(stringResource(R.string.refine_title), style = MaterialTheme.typography.titleSmall)
+                                        Text(
+                                            stringResource(R.string.refine_body),
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                        if (!WhisperSupport.isSupported) {
+                                            Text(stringResource(R.string.sync_refine_here_unsupported), style = MaterialTheme.typography.bodyMedium)
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
                 }
 
-                item {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        SectionTitle(stringResource(R.string.detail_transcript), Modifier.weight(1f))
-                        if (segments.isNotEmpty()) {
-                            Text(
-                                stringResource(R.string.detail_segment_count, segments.size),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(top = 8.dp),
-                            )
+                if (bookmarks.isNotEmpty()) {
+                    item {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            items(bookmarks, key = { it.id }) { b ->
+                                ToolChip(R.drawable.ic_penanda, formatClock(b.timeMs), onClick = { player.seekTo(b.timeMs) })
+                            }
                         }
                     }
                 }
@@ -514,7 +523,8 @@ fun DetailScreen(
                             is Segment -> SegmentRow(
                                 s = entry,
                                 speaker = speakerLabel(entry.speaker),
-                                highlighted = initialSeekMs >= 0 && entry.startMs <= initialSeekMs && initialSeekMs < entry.endMs,
+                                highlighted = if (player.isPlaying) entry.id == playingId
+                                else initialSeekMs >= 0 && entry.startMs <= initialSeekMs && initialSeekMs < entry.endMs,
                                 onSeek = { player.playFrom(entry.startMs) },
                                 onEdit = { editing = entry },
                                 onSpeaker = { entry.speaker?.let { renaming = it } },
@@ -651,17 +661,20 @@ private fun DetailTabs(selected: Int, onSelect: (Int) -> Unit) {
     ) {
         labels.forEachIndexed { index, labelRes ->
             val isSelected = index == selected
+            val label = stringResource(labelRes)
+            // Lebar mengikuti panjang tulisan supaya "Catatan rapat" tidak terpotong saat huruf HP diperbesar.
             Box(
-                Modifier.weight(1f).height(36.dp).clip(RoundedCornerShape(18.dp))
+                Modifier.weight(label.length + 4f).heightIn(min = 38.dp).clip(RoundedCornerShape(18.dp))
                     .background(if (isSelected) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceVariant)
                     .clickable { onSelect(index) },
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = stringResource(labelRes),
+                    text = label,
                     style = MaterialTheme.typography.labelLarge,
                     color = if (isSelected) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
+                    softWrap = false,
                 )
             }
         }
@@ -669,12 +682,13 @@ private fun DetailTabs(selected: Int, onSelect: (Int) -> Unit) {
 }
 
 /** Notula 0.2.17: pemutar ringkas di bilah bawah melayang: putar/jeda, penggeser, dan waktu. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun RowScope.BarPlayer(player: AudioPlayerState) {
     FilledIconButton(
         onClick = { player.toggle() },
         enabled = !player.error,
-        modifier = Modifier.size(40.dp),
+        modifier = Modifier.size(44.dp),
         colors = IconButtonDefaults.filledIconButtonColors(
             containerColor = MaterialTheme.colorScheme.onBackground,
             contentColor = MaterialTheme.colorScheme.background,
@@ -686,27 +700,37 @@ private fun RowScope.BarPlayer(player: AudioPlayerState) {
             modifier = Modifier.size(18.dp),
         )
     }
-    Spacer(Modifier.width(6.dp))
-    Column(Modifier.weight(1f)) {
-        val total = maxOf(player.durationMs, 1L)
-        Slider(
-            value = player.positionMs.toFloat().coerceIn(0f, total.toFloat()),
-            onValueChange = { player.seekTo(it.toLong()) },
-            valueRange = 0f..total.toFloat(),
-            modifier = Modifier.height(26.dp),
-            colors = SliderDefaults.colors(
-                thumbColor = MaterialTheme.colorScheme.onBackground,
-                activeTrackColor = MaterialTheme.colorScheme.onBackground,
-                inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant,
-            ),
-        )
-        Text(
-            "${formatClock(player.positionMs)} / ${formatClock(player.durationMs)}",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            maxLines = 1,
-        )
-    }
+    val total = maxOf(player.durationMs, 1L)
+    val ink = MaterialTheme.colorScheme.onBackground
+    val rest = MaterialTheme.colorScheme.outlineVariant
+    PlayerTime(player.positionMs)
+    Slider(
+        value = player.positionMs.toFloat().coerceIn(0f, total.toFloat()),
+        onValueChange = { player.seekTo(it.toLong()) },
+        valueRange = 0f..total.toFloat(),
+        enabled = !player.error,
+        modifier = Modifier.weight(1f).height(40.dp),
+        thumb = { Box(Modifier.size(16.dp).clip(CircleShape).background(ink)) },
+        track = {
+            val done = (player.positionMs.toFloat() / total).coerceIn(0f, 1f)
+            Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(rest)) {
+                Box(Modifier.fillMaxWidth(done).height(4.dp).background(ink))
+            }
+        },
+    )
+    PlayerTime(player.durationMs)
+}
+
+@Composable
+private fun PlayerTime(ms: Long) {
+    Text(
+        formatClock(ms),
+        style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        softWrap = false,
+        modifier = Modifier.padding(horizontal = 8.dp),
+    )
 }
 
 /** Notula 0.2.17: tab Ringkasan: angka rapat, lama bicara tiap pembicara, dan isi pembahasan/keputusan. */
@@ -765,7 +789,7 @@ private fun SummaryTab(
 
 @Composable
 private fun StatCard(label: String, value: String, modifier: Modifier = Modifier) {
-    Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = modifier) {
+    Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurface, modifier = modifier) {
         Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
             Text(value, style = MaterialTheme.typography.titleMedium, maxLines = 1)
             Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
@@ -785,7 +809,10 @@ private fun SummaryCard(content: @Composable ColumnScope.() -> Unit) {
     }
 }
 
-/** Satu baris transkrip: cap waktu (ketuk untuk memutar dari sana), nama pembicara, teks, tombol ubah. */
+/**
+ * Satu kalimat transkrip: menit dan nama pembicara di baris kecil, teks selebar layar di bawahnya. Ketuk teks untuk
+ * memutar dari sana, ketuk nama untuk menggantinya.
+ */
 @Composable
 private fun SegmentRow(
     s: Segment,
@@ -795,55 +822,43 @@ private fun SegmentRow(
     onEdit: () -> Unit,
     onSpeaker: () -> Unit,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onSeek)
-            .padding(vertical = 2.dp),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-        verticalAlignment = Alignment.Top,
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = if (highlighted) MaterialTheme.colorScheme.outlineVariant else MaterialTheme.colorScheme.surfaceVariant,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).clickable(onClick = onSeek),
     ) {
-        Column(
-            modifier = Modifier.width(52.dp).padding(top = 3.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
-        ) {
-            Text(
-                text = formatClock(s.startMs),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            if (s.edited) {
-                Text(
-                    stringResource(R.string.detail_edited),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+        Column(Modifier.padding(start = 14.dp, end = 4.dp, bottom = 12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                    if (speaker != null) {
+                        Row(
+                            Modifier.weight(1f, fill = false).clip(RoundedCornerShape(8.dp)).clickable(onClick = onSpeaker).padding(vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Box(Modifier.size(8.dp).clip(CircleShape).background(recColor((s.speaker ?: 0).toLong())))
+                            Spacer(Modifier.width(6.dp))
+                            Text(speaker, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        Spacer(Modifier.width(8.dp))
+                    }
+                    Text(
+                        formatClock(s.startMs) + if (s.edited) " · ${stringResource(R.string.detail_edited)}" else "",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
+                IconButton(onClick = onEdit, modifier = Modifier.size(40.dp)) {
+                    Icon(
+                        painterResource(R.drawable.ic_edit),
+                        contentDescription = stringResource(R.string.detail_edit),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(17.dp),
+                    )
+                }
             }
-        }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            if (speaker != null) {
-                Text(
-                    speaker,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.clickable(onClick = onSpeaker),
-                )
-            }
-            // Notula 0.2.17: teks dalam gelembung membulat (ala Claude Duet dan Notula Mac).
-            Surface(
-                shape = RoundedCornerShape(18.dp),
-                color = if (highlighted) MaterialTheme.colorScheme.outlineVariant else MaterialTheme.colorScheme.surfaceVariant,
-            ) {
-                Text(s.text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp))
-            }
-        }
-        IconButton(onClick = onEdit, modifier = Modifier.size(36.dp)) {
-            Icon(
-                painterResource(R.drawable.ic_edit),
-                contentDescription = stringResource(R.string.detail_edit),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(19.dp),
-            )
+            Text(s.text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(end = 10.dp))
         }
     }
 }
@@ -851,17 +866,14 @@ private fun SegmentRow(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun RefineCard(
-    supported: Boolean,
     state: ModelState,
     durationMs: Long,
     onDownload: () -> Unit,
     onRefine: () -> Unit,
     onRefineRange: (RefineRange) -> Unit = {},
     model: String = "medium",
-    installed: Set<String> = emptySet(),
     onModelChange: (String) -> Unit = {},
 ) {
-    if (!supported) return
     AppCard(container = MaterialTheme.colorScheme.surfaceVariant) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.refine_title), style = MaterialTheme.typography.titleSmall)
@@ -912,10 +924,10 @@ private fun RefineCard(
                     )
                     var pickPart by remember { mutableStateOf(false) }
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilledTonalButton(onClick = onRefine, shape = RoundedCornerShape(50)) {
+                        Button(onClick = onRefine, shape = RoundedCornerShape(50), contentPadding = PaddingValues(horizontal = 16.dp)) {
                             Text(stringResource(R.string.refine_start))
                         }
-                        OutlinedButton(onClick = { pickPart = true }, shape = RoundedCornerShape(50)) {
+                        OutlinedButton(onClick = { pickPart = true }, shape = RoundedCornerShape(50), contentPadding = PaddingValues(horizontal = 16.dp)) {
                             Text(stringResource(R.string.refine_part_button))
                         }
                     }
@@ -936,12 +948,7 @@ private fun RefineCard(
                         stringResource(R.string.refine_model_downloading, (state.fraction * 100).toInt()),
                         style = MaterialTheme.typography.bodyMedium,
                     )
-                    LinearProgressIndicator(
-                        progress = { state.fraction },
-                        modifier = Modifier.fillMaxWidth(),
-                        color = MaterialTheme.colorScheme.onBackground,
-                        trackColor = MaterialTheme.colorScheme.outlineVariant,
-                    )
+                    AppProgress(state.fraction)
                 }
                 is ModelState.Failed -> {
                     Text(stringResource(R.string.model_failed, state.message), color = MaterialTheme.colorScheme.error)
@@ -960,11 +967,16 @@ private fun RefineCard(
     }
 }
 
-/** Kepala detail polos: judul besar, keterangan abu-abu, label status kecil. */
+/** Kepala detail: judul, waktu dan durasi, serta status bila belum selesai. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DetailHeader(rec: Recording) {
-    val recordingNow = runCatching { RecordingStatus.valueOf(rec.status) }.getOrNull() == RecordingStatus.MEREKAM
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    // Notula 0.2.9: label status mengikuti proses yang sedang berjalan (mis. Mengenali pembicara), bukan "Selesai".
+    val jobs by ImportController.progress.collectAsState()
+    val running = jobs[rec.id]?.kind
+    val status = runCatching { RecordingStatus.valueOf(rec.status) }.getOrNull()
+    val alert = running == null && (status == RecordingStatus.MEREKAM || status == RecordingStatus.GAGAL || status == null)
+    Column(Modifier.padding(horizontal = 4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
             rec.title,
             style = MaterialTheme.typography.headlineSmall,
@@ -972,25 +984,29 @@ private fun DetailHeader(rec: Recording) {
             maxLines = 3,
             overflow = TextOverflow.Ellipsis,
         )
-        Text(
-            "${dateFormat.format(Instant.ofEpochMilli(rec.createdAt))} · ${formatDurationShort(rec.durationMs)}",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        // Notula 0.2.9: label status mengikuti proses yang sedang berjalan (mis. Mengenali pembicara), bukan "Selesai".
-        val jobs by ImportController.progress.collectAsState()
-        val running = jobs[rec.id]?.kind
-        Pill(
-            text = when (running) {
-                JobKind.SPEAKERS -> stringResource(R.string.status_speakers)
-                JobKind.REFINE -> stringResource(R.string.status_refining)
-                JobKind.TRANSCRIBE -> stringResource(R.string.status_transcribing)
-                null -> statusText(rec.status)
-            },
-            container = MaterialTheme.colorScheme.surface,
-            content = if (recordingNow) TriferTheme.extra.recording
-            else MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "${dateFormat.format(Instant.ofEpochMilli(rec.createdAt))} · ${formatDurationShort(rec.durationMs)}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (running != null || status != RecordingStatus.SELESAI) {
+                Pill(
+                    text = when (running) {
+                        JobKind.SPEAKERS -> stringResource(R.string.status_speakers)
+                        JobKind.REFINE -> stringResource(R.string.status_refining)
+                        JobKind.TRANSCRIBE -> stringResource(R.string.status_transcribing)
+                        null -> statusText(rec.status)
+                    },
+                    container = if (alert) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.outlineVariant,
+                    content = if (alert) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurface,
+                )
+            }
+        }
         rec.error?.let {
             Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
         }

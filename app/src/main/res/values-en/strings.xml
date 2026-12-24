@@ -111,6 +111,8 @@
     <string name="action_delete">Delete</string>
     <string name="action_cancel">Cancel</string>
     <string name="action_save">Save</string>
+    <string name="action_more">More</string>
+    <string name="detail_tool_computer">Computer</string>
     <string name="detail_edit">Edit text</string>
     <string name="detail_send_ai">Send to AI</string>
     <string name="ai_title">Send to AI</string>
@@ -441,7 +443,7 @@
     <string name="sync_process_body_choice">Choose where to process. On the phone works without a network; on %1$s is usually faster, and the result comes back to the phone with sync.</string>
     <string name="sync_process_on_phone">On phone</string>
     <string name="sync_process_on_desk">On %1$s</string>
-    <string name="sync_refine_here_need_model">To refine on the phone, first download the Whisper model in the Refine card on the Source tab.</string>
+    <string name="sync_refine_here_need_model">To refine on the phone, first download the Whisper model under Refine on the Transcript tab.</string>
     <string name="sync_refine_here_busy">Refine on the phone can be chosen once the other job on the phone finishes.</string>
     <string name="sync_refine_here_unsupported">This phone does not support Refine.</string>
 
