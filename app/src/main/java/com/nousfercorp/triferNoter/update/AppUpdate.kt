@@ -9,9 +9,11 @@ import android.provider.Settings
 import androidx.core.content.FileProvider
 import com.nousfercorp.triferNoter.asr.Downloader
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
+import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 
@@ -190,23 +192,48 @@ object AppUpdate {
             onProgress(1f)
             return@withContext target
         }
-        part.delete()
-        var received = 0L
-        Downloader.download(release.apkUrl, part, "pembaruan Kerani ${release.version}") { delta ->
-            received += delta
-            onProgress(if (release.apkSize > 0) (received.toFloat() / release.apkSize).coerceIn(0f, 1f) else null)
-        }
-        if (release.apkSize > 0 && part.length() != release.apkSize) {
-            part.delete()
-            error("Unduhan tidak lengkap (${part.length()} dari ${release.apkSize} byte). Coba lagi.")
-        }
+        // Kerani 0.3.8: unduhan yang terputus dilanjutkan. Nama berkas memuat versi, dan ukuran serta tanda tangan
+        // tetap diperiksa di bawah, jadi sisa yang rusak tidak pernah sampai ke installer.
+        fetch(release.apkUrl, release.apkSize, part, "pembaruan Kerani ${release.version}", onProgress)
         if (target.exists()) target.delete()
         check(part.renameTo(target)) { "Berkas unduhan tidak bisa disiapkan untuk dipasang" }
         if (!isValidApk(context, target)) {
             target.delete()
-            error("Berkas APK tidak valid. Unduh langsung dari halaman rilis.")
+            error("Berkas APK tidak valid. Coba unduh lagi.")
         }
         target
+    }
+
+    /** Unduh [url] ke [part], melanjutkan sisa yang ada; koneksi yang putus dicoba lagi sampai [tries] kali. */
+    internal suspend fun fetch(
+        url: String,
+        size: Long,
+        part: File,
+        label: String,
+        onProgress: (Float?) -> Unit,
+        tries: Int = 4,
+        waitMs: Long = 2_000,
+    ) {
+        if (size <= 0 || part.length() > size) part.delete()
+        var attempt = 1
+        while (size <= 0 || part.length() != size) {
+            try {
+                Downloader.download(url, part, label) {
+                    onProgress(if (size > 0) (part.length().toFloat() / size).coerceIn(0f, 1f) else null)
+                }
+                break
+            } catch (e: Exception) {
+                // Sambungan yang putus bisa muncul sebagai galat jaringan atau sebagai "tidak lengkap" dari Downloader.
+                val partial = size > 0 && part.length() in 1 until size
+                if ((e !is IOException && !partial) || attempt++ >= tries) throw e
+                delay(waitMs)
+            }
+        }
+        if (size > 0 && part.length() != size) {
+            val got = part.length()
+            part.delete()
+            error("Unduhan tidak lengkap ($got dari $size byte). Coba lagi.")
+        }
     }
 
     /** APK utuh, bertanda tangan, dan untuk aplikasi ini. */
@@ -224,16 +251,6 @@ object AppUpdate {
             true
         }
     }.getOrDefault(false)
-
-    /** Buka halaman rilis terbaru di peramban, sebagai jalan cadangan bila pemasangan dari aplikasi gagal. */
-    fun openReleasePage(context: Context) {
-        runCatching {
-            context.startActivity(
-                Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/tragulus/notula/releases/latest"))
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            )
-        }
-    }
 
     /** True bila aplikasi sudah boleh memasang APK (izin "pasang aplikasi tidak dikenal"). */
     fun canInstall(context: Context): Boolean =
