@@ -24,6 +24,10 @@ on:
       - 'build.gradle.kts'
       - 'settings.gradle.kts'
       - 'gradle.properties'
+      - 'app/src/main/java/**'
+      - 'app/src/main/cpp/**'
+      - 'app/src/main/res/drawable/**'
+      - 'gradle/**'
       - '.github/workflows/build-mac.yml'
   pull_request:
     paths:
@@ -33,6 +37,10 @@ on:
       - 'build.gradle.kts'
       - 'settings.gradle.kts'
       - 'gradle.properties'
+      - 'app/src/main/java/**'
+      - 'app/src/main/cpp/**'
+      - 'app/src/main/res/drawable/**'
+      - 'gradle/**'
       - '.github/workflows/build-mac.yml'
   workflow_dispatch:
   workflow_call:
