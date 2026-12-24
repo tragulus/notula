@@ -25,7 +25,7 @@ object Exporter {
                 DocxWriter.write(ExportDocument.build(data, includeTranscript, includePhotos = false), it)
             }
             ExportFormat.PDF -> File(dir, ExportDocument.fileName(title, "pdf")).also {
-                PdfWriter.write(ExportDocument.build(data, includeTranscript, includePhotos = true), it, "Notula · ${title.trim()}")
+                PdfWriter.write(ExportDocument.build(data, includeTranscript, includePhotos = true), it, "Kerani · ${title.trim()}")
             }
             ExportFormat.AI_MD -> File(dir, ExportDocument.fileName("$title - Paket AI", "md")).also {
                 it.writeText(AiPackage.markdown(data, template, customPrompt))

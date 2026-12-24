@@ -79,7 +79,7 @@ object Export {
         fun t(id: String, e: String) = if (en) e else id
         val d = NotesFormat.draftOf(n)
         val out = ArrayList<Block>()
-        out += Block.Title(doc.meta.title.trim().ifBlank { "Notula" })
+        out += Block.Title(doc.meta.title.trim().ifBlank { "Kerani" })
         out += Block.Field(t("Tanggal", "Date"), dateText(doc))
         out += Block.Field(t("Durasi", "Duration"), durationText(doc))
         participants(doc).joinToString(", ").takeIf { it.isNotBlank() }?.let { out += Block.Field(t("Peserta", "Participants"), it) }
@@ -167,7 +167,7 @@ object Export {
     fun notesMarkdown(doc: NotulaDocument, includeTranscript: Boolean, draft: Boolean): String = buildString {
         val en = doc.notes.language == "en"
         fun t(id: String, e: String) = if (en) e else id
-        append("# ").append(doc.meta.title.trim().ifBlank { "Notula" }).append("\n\n")
+        append("# ").append(doc.meta.title.trim().ifBlank { "Kerani" }).append("\n\n")
         append(t("**Tanggal:** ", "**Date:** ")).append(dateText(doc)).append("  \n")
         append(t("**Durasi:** ", "**Duration:** ")).append(durationText(doc))
         participants(doc).joinToString(", ").takeIf { it.isNotBlank() }?.let { append(t("  \n**Peserta:** ", "  \n**Participants:** ")).append(it) }
@@ -229,7 +229,7 @@ object Export {
     /** Nama berkas aman dari judul rekaman (sama dengan HP). */
     fun fileName(title: String, ext: String): String {
         val base = title.trim().replace(Regex("[^\\p{L}\\p{N} _-]+"), "").replace(Regex("\\s+"), " ").trim().take(60)
-        return base.ifBlank { "Notula" } + "." + ext
+        return base.ifBlank { "Kerani" } + "." + ext
     }
 
     /** Tulis [rec] ke [out] dalam [format]. */
@@ -240,7 +240,7 @@ object Export {
         try {
             when (format) {
                 Format.DOCX -> DocxWriter.write(blocks(doc, includeTranscript, draft), tmp)
-                Format.PDF -> PdfExport.write(blocks(doc, includeTranscript, draft), tmp, footer = "Notula · ${doc.meta.title.trim()}")
+                Format.PDF -> PdfExport.write(blocks(doc, includeTranscript, draft), tmp, footer = "Kerani · ${doc.meta.title.trim()}")
                 Format.NOTES_MD -> tmp.writeText(notesMarkdown(doc, includeTranscript, draft), Charsets.UTF_8)
                 Format.AI_MD -> tmp.writeText(markdown(doc, draft), Charsets.UTF_8)
                 Format.AI_ZIP -> ZipOutputStream(tmp.outputStream().buffered()).use { zip ->

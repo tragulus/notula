@@ -70,7 +70,7 @@ class Glossary private constructor(private val rules: List<Pair<Regex, String>>)
 
         /** Format berkas impor/ekspor: satu istilah per baris, "Istilah = salah1, salah2". Baris "#" diabaikan. */
         fun exportText(terms: List<Term>): String = buildString {
-            append("# Kamus istilah Notula. Format: Istilah = salah dengar 1, salah dengar 2\n")
+            append("# Kamus istilah Kerani. Format: Istilah = salah dengar 1, salah dengar 2\n")
             for (t in terms.sortedBy { it.term.lowercase() }) {
                 append(t.term.trim())
                 val v = variantsOf(t)

@@ -148,6 +148,7 @@ fun SendToAiScreen(
         modifier = modifier,
         topBar = {
             TopAppBar(
+                colors = com.nousfercorp.triferNoter.ui.components.plainTopBarColors(),
                 title = { Text(stringResource(R.string.ai_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {

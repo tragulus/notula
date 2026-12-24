@@ -11,20 +11,21 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -43,13 +44,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -57,9 +61,10 @@ import com.nousfercorp.triferNoter.R
 import com.nousfercorp.triferNoter.ui.theme.TriferTheme
 
 /**
- * Notula 0.2.18: bilah bawah melayang persis gaya Claude Duet Android: kapsul besar berisi tombol impor (+), keterangan,
- * ikon mikrofon, dan tombol bulat putih bergelombang suara untuk mulai merekam. [top] (mis. pemutar) tampil di dalam
- * kapsul di atas baris itu, dan [nav] (kapsul navigasi) di bawahnya.
+ * Bilah bawah melayang gaya Claude Duet: satu kapsul rekam (+ untuk impor, keterangan, tombol gelombang). Seluruh
+ * kapsul bisa diketuk untuk merekam. [top] (mis. pemutar) tampil di atas baris itu dan [nav] di bawahnya. Bagian
+ * belakang bilah ditutup warna latar supaya isi daftar tidak tembus di sela kapsul. Dengan [showRecord] false hanya
+ * [top] yang tampil.
  */
 @Composable
 fun FloatingBar(
@@ -68,29 +73,27 @@ fun FloatingBar(
     onRecord: () -> Unit,
     hint: String,
     modifier: Modifier = Modifier,
+    showRecord: Boolean = true,
     top: (@Composable ColumnScope.() -> Unit)? = null,
     nav: (@Composable () -> Unit)? = null,
 ) {
-    val extra = TriferTheme.extra
-    val pulse by rememberInfiniteTransition(label = "pulse").animateFloat(
-        initialValue = 1f, targetValue = 0.4f,
-        animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "pulseAlpha",
-    )
-    Column(modifier.fillMaxWidth().navigationBarsPadding().padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 10.dp)) {
-        Surface(
-            shape = RoundedCornerShape(32.dp),
-            color = MaterialTheme.colorScheme.surfaceVariant,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(Modifier.padding(8.dp)) {
-                if (top != null) {
-                    Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), content = top)
-                    }
-                    Spacer(Modifier.height(4.dp))
-                }
-                Row(Modifier.fillMaxWidth().height(56.dp).padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+    val background = MaterialTheme.colorScheme.background
+    Column(
+        modifier.fillMaxWidth()
+            .drawBehind {
+                val fade = 20.dp.toPx()
+                drawRect(Brush.verticalGradient(listOf(background.copy(alpha = 0f), background), startY = 0f, endY = fade))
+                drawRect(background, topLeft = Offset(0f, fade), size = Size(size.width, (size.height - fade).coerceAtLeast(0f)))
+            }
+            .navigationBarsPadding().padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        if (top != null) {
+            Capsule { Column(Modifier.padding(horizontal = 8.dp, vertical = 6.dp), content = top) }
+        }
+        if (showRecord) {
+            Capsule(Modifier.clip(RoundedCornerShape(32.dp)).clickable(onClickLabel = stringResource(R.string.home_record), onClick = onRecord)) {
+                Row(Modifier.fillMaxWidth().padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (onImport != null) {
                         IconButton(onClick = onImport) {
                             Icon(painterResource(R.drawable.ic_tambah), contentDescription = stringResource(R.string.import_action), tint = MaterialTheme.colorScheme.onSurface)
@@ -98,37 +101,54 @@ fun FloatingBar(
                     }
                     Text(
                         hint,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = if (isRecording) extra.recording else MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = if (isRecording) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f).padding(start = 6.dp),
+                        modifier = Modifier.weight(1f).padding(start = if (onImport != null) 6.dp else 14.dp),
                     )
-                    IconButton(onClick = onRecord) {
-                        Icon(painterResource(R.drawable.ic_rekam), contentDescription = stringResource(R.string.home_record), tint = MaterialTheme.colorScheme.onSurface)
-                    }
-                    Box(
-                        Modifier.size(48.dp).clip(CircleShape)
-                            .background(if (isRecording) extra.recording else MaterialTheme.colorScheme.onBackground)
-                            .clickable(onClick = onRecord),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        val ink = if (isRecording) extra.onRecording else MaterialTheme.colorScheme.background
-                        Canvas(Modifier.size(22.dp).alpha(if (isRecording) pulse else 1f)) {
-                            val hs = listOf(0.3f, 0.65f, 1f, 0.65f, 0.3f)
-                            val step = size.width / hs.size
-                            hs.forEachIndexed { i, h ->
-                                val x = step * i + step / 2
-                                val len = size.height * h
-                                drawLine(ink, Offset(x, (size.height - len) / 2), Offset(x, (size.height + len) / 2), strokeWidth = step * 0.4f, cap = StrokeCap.Round)
-                            }
-                        }
-                    }
+                    WaveButton(isRecording)
                 }
             }
         }
-        if (nav != null) {
-            Spacer(Modifier.height(10.dp))
-            nav()
+        nav?.invoke()
+    }
+}
+
+@Composable
+private fun Capsule(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Surface(
+        shape = RoundedCornerShape(32.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = modifier.fillMaxWidth(),
+        content = content,
+    )
+}
+
+/** Lingkaran bergelombang suara di ujung kapsul rekam: merah dan berdenyut saat sedang merekam. */
+@Composable
+private fun WaveButton(isRecording: Boolean) {
+    val extra = TriferTheme.extra
+    val alpha = if (isRecording) {
+        rememberInfiniteTransition(label = "pulse").animateFloat(
+            initialValue = 1f, targetValue = 0.4f,
+            animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse), label = "pulseAlpha",
+        ).value
+    } else 1f
+    Box(
+        Modifier.size(48.dp).clip(CircleShape).background(if (isRecording) extra.recording else MaterialTheme.colorScheme.onBackground),
+        contentAlignment = Alignment.Center,
+    ) {
+        val ink = if (isRecording) extra.onRecording else MaterialTheme.colorScheme.background
+        Canvas(Modifier.size(22.dp).alpha(alpha)) {
+            val hs = listOf(0.3f, 0.65f, 1f, 0.65f, 0.3f)
+            val step = size.width / hs.size
+            hs.forEachIndexed { i, h ->
+                val x = step * i + step / 2
+                val len = size.height * h
+                drawLine(ink, Offset(x, (size.height - len) / 2), Offset(x, (size.height + len) / 2), strokeWidth = step * 0.4f, cap = StrokeCap.Round)
+            }
         }
     }
 }
@@ -136,31 +156,39 @@ fun FloatingBar(
 /** Satu tombol kapsul navigasi bawah. */
 data class NavItem(@DrawableRes val icon: Int, val label: String, val dot: Boolean = false, val onClick: () -> Unit)
 
-/**
- * Kapsul navigasi bawah ala Claude Duet: tiga ikon (yang terpilih berbingkai kapsul) dan satu tombol bulat terpisah
- * di kanan.
- */
+/** Kapsul navigasi bawah ala Claude Duet: ikon berlabel (yang terpilih berlatar) dan satu tombol bulat di kanan. */
 @Composable
 fun NavCapsule(items: List<NavItem>, selected: Int, side: NavItem) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Surface(shape = RoundedCornerShape(32.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.weight(1f).height(64.dp)) {
-            Row(Modifier.fillMaxSize().padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        Surface(
+            shape = RoundedCornerShape(32.dp),
+            color = MaterialTheme.colorScheme.surfaceVariant,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = Modifier.weight(1f),
+        ) {
+            Row(Modifier.fillMaxWidth().padding(5.dp), verticalAlignment = Alignment.CenterVertically) {
                 items.forEachIndexed { i, item ->
                     val sel = i == selected
-                    Box(
-                        Modifier.weight(1f).fillMaxSize().clip(RoundedCornerShape(26.dp))
-                            .then(if (sel) Modifier.background(MaterialTheme.colorScheme.surface).border(1.dp, MaterialTheme.colorScheme.outline, RoundedCornerShape(26.dp)) else Modifier)
-                            .clickable(onClick = item.onClick),
-                        contentAlignment = Alignment.Center,
+                    val tint = if (sel) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
+                    Column(
+                        Modifier.weight(1f).clip(RoundedCornerShape(27.dp))
+                            .background(if (sel) MaterialTheme.colorScheme.outlineVariant else Color.Transparent)
+                            .selectable(selected = sel, role = Role.Tab, onClick = item.onClick)
+                            .heightIn(min = 48.dp).padding(horizontal = 4.dp, vertical = 5.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.Center,
                     ) {
-                        Icon(painterResource(item.icon), contentDescription = item.label, tint = if (sel) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(24.dp))
-                        if (item.dot) Box(Modifier.align(Alignment.Center).padding(start = 26.dp, bottom = 26.dp).size(8.dp).clip(CircleShape).background(TriferTheme.extra.recording))
+                        Box {
+                            Icon(painterResource(item.icon), contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+                            if (item.dot) Box(Modifier.align(Alignment.TopEnd).offset(x = 5.dp, y = (-2).dp).size(8.dp).clip(CircleShape).background(TriferTheme.extra.recording))
+                        }
+                        Text(item.label, style = MaterialTheme.typography.labelSmall, color = tint, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
         }
-        Spacer(Modifier.width(10.dp))
-        CircleButton(side.icon, side.label, side.onClick, size = 64.dp)
+        Spacer(Modifier.width(8.dp))
+        CircleButton(side.icon, side.label, side.onClick, size = 58.dp)
     }
 }
 

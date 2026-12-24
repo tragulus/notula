@@ -113,6 +113,6 @@ object ExportDocument {
     /** Nama berkas aman dari judul rekaman. */
     fun fileName(title: String, ext: String): String {
         val base = title.trim().replace(Regex("[^\\p{L}\\p{N} _-]+"), "").replace(Regex("\\s+"), " ").trim().take(60)
-        return (base.ifBlank { "Notula" }) + "." + ext
+        return (base.ifBlank { "Kerani" }) + "." + ext
     }
 }

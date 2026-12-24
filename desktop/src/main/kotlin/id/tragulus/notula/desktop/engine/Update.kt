@@ -131,7 +131,7 @@ object Update {
             instanceFollowRedirects = false
             connectTimeout = 15_000
             readTimeout = 60_000
-            setRequestProperty("User-Agent", "Notula/${Paths.version} (${Platform.label})")
+            setRequestProperty("User-Agent", "Kerani/${Paths.version} (${Platform.label})")
         }
 
     private fun follow(url: String, setup: (HttpURLConnection) -> Unit): Pair<Int, HttpURLConnection> {

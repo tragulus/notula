@@ -353,7 +353,7 @@ fun Sidebar(
             LogoTile(24.dp, animating = job != null || recording)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
-                Text("Notula", style = MaterialTheme.typography.titleSmall)
+                Text("Kerani", style = MaterialTheme.typography.titleSmall)
                 Text(tr("${recordings.size} rekaman", "${recordings.size} recordings") + " · " + formatDuration(recordings.sumOf { it.doc.meta.durationMs }), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
             }
             IconButton(onClick = onSettings, modifier = Modifier.size(32.dp)) {

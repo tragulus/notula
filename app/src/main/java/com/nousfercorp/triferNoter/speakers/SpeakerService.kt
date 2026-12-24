@@ -192,6 +192,17 @@ class SpeakerService : Service() {
                         onWindow = { st -> if (!abandoned.get()) saveCheckpoint(id, audio, shift, st) },
                     ) { p ->
                         if (abandoned.get() || id in cancelled || ImportController.isCancelled(id)) return@run false
+                        // Notula 0.3.5: beri jalan untuk rekaman yang sedang berjalan.
+                        kotlinx.coroutines.runBlocking {
+                            com.nousfercorp.triferNoter.util.WorkPower.yieldToRecording(
+                                onWaiting = {
+                                    ProcessLog.log("pembicara", "id=$id dijeda selama merekam")
+                                    notify(buildNotification(getString(R.string.job_paused_recording), -1, id))
+                                },
+                                onTick = { lastProgressAt.set(SystemClock.uptimeMillis()) },
+                                cancelled = { abandoned.get() || id in cancelled || ImportController.isCancelled(id) },
+                            )
+                        }
                         lastProgressAt.set(SystemClock.uptimeMillis())
                         ImportController.set(id, (0.01f + p * 0.94f).coerceAtMost(0.95f), JobKind.SPEAKERS)
                         val now = SystemClock.elapsedRealtime()

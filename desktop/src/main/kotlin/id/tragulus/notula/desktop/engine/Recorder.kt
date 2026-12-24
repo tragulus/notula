@@ -122,7 +122,7 @@ object Recorder {
                 silentMs += samples * 1000L / r
                 // macOS memberi data nol bila izin mikrofon ditolak.
                 if (silentMs > 3000 && warning == null) {
-                    warning = "Tidak ada suara masuk. Izinkan Notula memakai mikrofon di Pengaturan Sistem > Privasi & Keamanan > Mikrofon."
+                    warning = "Tidak ada suara masuk. Izinkan Kerani memakai mikrofon di Pengaturan Sistem > Privasi & Keamanan > Mikrofon."
                 }
             } else if (warning?.startsWith("Tidak ada suara") == true) {
                 warning = null

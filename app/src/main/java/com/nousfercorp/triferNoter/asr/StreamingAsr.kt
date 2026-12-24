@@ -1,11 +1,7 @@
 package com.nousfercorp.triferNoter.asr
 
-import com.k2fsa.sherpa.onnx.FeatureConfig
-import com.k2fsa.sherpa.onnx.OnlineModelConfig
 import com.k2fsa.sherpa.onnx.OnlineRecognizer
-import com.k2fsa.sherpa.onnx.OnlineRecognizerConfig
 import com.k2fsa.sherpa.onnx.OnlineStream
-import com.k2fsa.sherpa.onnx.OnlineTransducerModelConfig
 import java.io.File
 
 sealed interface AsrEvent {
@@ -26,7 +22,6 @@ sealed interface AsrEvent {
  */
 class StreamingAsr(
     modelDir: File,
-    numThreads: Int = 4,
     private val policy: EndpointPolicy = EndpointPolicy.DEFAULT,
     /** Geser batas pembuangan token tumpang tindih (detik). Negatif = buang lebih sedikit. */
     private val overlapSkipOffsetSec: Float = DEFAULT_SKIP_OFFSET_SEC,
@@ -34,6 +29,7 @@ class StreamingAsr(
     private val recognizer: OnlineRecognizer
     private var stream: OnlineStream
 
+    private var closed = false
     private var totalSamples = 0L
 
     /** Posisi (sampel, pada garis waktu rekaman) tempat stream saat ini mulai menerima audio. */
@@ -54,22 +50,7 @@ class StreamingAsr(
     private var ringPos = 0
 
     init {
-        val config = OnlineRecognizerConfig(
-            featConfig = FeatureConfig(sampleRate = SAMPLE_RATE, featureDim = 80),
-            modelConfig = OnlineModelConfig(
-                transducer = OnlineTransducerModelConfig(
-                    encoder = File(modelDir, ModelStore.ENCODER).path,
-                    decoder = File(modelDir, ModelStore.DECODER).path,
-                    joiner = File(modelDir, ModelStore.JOINER).path,
-                ),
-                tokens = File(modelDir, ModelStore.TOKENS).path,
-                numThreads = numThreads,
-                provider = "cpu",
-            ),
-            enableEndpoint = false, // endpoint ditangani oleh EndpointPolicy
-            decodingMethod = "greedy_search",
-        )
-        recognizer = OnlineRecognizer(config = config)
+        recognizer = LiveModel.take(modelDir)
         stream = recognizer.createStream()
     }
 
@@ -90,7 +71,12 @@ class StreamingAsr(
 
         if (ts.isEmpty()) {
             // Belum ada ucapan di stream ini. Buang stream yang terlalu lama kosong agar tetap ringan.
-            if (streamSec > MAX_EMPTY_SEC) restartStream(prerollSamples = 0)
+            // Notula 0.3.5: audio terakhir diumpankan ulang dan tidak ada token yang dibuang, karena orang bisa saja baru
+            // mulai bicara dan token pertamanya belum keluar. Dulu awal ucapan seperti itu hilang.
+            if (streamSec > MAX_EMPTY_SEC) {
+                restartStream(prerollSamples = PAUSE_CUT_PREROLL_SAMPLES)
+                skipBeforeSec = 0f
+            }
         } else {
             // Panjang ucapan dihitung dari waktu nyata, bukan dari token terakhir (token keluar terlambat).
             val speechSec = streamSec - ts.first()
@@ -197,7 +183,10 @@ class StreamingAsr(
 
     override fun close() {
         runCatching { stream.release() }
-        runCatching { recognizer.release() }
+        if (!closed) {
+            closed = true
+            LiveModel.giveBack(recognizer)
+        }
     }
 
     companion object {

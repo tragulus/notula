@@ -234,6 +234,10 @@ class ImportService : Service() {
                 var pos = startSample
                 raf.seek(WAV_HEADER + pos * 2)
                 while (pos < totalSamples) {
+                    // Notula 0.3.5: beri jalan untuk rekaman yang sedang berjalan.
+                    com.nousfercorp.triferNoter.util.WorkPower.yieldToRecording(
+                        onWaiting = { notify(buildNotification(getString(R.string.job_paused_recording), -1, id)) },
+                    ) { isCancelled(id) }
                     if (!ctx.isActive || isCancelled(id)) break
                     val n = minOf(ASR_BLOCK_SAMPLES.toLong(), totalSamples - pos).toInt()
                     raf.readFully(bytes, 0, n * 2)

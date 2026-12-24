@@ -61,8 +61,8 @@ object ProcessLog {
 
     fun appVersion(ctx: Context): String = runCatching {
         val pi = ctx.packageManager.getPackageInfo(ctx.packageName, 0)
-        "Notula ${pi.versionName} (${if (Build.VERSION.SDK_INT >= 28) pi.longVersionCode else 0})"
-    }.getOrDefault("Notula ?")
+        "Kerani ${pi.versionName} (${if (Build.VERSION.SDK_INT >= 28) pi.longVersionCode else 0})"
+    }.getOrDefault("Kerani ?")
 
     fun device(): String =
         "${Build.MANUFACTURER} ${Build.MODEL} (${Build.BRAND}/${Build.DEVICE}), Android ${Build.VERSION.RELEASE} " +
@@ -233,7 +233,7 @@ object ProcessLog {
         val send = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
             putExtra(Intent.EXTRA_STREAM, uri)
-            putExtra(Intent.EXTRA_SUBJECT, "Log proses Notula")
+            putExtra(Intent.EXTRA_SUBJECT, "Log proses Kerani")
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         Intent.createChooser(send, "Kirim log").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

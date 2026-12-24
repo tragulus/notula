@@ -5,10 +5,12 @@
     <string name="about_title">About and credits</string>
     <string name="about_version">Version %1$s</string>
     <string name="about_tagline">A recorder and note-taker for meetings and lectures in Indonesian. Free, open source, and works without internet.</string>
+    <string name="about_name_title">Where the name comes from</string>
+    <string name="about_name_body">Kerani is the Indonesian word for an office clerk or scribe, someone who takes notes, types and handles letters. It came into Indonesian from Malay, is related to Hindi karānī, and goes back to Sanskrit karaṇa. This app is a kerani for your meetings: it listens, then writes it down.</string>
     <string name="about_privacy_title">Privacy</string>
     <string name="about_privacy_body">Audio and transcripts are processed and stored on this phone. No account, ads, or trackers. The internet is only used to download speech models once, and data leaves the app only when you choose Send to AI.</string>
     <string name="about_maker_title">Maker and license</string>
-    <string name="about_maker_body">Notula is a fork of Trifer Noter by Nousfercorp, with a design and extra features developed separately.\nCopyright © 2026 Nousfercorp. Open source under the Apache License 2.0: you may use, study, change, and share it under its terms.</string>
+    <string name="about_maker_body">Kerani (formerly Notula) is a fork of Trifer Noter by Nousfercorp, with a design and extra features developed separately.\nCopyright © 2026 Nousfercorp. Open source under the Apache License 2.0: you may use, study, change, and share it under its terms.</string>
     <string name="about_show_app_license">Read the app license</string>
     <string name="about_hide_app_license">Hide the app license</string>
     <string name="about_spec_title">Specifications</string>
@@ -35,7 +37,7 @@
     <string name="spec_tested_k">Tested on</string>
     <string name="spec_tested_v">Samsung Galaxy S23 Ultra (SM-S918B). Other devices not tested yet</string>
     <string name="about_credits_title">Credits and licenses</string>
-    <string name="about_credits_intro">Notula is a fork of Trifer Noter, built on the following open source work. Thanks to their makers and contributors.</string>
+    <string name="about_credits_intro">Kerani is a fork of Trifer Noter, built on the following open source work. Thanks to their makers and contributors.</string>
     <string name="about_show_license">View license text</string>
     <string name="about_hide_license">Hide license</string>
     <string name="about_footer">All names and brands mentioned belong to their owners. This app is not affiliated with them.</string>
@@ -65,7 +67,7 @@
     <string name="model_failed">Download failed: %1$s</string>
     <string name="model_retry">Try again</string>
     <string name="record_state_finalizing">FINISHING…</string>
-    <string name="live_loading">Loading the transcription model…</string>
+    <string name="live_loading">Loading the transcription model… Audio is already being recorded, the text will catch up.</string>
     <string name="live_waiting">Start speaking. Text will appear here.</string>
     <string name="live_catching_up">Catching up… (%1$d seconds behind)</string>
     <string name="live_no_model">The transcription model is not installed. The recording is still saved. Install the model on Home for live text.</string>
@@ -111,6 +113,8 @@
     <string name="action_delete">Delete</string>
     <string name="action_cancel">Cancel</string>
     <string name="action_save">Save</string>
+    <string name="action_more">More</string>
+    <string name="detail_tool_computer">Computer</string>
     <string name="detail_edit">Edit text</string>
     <string name="detail_send_ai">Send to AI</string>
     <string name="ai_title">Send to AI</string>
@@ -192,7 +196,7 @@
     <string name="rec_notif_catching_up">The transcript is catching up, %1$d seconds behind</string>
     <string name="rec_notif_mic_silenced">Another app is using the microphone, so no sound is recorded</string>
     <string name="record_mic_silenced">Another app is using the microphone (for example a voice assistant), so no sound is recorded. Close that app or turn off its voice commands.</string>
-    <string name="battery_title">Let Notula keep running when the screen is locked?</string>
+    <string name="battery_title">Let Kerani keep running when the screen is locked?</string>
     <string name="battery_body">This phone may stop transcription when the screen locks to save battery. Choose Allow, then approve on the next screen.</string>
     <string name="battery_allow">Allow</string>
     <string name="battery_later">Later</string>
@@ -202,7 +206,7 @@
     <string name="settings_battery_off">Not allowed yet. Transcription may stop when the screen is locked.</string>
     <string name="settings_battery_button">Allow</string>
     <string name="settings_battery_oem">Phone battery settings</string>
-    <string name="settings_battery_oem_sub">On Honor or Huawei: Settings › Apps › App launch › Notula, turn off Manage automatically, then turn on Auto-launch, Secondary launch, and Run in background. On OPPO, realme, vivo or Xiaomi: Battery › No restrictions and Autostart. Then lock Notula in the recent apps list.</string>
+    <string name="settings_battery_oem_sub">On Honor or Huawei: Settings › Apps › App launch › Kerani, turn off Manage automatically, then turn on Auto-launch, Secondary launch, and Run in background. On OPPO, realme, vivo or Xiaomi: Battery › No restrictions and Autostart. Then lock Kerani in the recent apps list.</string>
     <string name="rec_pause">Pause</string>
     <string name="rec_resume">Resume</string>
     <string name="rec_stop">Done</string>
@@ -249,14 +253,14 @@
     <string name="settings_update_install">Download &amp; Install</string>
     <string name="settings_update_downloading">Downloading the update… %1$d%%</string>
     <string name="settings_update_downloading_unknown">Downloading the update…</string>
-    <string name="settings_update_permission">Allow Notula to install apps in the Android settings that just opened, then tap Download &amp; Install again.</string>
-    <string name="settings_update_no_release">No Notula release on GitHub yet.</string>
+    <string name="settings_update_permission">Allow Kerani to install apps in the Android settings that just opened, then tap Download &amp; Install again.</string>
+    <string name="settings_update_no_release">No Kerani release on GitHub yet.</string>
     <string name="settings_update_no_apk">Release %1$s has no APK file, so it can\'t be installed from the app yet.</string>
     <string name="settings_update_failed">Couldn\'t check for updates: %1$s</string>
     <string name="settings_update_download_failed">Couldn\'t download the update: %1$s</string>
     <string name="settings_section_about">About</string>
     <string name="settings_about">About and licenses</string>
-    <string name="settings_about_sub">Notula %1$s · a fork of Trifer Noter (Apache-2.0)</string>
+    <string name="settings_about_sub">Kerani %1$s · a fork of Trifer Noter (Apache-2.0)</string>
     <string name="consent_title">Asked for consent?</string>
     <string name="consent_body">Make sure the people being recorded agree before you start.</string>
     <string name="consent_start">Start recording</string>
@@ -350,7 +354,8 @@
     <string name="settings_refine_model_sub">Fast (Whisper medium) is recommended. Most accurate (Whisper large-v3-turbo) is more accurate, but takes about twice as long; the model is adapted to this phone once, on first use. Download the chosen model below; the unused one can be deleted.</string>
     <string name="settings_refine_medium">Fast</string>
     <string name="settings_refine_turbo">Most accurate</string>
-    <string name="job_keep_open">While a job runs and Notula is open, the screen stays on so the phone does not stop it. To leave the phone, use Process mode (dark screen). If the phone still stops Notula, the job resumes from the last point when Notula opens again.</string>
+    <string name="job_keep_open">While a job runs and Kerani is open, the screen stays on so the phone does not stop it. To leave the phone, use Process mode (dark screen). If the phone still stops Kerani, the job resumes from the last point when Kerani opens again.</string>
+    <string name="job_paused_recording">Paused while recording, continues afterwards</string>
     <string name="job_waiting_other">Waiting for another job to finish</string>
     <string name="refine_model_hint_fast">Whisper medium. Recommended: accurate and fast enough.</string>
     <string name="refine_model_hint_slow">Whisper large-v3-turbo. More accurate, takes about twice as long as Fast.</string>
@@ -419,13 +424,13 @@
     <string name="drawer_running">Processing</string>
     <!-- Notula 0.3.0: sinkron Wi-Fi -->
     <string name="sync_section">Sync with computer</string>
-    <string name="sync_intro">Pair your phone once with Notula on a Mac, PC or Linux using a QR code. After that, recordings, transcripts, notes and the glossary sync both ways automatically while the phone and computer share the same Wi-Fi. No internet; data is encrypted between the two devices. If both sides change, the newest wins and the other version is kept as a copy.</string>
+    <string name="sync_intro">Pair your phone once with Kerani on a Mac, PC or Linux using a QR code. After that, recordings, transcripts, notes and the glossary sync both ways automatically while the phone and computer share the same Wi-Fi. No internet; data is encrypted between the two devices. If both sides change, the newest wins and the other version is kept as a copy.</string>
     <string name="sync_paired_with">Paired with %1$s</string>
     <string name="sync_last">Last synced %1$s</string>
     <string name="sync_now">Sync now</string>
     <string name="sync_scan">Scan QR code</string>
     <string name="sync_rescan">Pair again</string>
-    <string name="sync_scan_prompt">Point the camera at the QR code in Notula settings on the computer</string>
+    <string name="sync_scan_prompt">Point the camera at the QR code in Kerani settings on the computer</string>
     <string name="sync_paste">Paste code</string>
     <string name="sync_paste_hint">On the computer: Settings › Phone › Pair phone › Copy code. Send the text to the phone and paste it here.</string>
     <string name="sync_pair">Pair</string>
@@ -441,7 +446,7 @@
     <string name="sync_process_body_choice">Choose where to process. On the phone works without a network; on %1$s is usually faster, and the result comes back to the phone with sync.</string>
     <string name="sync_process_on_phone">On phone</string>
     <string name="sync_process_on_desk">On %1$s</string>
-    <string name="sync_refine_here_need_model">To refine on the phone, first download the Whisper model in the Refine card on the Source tab.</string>
+    <string name="sync_refine_here_need_model">To refine on the phone, first download the Whisper model under Refine on the Transcript tab.</string>
     <string name="sync_refine_here_busy">Refine on the phone can be chosen once the other job on the phone finishes.</string>
     <string name="sync_refine_here_unsupported">This phone does not support Refine.</string>
 

@@ -49,6 +49,9 @@ class WhisperEngine(modelPath: String, private val threads: Int = 4) : AutoClose
     /** Minta pemrosesan berjalan dihentikan secepatnya. */
     fun abort() = nativeAbort(true)
 
+    /** Notula 0.3.5: boleh dipakai lagi setelah [abort] yang hanya untuk jeda. */
+    fun clearAbort() = nativeAbort(false)
+
     override fun close() {
         if (ptr != 0L) {
             nativeFree(ptr)

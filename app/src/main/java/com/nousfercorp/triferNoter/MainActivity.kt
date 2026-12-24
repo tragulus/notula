@@ -34,6 +34,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.core.content.ContextCompat
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
@@ -46,6 +48,7 @@ import com.nousfercorp.triferNoter.ui.detail.DetailViewModel
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.nousfercorp.triferNoter.ai.AiPrefs
+import com.nousfercorp.triferNoter.asr.LiveModel
 import com.nousfercorp.triferNoter.asr.ModelState
 import com.nousfercorp.triferNoter.ui.send.SendToAiScreen
 import com.nousfercorp.triferNoter.importer.ImportController
@@ -96,6 +99,22 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+        // Notula 0.3.5: siapkan model live saat app tampil dan tidak ada proses lain, supaya teks cepat muncul
+        // ketika mulai merekam. Dilepas 2 menit setelah app ditinggalkan.
+        lifecycleScope.launch {
+            repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
+                LiveModel.cancelLateRelease()
+                try {
+                    combine(container.modelStore.state, ImportController.progress) { m, jobs ->
+                        m is ModelState.Ready && jobs.isEmpty()
+                    }.distinctUntilChanged().collect { ready ->
+                        if (ready) LiveModel.preload(applicationContext, container.modelStore)
+                    }
+                } finally {
+                    LiveModel.releaseLater()
+                }
+            }
+        }
         setContent {
             // Notula: tema mengikuti pilihan di layar Pengaturan.
             val themeMode by container.settings.theme.collectAsState()
@@ -135,6 +154,9 @@ class MainActivity : ComponentActivity() {
                         return
                     }
                     if (RecordingController.state.value.phase == Phase.IDLE) {
+                        // Sisa rekaman sebelumnya (mis. dihentikan lewat notifikasi) jangan ikut membuka layarnya.
+                        RecordingController.consumeFinished()
+                        RecordingController.consumeError()
                         RecordingService.send(this@MainActivity, RecordingService.ACTION_START)
                         // Notula 0.2.7: tawarkan pengecualian penghemat baterai agar transkrip jalan saat layar terkunci.
                         if (!BackgroundRun.askedThisRun && !BackgroundRun.isExempt(this@MainActivity)) {
@@ -194,6 +216,9 @@ class MainActivity : ComponentActivity() {
                         Toast.makeText(this@MainActivity, R.string.import_need_model, Toast.LENGTH_LONG).show()
                     }
                 }
+
+                /** Rekaman yang baru dipilih Buang, supaya layarnya tidak dibuka. */
+                var discardedId by remember { mutableStateOf<Long?>(null) }
 
                 // Notula 0.2.17: laci samping ala Claude Duet (daftar berkas per tanggal), dibuka dengan geser atau tombol menu.
                 val drawerState = rememberDrawerState(DrawerValue.Closed)
@@ -268,10 +293,11 @@ class MainActivity : ComponentActivity() {
                         )
                     }
                     composable(
-                        route = "$ROUTE_DETAIL/{id}?t={t}",
+                        route = "$ROUTE_DETAIL/{id}?t={t}&new={new}",
                         arguments = listOf(
                             navArgument("id") { type = NavType.LongType },
                             navArgument("t") { type = NavType.LongType; defaultValue = -1L },
+                            navArgument("new") { type = NavType.BoolType; defaultValue = false },
                         ),
                     ) { entry ->
                         val id = entry.arguments?.getLong("id") ?: return@composable
@@ -305,7 +331,6 @@ class MainActivity : ComponentActivity() {
                             onBack = { navController.popBackStack() },
                             onOpenDrawer = ::openDrawer,
                             onRecordClick = ::recordClick,
-                            onImportClick = ::importClick,
                             whisperState = whisperState,
                             onDownloadWhisper = { container.appScope.launch { activeWhisper.download() } },
                             onRefine = {
@@ -315,6 +340,7 @@ class MainActivity : ComponentActivity() {
                             onSendToAi = { navController.navigate("$ROUTE_SEND/$id") },
                             modifier = Modifier.fillMaxSize(),
                             initialSeekMs = seekMs,
+                            justRecorded = entry.arguments?.getBoolean("new") ?: false,
                             speakerModelState = speakerState,
                             onDownloadSpeakerModel = { container.appScope.launch { container.speakerModels.download() } },
                             onLabelSpeakers = {
@@ -322,10 +348,6 @@ class MainActivity : ComponentActivity() {
                                 offerProcessMode = true
                             },
                             refineModel = refineModel,
-                            installedRefineModels = buildSet {
-                                if (mediumState is ModelState.Ready) add("medium")
-                                if (turboState is ModelState.Ready) add("turbo")
-                            },
                             onRefineModelChange = container.settings::setRefineModel,
                             onContinueTranscript = { ImportService.continueTranscript(this@MainActivity, id) },
                             onRefineRange = { r ->
@@ -451,7 +473,11 @@ class MainActivity : ComponentActivity() {
                     }
                     composable(ROUTE_RECORD) {
                         RecordScreen(
-                            onFinished = { navController.popBackStack(ROUTE_HOME, inclusive = false) },
+                            // Selesai merekam: buka rekaman itu dengan pilihan Rapikan dan alat lain, bukan daftar.
+                            onFinished = { id ->
+                                if (id == null || id == discardedId) navController.popBackStack(ROUTE_HOME, inclusive = false)
+                                else navController.navigate("$ROUTE_DETAIL/$id?new=true") { popUpTo(ROUTE_HOME) }
+                            },
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
@@ -471,6 +497,9 @@ class MainActivity : ComponentActivity() {
                         dismissButton = {
                             TextButton(onClick = {
                                 RecordingController.clearKeepPrompt()
+                                // Bila layar rekam masih menyelesaikan berkas, layar itu yang kembali ke Beranda.
+                                discardedId = id
+                                if (currentDetailId == id) navController.popBackStack(ROUTE_HOME, inclusive = false)
                                 container.appScope.launch { container.recordings.trash(id) }
                                 Toast.makeText(this@MainActivity, R.string.keep_discarded, Toast.LENGTH_LONG).show()
                             }) { Text(stringResource(R.string.keep_discard), color = MaterialTheme.colorScheme.error) }

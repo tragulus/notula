@@ -5,8 +5,10 @@ import com.nousfercorp.triferNoter.data.db.AppDatabase
 import com.nousfercorp.triferNoter.data.db.Segment
 import com.nousfercorp.triferNoter.recording.LiveStatus
 import com.nousfercorp.triferNoter.recording.RecordingController
+import com.nousfercorp.triferNoter.util.ProcessLog
+import com.nousfercorp.triferNoter.util.WorkPower
+import android.os.SystemClock
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
@@ -23,13 +25,17 @@ class LiveTranscriber(
     private val recordingId: Long,
     private val db: AppDatabase,
     private val scope: CoroutineScope,
+    /** Suhu, layar, dan mode daya HP saat ini, untuk log. */
+    private val phoneState: () -> String = { "" },
 ) {
     private val queue = Channel<ShortArray>(Channel.UNLIMITED)
     private val queuedSamples = AtomicLong(0)
     private var job: Job? = null
 
     fun start() {
-        job = scope.launch(Dispatchers.Default) { run() }
+        // Notula 0.3.5: utas sendiri berprioritas tinggi, supaya teks live tidak kalah dari pekerjaan lain di HP.
+        val dispatcher = WorkPower.heavyDispatcher("notula-live")
+        job = scope.launch(dispatcher) { run() }.also { j -> j.invokeOnCompletion { dispatcher.close() } }
     }
 
     /** Dipanggil dari thread perekaman. Menyalin buffer dan segera kembali. */
@@ -65,6 +71,7 @@ class LiveTranscriber(
 
     private suspend fun run() {
         RecordingController.update { it.copy(liveStatus = LiveStatus.LOADING) }
+        val startedAt = SystemClock.elapsedRealtime()
         val asr = try {
             StreamingAsr(modelDir)
         } catch (t: Throwable) { // termasuk UnsatisfiedLinkError bila pustaka native gagal dimuat
@@ -75,18 +82,31 @@ class LiveTranscriber(
             return
         }
         RecordingController.update { it.copy(liveStatus = LiveStatus.ACTIVE, liveError = null) }
+        ProcessLog.log("live", "id=$recordingId mesin siap setelah ${SystemClock.elapsedRealtime() - startedAt} ms, antrean ${pendingMs()} ms")
 
         try {
             var lastLagUpdate = 0L
+            var firstTextLogged = false
+            var lagging = false
             for (chunk in queue) {
                 queuedSamples.addAndGet(-chunk.size.toLong())
-                handle(asr.accept(chunk, chunk.size))
+                val events = asr.accept(chunk, chunk.size)
+                if (!firstTextLogged && events.isNotEmpty()) {
+                    firstTextLogged = true
+                    ProcessLog.log("live", "id=$recordingId teks pertama setelah ${SystemClock.elapsedRealtime() - startedAt} ms, antrean ${pendingMs()} ms")
+                }
+                handle(events)
 
                 val now = System.nanoTime() / 1_000_000
                 if (now - lastLagUpdate >= 500) {
                     lastLagUpdate = now
                     val lag = queuedSamples.get() * 1000L / StreamingAsr.SAMPLE_RATE
                     RecordingController.update { it.copy(liveLagMs = lag) }
+                    // Notula 0.3.5: catat saat teks tertinggal, beserta suhu dan mode daya HP, untuk mencari sebabnya.
+                    if (!lagging && lag > LAG_LOG_MS || lagging && lag < LAG_CLEAR_MS) {
+                        lagging = !lagging
+                        ProcessLog.log("live", "id=$recordingId ${if (lagging) "tertinggal" else "terkejar"}, antrean $lag ms; ${phoneState()}")
+                    }
                 }
             }
             handle(asr.finish())
@@ -104,6 +124,8 @@ class LiveTranscriber(
     private var glossary: Glossary? = null
 
     private companion object {
+        const val LAG_LOG_MS = 3_000L
+        const val LAG_CLEAR_MS = 500L
         const val MIN_FINISH_MS = 120_000L
         const val MAX_FINISH_MS = 45 * 60_000L
     }

@@ -54,6 +54,7 @@ fun TrashScreen(repo: RecordingRepository, onBack: () -> Unit, modifier: Modifie
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
+                colors = com.nousfercorp.triferNoter.ui.components.plainTopBarColors(),
                 title = { Text(stringResource(R.string.trash_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {

@@ -1,9 +1,62 @@
-# Catatan perubahan Notula
+# Catatan perubahan Kerani (dulu Notula)
 
-Notula adalah fork dari [Trifer Noter](https://github.com/ICR-1/trifer-noter) buatan
+Kerani adalah fork dari [Trifer Noter](https://github.com/ICR-1/trifer-noter) buatan
 Nousfercorp (rilis 1.3, lisensi Apache-2.0). Lisensi dan atribusi asli dipertahankan:
 lihat `LICENSE`, `NOTICE`, dan layar Tentang/kredit di dalam aplikasi. Berkas ini mencatat
 perubahan yang dibuat di fork ini, sesuai ketentuan Apache License 2.0.
+
+## 0.3.7 — Notula berganti nama menjadi Kerani (24 Desember 2026)
+
+Versi HP 0.3.7 (versionCode 31) dan versi komputer 0.3.7 (Mac, Windows, Linux). Fungsinya sama; yang berubah nama yang
+terlihat di aplikasi, notifikasi, hasil ekspor, penginstal, dan situs. Belum diuji di HP, Mac, dan PC sungguhan.
+
+- Tentang (HP dan komputer) menjelaskan arti dan asal kata kerani.
+- HP: pembaruan dipasang seperti biasa di atas Notula. Rekaman, pengaturan, dan pasangan komputer tetap.
+- Mac: Kerani terpasang di samping Notula, bukan menimpanya. Seret Kerani ke Applications, buka, lalu hapus Notula.
+  Rekaman langsung terbaca.
+- Windows: Kerani terpasang di samping Notula. **Buka Kerani dulu, baru copot Notula.** Saat pertama dibuka, Kerani
+  memindahkan rekaman, model, dan pasangan HP ke folder barunya sendiri.
+- Windows: rekaman tidak lagi disimpan di folder pemasangan (%LOCALAPPDATA%\Notula), karena folder itu dihapus
+  penginstal saat versi lama dicopot. Data kini di %LOCALAPPDATA%\KeraniData dan tidak ikut terhapus.
+- Linux: .deb dan AppImage menggantikan Notula seperti biasa.
+- HP dan komputer yang salah satunya masih Notula tetap bisa sinkron, dan berkas .notula tetap bisa dibuka. Nama berkas
+  unduhan (notula-...) dan alamat GitHub belum berubah supaya Cek Pembaruan di versi lama tetap jalan.
+
+## 0.3.6 — Layout HP dirapikan (24 Desember 2026)
+
+Versi HP 0.3.6 (versionCode 30); versi komputer tidak berubah. Diperiksa lewat gambar layar hasil render (terang, gelap,
+huruf 1,3 kali, HP miring); belum diuji di HP sungguhan.
+
+- Beranda: bilah bawah lebih pendek dan tidak lagi tembus pandang ke daftar, ikon navigasi diberi nama, dan seluruh
+  kapsul "Rekam rapat" bisa diketuk. Tiap rekaman punya ikon berwarna yang sama dengan di laci. Label status hanya
+  muncul bila perlu perhatian (merekam, gagal, terhenti). Hapus pindah ke menu titik tiga.
+- Detail: transkrip langsung terlihat saat rekaman dibuka. Rapikan, Pembicara, Komputer, Foto, Lokasi, dan Catatan jadi
+  satu baris alat; kartunya terbuka saat diketuk. Tab menempel di atas saat digulir. Teks transkrip selebar layar, tiap
+  pembicara punya warna, dan kalimat yang sedang diputar disorot. Bilah bawah hanya berisi pemutar; merekam dan impor
+  dilakukan dari Beranda (rekam juga dari laci).
+- Rekam: saat HP dimiringkan, tombol Berhenti merekam tidak lagi terjepit dan transkrip tampil di samping kendali. Ruang
+  transkrip lebih luas. Merah hanya berarti merekam: tombol jeda netral, dan jadi merah saat dijeda untuk lanjut.
+- Selesai merekam, Notula langsung membuka rekaman itu dengan kartu Rapikan terbuka (atau kartu Komputer bila HP
+  dipasangkan), bukan kembali ke daftar. Bila memilih Buang, kembali ke Beranda.
+- Pengaturan: tiap bagian dikelompokkan dalam satu kartu.
+- Semua layar: tombol abu-abu yang menyatu dengan kartunya diganti hitam atau bergaris tepi. Tulisan terkecil naik dari 10 ke 11 sp, bagian durasi yang nol tidak ditulis ("48 mnt"), bilah kemajuan
+  tanpa titik di ujung, dan bilah atas di mode gelap sewarna latar. Dialog, menu, dan kartu Komputer tidak lagi
+  keunguan (warna bawaan Material).
+
+## 0.3.5 — Teks live lebih cepat muncul dan lebih teliti (24 Desember 2026)
+
+Versi HP 0.3.5 (versionCode 29). Komputer tidak berubah. Belum diuji di HP sungguhan.
+
+- Model transkripsi live disiapkan saat Notula dibuka dan dipakai lagi oleh rekaman berikutnya. Sebelumnya dimuat ulang
+  (±340 MB) tiap kali tombol rekam ditekan. Memorinya dilepas 2 menit setelah Notula ditinggalkan, saat memori HP
+  menipis, atau saat Rapikan berjalan.
+- Rapikan, Kenali pembicara, dan transkripsi impor dijeda selama merekam, lalu dilanjutkan sendiri. Memori model Rapikan
+  juga dilepas selama itu. Sebelumnya semuanya
+  berebut prosesor dengan teks live.
+- Model live dikunci ke bahasa Indonesia dan huruf Latin. Kata yang tadinya ditulis dengan aksara lain lalu hilang kini
+  ikut tertulis. Kesalahan kata pada 160 ucapan uji: 16,9% menjadi 15,7% (docs/benchmark.md §10).
+- Awal ucapan setelah diam lama (±10 detik) tidak lagi hilang.
+- Log proses mencatat lama muat model, waktu teks pertama, dan kapan teks tertinggal.
 
 ## 0.3.4 — Sampah, tombol Berhenti merekam, dan sinkron yang lebih aman (24 Desember 2026)
 

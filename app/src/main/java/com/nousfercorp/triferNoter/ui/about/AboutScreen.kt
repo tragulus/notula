@@ -56,6 +56,7 @@ fun AboutScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
             TopAppBar(
+                colors = com.nousfercorp.triferNoter.ui.components.plainTopBarColors(),
                 title = { Text(stringResource(R.string.about_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
@@ -103,6 +104,7 @@ fun AboutScreen(onBack: () -> Unit, modifier: Modifier = Modifier) {
                     }
                 }
             }
+            item { NameCard() }
             item { SpecCard() }
             item { MakerCard() }
             item {
@@ -135,6 +137,17 @@ private fun AppIcon() {
     Box(Modifier.size(72.dp).clip(RoundedCornerShape(20.dp))) {
         Image(painterResource(R.drawable.ic_launcher_background), contentDescription = null, modifier = Modifier.fillMaxSize())
         Image(painterResource(R.drawable.ic_launcher_foreground), contentDescription = null, modifier = Modifier.fillMaxSize())
+    }
+}
+
+/** Kerani 0.3.7: arti dan asal kata nama aplikasi. */
+@Composable
+private fun NameCard() {
+    AppCard {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(stringResource(R.string.about_name_title), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(R.string.about_name_body), style = MaterialTheme.typography.bodyMedium)
+        }
     }
 }
 

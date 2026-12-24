@@ -95,7 +95,7 @@ object AppUpdate {
             instanceFollowRedirects = false
             connectTimeout = 20_000
             readTimeout = 30_000
-            setRequestProperty("User-Agent", "Notula/$currentVersion (Android)")
+            setRequestProperty("User-Agent", "Kerani/$currentVersion (Android)")
         }
 
     /** Ikuti pengalihan sendiri (maks. 5 langkah) dan kembalikan kode akhir serta alamat terakhir. */
@@ -192,7 +192,7 @@ object AppUpdate {
         }
         part.delete()
         var received = 0L
-        Downloader.download(release.apkUrl, part, "pembaruan Notula ${release.version}") { delta ->
+        Downloader.download(release.apkUrl, part, "pembaruan Kerani ${release.version}") { delta ->
             received += delta
             onProgress(if (release.apkSize > 0) (received.toFloat() / release.apkSize).coerceIn(0f, 1f) else null)
         }

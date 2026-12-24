@@ -137,6 +137,6 @@ fun AppIcon(name: String, size: Dp = 18.dp, tint: Color = MaterialTheme.colorSch
 @Composable
 fun AppLogo(size: Dp, modifier: Modifier = Modifier) {
     AppIcons.get("ic_launcher_foreground")?.let {
-        androidx.compose.foundation.Image(it, contentDescription = "Notula", modifier = modifier.requiredSize(size))
+        androidx.compose.foundation.Image(it, contentDescription = "Kerani", modifier = modifier.requiredSize(size))
     }
 }

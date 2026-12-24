@@ -62,7 +62,7 @@ object PhoneSync {
 
     /** Pasangkan dengan teks kode QR (hasil pindai atau tempel). Mengembalikan pesan untuk layar. */
     suspend fun pair(context: Context, text: String): String {
-        val info = PairingInfo.parse(text) ?: return "Bukan kode pasangan Notula. Buka Pengaturan › HP › Pasangkan HP di komputer."
+        val info = PairingInfo.parse(text) ?: return "Bukan kode pasangan Kerani. Buka Pengaturan › HP › Pasangkan HP di komputer."
         return run(context) { s, progress -> SyncClient(s, deviceName) { ProcessLog.log("sinkron", it) }.pair(info, progress) }
     }
 

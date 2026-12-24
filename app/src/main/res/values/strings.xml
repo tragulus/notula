@@ -1,13 +1,15 @@
 <resources>
-    <string name="app_name">Notula</string>
+    <string name="app_name">Kerani</string>
     <string name="about_action">Tentang</string>
     <string name="about_title">Tentang dan kredit</string>
     <string name="about_version">Versi %1$s</string>
     <string name="about_tagline">Perekam dan pencatat rapat atau kuliah berbahasa Indonesia. Gratis, sumber terbuka, dan bekerja tanpa internet.</string>
+    <string name="about_name_title">Asal kata kerani</string>
+    <string name="about_name_body">Kerani berarti juru tulis: pegawai yang mencatat, mengetik, dan mengurus surat. Kata ini masuk ke bahasa Indonesia dari bahasa Melayu, berkerabat dengan karānī dalam bahasa Hindi, dan berakar pada kata Sanskerta karaṇa. Aplikasi ini kerani untuk rapatmu: mendengarkan, lalu menuliskannya.</string>
     <string name="about_privacy_title">Privasi</string>
     <string name="about_privacy_body">Audio dan transkrip diproses dan disimpan di HP ini. Tidak ada akun, iklan, atau pelacak. Internet hanya dipakai untuk mengunduh model suara sekali, dan data keluar dari aplikasi hanya saat kamu sendiri memilih Kirim ke AI.</string>
     <string name="about_maker_title">Pembuat dan lisensi</string>
-    <string name="about_maker_body">Notula adalah fork dari Trifer Noter buatan Nousfercorp, dengan tampilan dan fitur tambahan yang dikembangkan terpisah.\nHak cipta © 2026 Nousfercorp. Sumber terbuka di bawah Apache License 2.0: boleh dipakai, dipelajari, diubah, dan disebarkan sesuai lisensinya.</string>
+    <string name="about_maker_body">Kerani (dulu bernama Notula) adalah fork dari Trifer Noter buatan Nousfercorp, dengan tampilan dan fitur tambahan yang dikembangkan terpisah.\nHak cipta © 2026 Nousfercorp. Sumber terbuka di bawah Apache License 2.0: boleh dipakai, dipelajari, diubah, dan disebarkan sesuai lisensinya.</string>
     <string name="about_show_app_license">Baca lisensi aplikasi</string>
     <string name="about_hide_app_license">Sembunyikan lisensi aplikasi</string>
     <string name="about_spec_title">Spesifikasi</string>
@@ -34,7 +36,7 @@
     <string name="spec_tested_k">Diuji pada</string>
     <string name="spec_tested_v">Samsung Galaxy S23 Ultra (SM-S918B). Perangkat lain belum diuji</string>
     <string name="about_credits_title">Kredit dan lisensi</string>
-    <string name="about_credits_intro">Notula adalah fork dari Trifer Noter, yang dibangun di atas karya sumber terbuka berikut. Terima kasih kepada para pembuat dan kontributornya.</string>
+    <string name="about_credits_intro">Kerani adalah fork dari Trifer Noter, yang dibangun di atas karya sumber terbuka berikut. Terima kasih kepada para pembuat dan kontributornya.</string>
     <string name="about_show_license">Lihat teks lisensi</string>
     <string name="about_hide_license">Sembunyikan lisensi</string>
     <string name="about_footer">Semua nama dan merek yang disebut adalah milik pemiliknya masing-masing. Aplikasi ini tidak berafiliasi dengan mereka.</string>
@@ -68,7 +70,7 @@
     <string name="model_failed">Unduhan gagal: %1$s</string>
     <string name="model_retry">Coba lagi</string>
     <string name="record_state_finalizing">MENYELESAIKAN…</string>
-    <string name="live_loading">Memuat model transkripsi…</string>
+    <string name="live_loading">Memuat model transkripsi… Suara sudah direkam, teksnya akan menyusul.</string>
     <string name="live_waiting">Mulai berbicara. Teks akan muncul di sini.</string>
     <string name="live_catching_up">Mengejar… (tertinggal %1$d detik)</string>
     <string name="live_no_model">Model transkripsi belum terpasang. Rekaman tetap tersimpan. Pasang model di Beranda untuk teks live.</string>
@@ -120,6 +122,8 @@
     <string name="action_delete">Hapus</string>
     <string name="action_cancel">Batal</string>
     <string name="action_save">Simpan</string>
+    <string name="action_more">Lainnya</string>
+    <string name="detail_tool_computer">Komputer</string>
     <string name="detail_edit">Ubah teks</string>
     <string name="detail_send_ai">Kirim ke AI</string>
 
@@ -210,7 +214,7 @@
     <string name="rec_notif_catching_up">Transkrip mengejar, tertinggal %1$d detik</string>
     <string name="rec_notif_mic_silenced">Mikrofon sedang dipakai aplikasi lain, suara tidak terekam</string>
     <string name="record_mic_silenced">Mikrofon sedang dipakai aplikasi lain (mis. asisten suara), jadi suara tidak terekam. Tutup aplikasi itu atau matikan perintah suaranya.</string>
-    <string name="battery_title">Biarkan Notula jalan saat layar terkunci?</string>
+    <string name="battery_title">Biarkan Kerani jalan saat layar terkunci?</string>
     <string name="battery_body">HP ini bisa menghentikan transkrip saat layar terkunci untuk menghemat baterai. Pilih Izinkan, lalu setujui di layar berikutnya.</string>
     <string name="battery_allow">Izinkan</string>
     <string name="battery_later">Nanti</string>
@@ -220,7 +224,7 @@
     <string name="settings_battery_off">Belum diizinkan. Transkrip bisa berhenti saat layar terkunci.</string>
     <string name="settings_battery_button">Izinkan</string>
     <string name="settings_battery_oem">Pengaturan baterai HP</string>
-    <string name="settings_battery_oem_sub">Di HP Honor atau Huawei: Setelan › Aplikasi › Peluncuran aplikasi › Notula, matikan Kelola otomatis, lalu nyalakan Mulai otomatis, Mulai sekunder, dan Jalankan di latar. Di OPPO, realme, vivo atau Xiaomi: Baterai › Tanpa batasan dan Mulai otomatis. Lalu kunci Notula di daftar aplikasi terbaru.</string>
+    <string name="settings_battery_oem_sub">Di HP Honor atau Huawei: Setelan › Aplikasi › Peluncuran aplikasi › Kerani, matikan Kelola otomatis, lalu nyalakan Mulai otomatis, Mulai sekunder, dan Jalankan di latar. Di OPPO, realme, vivo atau Xiaomi: Baterai › Tanpa batasan dan Mulai otomatis. Lalu kunci Kerani di daftar aplikasi terbaru.</string>
     <string name="rec_pause">Jeda</string>
     <string name="rec_resume">Lanjut</string>
     <string name="rec_stop">Selesai</string>
@@ -269,14 +273,14 @@
     <string name="settings_update_install">Unduh &amp; Pasang</string>
     <string name="settings_update_downloading">Mengunduh pembaruan… %1$d%%</string>
     <string name="settings_update_downloading_unknown">Mengunduh pembaruan…</string>
-    <string name="settings_update_permission">Izinkan Notula memasang aplikasi di pengaturan Android yang baru terbuka, lalu ketuk Unduh &amp; Pasang lagi.</string>
-    <string name="settings_update_no_release">Belum ada rilis Notula di GitHub.</string>
+    <string name="settings_update_permission">Izinkan Kerani memasang aplikasi di pengaturan Android yang baru terbuka, lalu ketuk Unduh &amp; Pasang lagi.</string>
+    <string name="settings_update_no_release">Belum ada rilis Kerani di GitHub.</string>
     <string name="settings_update_no_apk">Rilis %1$s tidak menyertakan berkas APK, jadi belum bisa dipasang dari aplikasi.</string>
     <string name="settings_update_failed">Gagal memeriksa pembaruan: %1$s</string>
     <string name="settings_update_download_failed">Gagal mengunduh pembaruan: %1$s</string>
     <string name="settings_section_about">Tentang</string>
     <string name="settings_about">Tentang dan lisensi</string>
-    <string name="settings_about_sub">Notula %1$s · fork Trifer Noter (Apache-2.0)</string>
+    <string name="settings_about_sub">Kerani %1$s · fork Trifer Noter (Apache-2.0)</string>
     <string name="consent_title">Sudah minta izin?</string>
     <string name="consent_body">Pastikan orang yang akan direkam sudah setuju sebelum mulai.</string>
     <string name="consent_start">Mulai rekam</string>
@@ -382,7 +386,8 @@
     <string name="settings_refine_model_sub">Cepat (Whisper medium) disarankan. Paling teliti (Whisper large-v3-turbo) lebih akurat, tetapi sekitar 2 kali lebih lama; modelnya disesuaikan sekali dengan HP ini saat pertama dipakai. Unduh model yang dipilih di bawah; yang tidak dipakai boleh dihapus.</string>
     <string name="settings_refine_medium">Cepat</string>
     <string name="settings_refine_turbo">Paling teliti</string>
-    <string name="job_keep_open">Selama proses berjalan dan Notula terbuka, layar dibiarkan menyala agar HP tidak menghentikannya. Untuk meninggalkan HP, pakai Mode proses (layar gelap). Bila HP tetap menghentikan Notula, proses dilanjutkan dari titik terakhir saat Notula dibuka lagi.</string>
+    <string name="job_keep_open">Selama proses berjalan dan Kerani terbuka, layar dibiarkan menyala agar HP tidak menghentikannya. Untuk meninggalkan HP, pakai Mode proses (layar gelap). Bila HP tetap menghentikan Kerani, proses dilanjutkan dari titik terakhir saat Kerani dibuka lagi.</string>
+    <string name="job_paused_recording">Dijeda selama merekam, dilanjutkan sesudahnya</string>
     <string name="job_waiting_other">Menunggu proses lain selesai</string>
     <string name="refine_model_hint_fast">Whisper medium. Disarankan: akurat dan cukup cepat.</string>
     <string name="refine_model_hint_slow">Whisper large-v3-turbo. Lebih teliti, sekitar 2 kali lebih lama daripada Cepat.</string>
@@ -454,13 +459,13 @@
     <string name="drawer_running">Sedang diproses</string>
     <!-- Notula 0.3.0: sinkron Wi-Fi -->
     <string name="sync_section">Sinkron dengan komputer</string>
-    <string name="sync_intro">Pasangkan HP sekali dengan Notula di Mac, PC, atau Linux lewat kode QR. Sesudahnya rekaman, transkrip, catatan, dan kamus istilah tersinkron otomatis dua arah selama HP dan komputer memakai Wi-Fi yang sama. Tanpa internet; data dienkripsi antara kedua perangkat. Bila sama-sama diubah, yang terbaru dipakai dan versi lain disimpan sebagai salinan.</string>
+    <string name="sync_intro">Pasangkan HP sekali dengan Kerani di Mac, PC, atau Linux lewat kode QR. Sesudahnya rekaman, transkrip, catatan, dan kamus istilah tersinkron otomatis dua arah selama HP dan komputer memakai Wi-Fi yang sama. Tanpa internet; data dienkripsi antara kedua perangkat. Bila sama-sama diubah, yang terbaru dipakai dan versi lain disimpan sebagai salinan.</string>
     <string name="sync_paired_with">Terpasang dengan %1$s</string>
     <string name="sync_last">Sinkron terakhir %1$s</string>
     <string name="sync_now">Sinkronkan sekarang</string>
     <string name="sync_scan">Pindai kode QR</string>
     <string name="sync_rescan">Pasangkan ulang</string>
-    <string name="sync_scan_prompt">Arahkan kamera ke kode QR di Pengaturan Notula komputer</string>
+    <string name="sync_scan_prompt">Arahkan kamera ke kode QR di Pengaturan Kerani komputer</string>
     <string name="sync_paste">Tempel kode</string>
     <string name="sync_paste_hint">Di komputer: Pengaturan › HP › Pasangkan HP › Salin kode. Kirim teksnya ke HP lalu tempel di sini.</string>
     <string name="sync_pair">Pasangkan</string>
@@ -476,7 +481,7 @@
     <string name="sync_process_body_choice">Pilih tempat memproses. Di HP berjalan tanpa jaringan; di %1$s biasanya lebih cepat, hasilnya kembali ke HP lewat sinkron.</string>
     <string name="sync_process_on_phone">Di HP</string>
     <string name="sync_process_on_desk">Di %1$s</string>
-    <string name="sync_refine_here_need_model">Untuk Rapikan di HP, unduh dulu model Whisper di kartu Rapikan pada tab Sumber.</string>
+    <string name="sync_refine_here_need_model">Untuk Rapikan di HP, unduh dulu model Whisper lewat Rapikan di tab Transkrip.</string>
     <string name="sync_refine_here_busy">Rapikan di HP bisa dipilih setelah proses lain di HP selesai.</string>
     <string name="sync_refine_here_unsupported">HP ini tidak mendukung Rapikan.</string>
 
