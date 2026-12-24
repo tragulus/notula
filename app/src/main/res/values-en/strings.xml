@@ -5,6 +5,8 @@
     <string name="about_title">About and credits</string>
     <string name="about_version">Version %1$s</string>
     <string name="about_tagline">A recorder and note-taker for meetings and lectures in Indonesian. Free, open source, and works without internet.</string>
+    <string name="about_name_title">Where the name comes from</string>
+    <string name="about_name_body">Kerani is the Indonesian word for an office clerk or scribe, someone who takes notes, types and handles letters. It came into Indonesian from Malay, is related to Hindi karānī, and goes back to Sanskrit karaṇa. This app is a kerani for your meetings: it listens, then writes it down.</string>
     <string name="about_privacy_title">Privacy</string>
     <string name="about_privacy_body">Audio and transcripts are processed and stored on this phone. No account, ads, or trackers. The internet is only used to download speech models once, and data leaves the app only when you choose Send to AI.</string>
     <string name="about_maker_title">Maker and license</string>

@@ -1277,6 +1277,14 @@ private fun SettingsWindow(
                     }
                 }
                 Hint(
+                    tr(
+                        "Kerani berarti juru tulis: pegawai yang mencatat, mengetik, dan mengurus surat. Kata ini masuk ke bahasa Indonesia dari bahasa Melayu, berkerabat dengan karānī dalam bahasa Hindi, dan berakar pada kata Sanskerta karaṇa." +
+                            " Aplikasi ini kerani untuk rapat Anda: mendengarkan, lalu menuliskannya.",
+                        "Kerani is the Indonesian word for an office clerk or scribe, someone who takes notes, types and handles letters. It came into Indonesian from Malay, is related to Hindi karānī, and goes back to Sanskrit karaṇa." +
+                            " This app is a kerani for your meetings: it listens, then writes it down.",
+                    ),
+                )
+                Hint(
                     tr("Berbasis Trifer Noter (Apache-2.0). Transkripsi: whisper.cpp (MIT)${if (Platform.isMac) " dengan Metal" else " dengan Vulkan atau CPU"}; pembicara: sherpa-onnx (Apache-2.0); " +
                         "catatan rapat: llama.cpp (MIT) atau model Apple di perangkat.", "Based on Trifer Noter (Apache-2.0). Transcription: whisper.cpp (MIT)${if (Platform.isMac) " with Metal" else " with Vulkan or CPU"}; speakers: sherpa-onnx (Apache-2.0); " +
                         "meeting notes: llama.cpp (MIT) or the on-device Apple model."),

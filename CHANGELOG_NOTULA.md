@@ -10,6 +10,7 @@ perubahan yang dibuat di fork ini, sesuai ketentuan Apache License 2.0.
 Versi HP 0.3.7 (versionCode 31) dan versi komputer 0.3.7 (Mac, Windows, Linux). Fungsinya sama; yang berubah nama yang
 terlihat di aplikasi, notifikasi, hasil ekspor, penginstal, dan situs. Belum diuji di HP, Mac, dan PC sungguhan.
 
+- Tentang (HP dan komputer) menjelaskan arti dan asal kata kerani.
 - HP: pembaruan dipasang seperti biasa di atas Notula. Rekaman, pengaturan, dan pasangan komputer tetap.
 - Mac: Kerani terpasang di samping Notula, bukan menimpanya. Seret Kerani ke Applications, buka, lalu hapus Notula.
   Rekaman langsung terbaca.

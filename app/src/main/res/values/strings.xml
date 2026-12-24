@@ -4,6 +4,8 @@
     <string name="about_title">Tentang dan kredit</string>
     <string name="about_version">Versi %1$s</string>
     <string name="about_tagline">Perekam dan pencatat rapat atau kuliah berbahasa Indonesia. Gratis, sumber terbuka, dan bekerja tanpa internet.</string>
+    <string name="about_name_title">Asal kata kerani</string>
+    <string name="about_name_body">Kerani berarti juru tulis: pegawai yang mencatat, mengetik, dan mengurus surat. Kata ini masuk ke bahasa Indonesia dari bahasa Melayu, berkerabat dengan karānī dalam bahasa Hindi, dan berakar pada kata Sanskerta karaṇa. Aplikasi ini kerani untuk rapatmu: mendengarkan, lalu menuliskannya.</string>
     <string name="about_privacy_title">Privasi</string>
     <string name="about_privacy_body">Audio dan transkrip diproses dan disimpan di HP ini. Tidak ada akun, iklan, atau pelacak. Internet hanya dipakai untuk mengunduh model suara sekali, dan data keluar dari aplikasi hanya saat kamu sendiri memilih Kirim ke AI.</string>
     <string name="about_maker_title">Pembuat dan lisensi</string>
