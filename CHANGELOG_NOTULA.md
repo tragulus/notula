@@ -19,8 +19,10 @@ huruf 1,3 kali, HP miring); belum diuji di HP sungguhan.
   dilakukan dari Beranda (rekam juga dari laci).
 - Rekam: saat HP dimiringkan, tombol Berhenti merekam tidak lagi terjepit dan transkrip tampil di samping kendali. Ruang
   transkrip lebih luas. Merah hanya berarti merekam: tombol jeda netral, dan jadi merah saat dijeda untuk lanjut.
+- Selesai merekam, Notula langsung membuka rekaman itu dengan kartu Rapikan terbuka (atau kartu Komputer bila HP
+  dipasangkan), bukan kembali ke daftar. Bila memilih Buang, kembali ke Beranda.
 - Pengaturan: tiap bagian dikelompokkan dalam satu kartu.
-- Semua layar: tulisan terkecil naik dari 10 ke 11 sp, bagian durasi yang nol tidak ditulis ("48 mnt"), bilah kemajuan
+- Semua layar: tombol abu-abu yang menyatu dengan kartunya diganti hitam atau bergaris tepi. Tulisan terkecil naik dari 10 ke 11 sp, bagian durasi yang nol tidak ditulis ("48 mnt"), bilah kemajuan
   tanpa titik di ujung, dan bilah atas di mode gelap sewarna latar. Dialog, menu, dan kartu Komputer tidak lagi
   keunguan (warna bawaan Material).
 

@@ -8,6 +8,7 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -80,19 +81,20 @@ const val WAVE_BARS = 48
 /** Pembungkus berstatus: mengambil keadaan dari pengendali rekam dan meneruskan perintah ke layanan. */
 @Composable
 fun RecordScreen(
-    onFinished: () -> Unit,
+    onFinished: (Long?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val state by RecordingController.state.collectAsState()
 
-    // Selesai merekam (atau gagal): tampilkan galat bila ada, lalu kembali ke Beranda.
+    // Selesai merekam (atau gagal): tampilkan galat bila ada, lalu serahkan id rekaman yang jadi (null bila gagal).
     LaunchedEffect(state.lastFinishedId, state.error, state.phase) {
         if (state.phase == Phase.IDLE && (state.lastFinishedId != null || state.error != null)) {
             state.error?.let { Toast.makeText(context, it, Toast.LENGTH_LONG).show() }
+            val finishedId = state.lastFinishedId
             RecordingController.consumeFinished()
             RecordingController.consumeError()
-            onFinished()
+            onFinished(finishedId)
         }
     }
 
@@ -240,9 +242,10 @@ fun RecordContent(
             FilledIconButton(
                 onClick = onPauseResume,
                 enabled = active,
-                modifier = Modifier.size(size),
+                modifier = Modifier.size(size)
+                    .then(if (paused) Modifier else Modifier.border(1.5.dp, MaterialTheme.colorScheme.onSurface, CircleShape)),
                 colors = IconButtonDefaults.filledIconButtonColors(
-                    containerColor = if (paused) extra.recording else MaterialTheme.colorScheme.surfaceVariant,
+                    containerColor = if (paused) extra.recording else MaterialTheme.colorScheme.surface,
                     contentColor = if (paused) extra.onRecording else MaterialTheme.colorScheme.onSurface,
                 ),
             ) {
@@ -415,7 +418,8 @@ private fun ToolButton(
         modifier = modifier
             .heightIn(min = 56.dp)
             .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .background(MaterialTheme.colorScheme.surface)
+            .border(1.dp, if (enabled) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp))
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 2.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally,

@@ -127,6 +127,8 @@ fun DetailScreen(
     onSendToAi: () -> Unit,
     modifier: Modifier = Modifier,
     initialSeekMs: Long = -1L,
+    /** Dibuka tepat setelah merekam: kartu untuk memproses rekaman langsung terbuka. */
+    justRecorded: Boolean = false,
     speakerModelState: ModelState = ModelState.Missing,
     onDownloadSpeakerModel: () -> Unit = {},
     onLabelSpeakers: () -> Unit = {},
@@ -236,9 +238,17 @@ fun DetailScreen(
         val canContinue = job == null && current.audioPath != null &&
             (current.status == RecordingStatus.TERHENTI.name || current.status == RecordingStatus.GAGAL.name)
         val sync by PhoneSync.state.collectAsState()
-        LaunchedEffect(Unit) { PhoneSync.refresh(context) }
-        // Alat transkrip yang sedang dibuka (Rapikan, Pembicara, Komputer). Tertutup saat layar dibuka.
+        // Alat transkrip yang sedang dibuka. Tertutup saat layar dibuka, kecuali tepat setelah merekam: kartu Komputer
+        // (Rapikan di HP atau di komputer) bila dipasangkan, kalau tidak kartu Rapikan.
         var openTool by rememberSaveable { mutableStateOf<DetailTool?>(null) }
+        var toolOffered by rememberSaveable { mutableStateOf(false) }
+        LaunchedEffect(Unit) {
+            PhoneSync.refresh(context)
+            if (justRecorded && !toolOffered) {
+                toolOffered = true
+                openTool = if (PhoneSync.state.value.paired) DetailTool.COMPUTER else DetailTool.REFINE
+            }
+        }
         val showTool = when (openTool) {
             DetailTool.SPEAKERS -> segments.isNotEmpty() && current.audioPath != null
             DetailTool.COMPUTER -> sync.paired

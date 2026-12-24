@@ -46,6 +46,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.semantics.Role
@@ -154,7 +155,7 @@ fun FieldNoteRow(note: FieldNote, onSeek: () -> Unit, onDelete: () -> Unit) {
 /** Alat di tab Transkrip yang membuka kartu sendiri. */
 enum class DetailTool { REFINE, SPEAKERS, COMPUTER }
 
-/** Satu baris alat yang bisa digeser: Rapikan, Pembicara, Komputer (bila dipasangkan), lalu alat lapangan. */
+/** Satu baris alat yang bisa digeser: Rapikan, Komputer (bila dipasangkan), Pembicara, lalu alat lapangan. */
 @Composable
 fun DetailToolRow(
     open: DetailTool?,
@@ -167,21 +168,22 @@ fun DetailToolRow(
 ) {
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         ToolChip(R.drawable.ic_proses, stringResource(R.string.sync_process_refine), open == DetailTool.REFINE) { onOpen(DetailTool.REFINE) }
-        if (speakers) ToolChip(R.drawable.ic_rekam, stringResource(R.string.speakers_title), open == DetailTool.SPEAKERS) { onOpen(DetailTool.SPEAKERS) }
         if (computer) ToolChip(R.drawable.ic_kirim_ke_ai, stringResource(R.string.detail_tool_computer), open == DetailTool.COMPUTER) { onOpen(DetailTool.COMPUTER) }
+        if (speakers) ToolChip(R.drawable.ic_rekam, stringResource(R.string.speakers_title), open == DetailTool.SPEAKERS) { onOpen(DetailTool.SPEAKERS) }
         ToolChip(R.drawable.ic_foto, stringResource(R.string.record_tool_photo), onClick = onPhoto)
         ToolChip(R.drawable.ic_lokasi, stringResource(R.string.record_tool_location), onClick = onLocation)
         ToolChip(R.drawable.ic_catatan, stringResource(R.string.record_tool_note), onClick = onNote)
     }
 }
 
-/** Kapsul kecil berikon; gelap saat [selected] (kartunya sedang terbuka). */
+/** Kapsul kecil berikon, bergaris tepi supaya beda dari kartu transkrip; gelap saat [selected] (kartunya sedang terbuka). */
 @Composable
 fun ToolChip(icon: Int, label: String, selected: Boolean = false, onClick: () -> Unit) {
     val ink = if (selected) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.onSurface
     Row(
         Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(50))
-            .background(if (selected) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.surfaceVariant)
+            .background(if (selected) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.surface)
+            .border(1.dp, if (selected) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.outline, RoundedCornerShape(50))
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
