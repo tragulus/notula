@@ -108,10 +108,14 @@ val tinyAsrLib = file("src/main/jniLibs/arm64-v8a/libtinyasr.a")
 val buildTinyAsr by tasks.registering {
     onlyIf { !tinyAsrLib.exists() }
     doLast {
-        val ndkDir = runCatching { android.ndkDirectory }.getOrNull()
-            ?: listOfNotNull(System.getenv("ANDROID_SDK_ROOT"), System.getenv("ANDROID_HOME"))
-                .map { java.io.File(it, "ndk/28.2.13676358") }
-                .firstOrNull { it.exists() }
+        val sdkDirs = listOfNotNull(System.getenv("ANDROID_SDK_ROOT"), System.getenv("ANDROID_HOME")) +
+            listOfNotNull(
+                rootProject.file("local.properties").takeIf { it.exists() }?.let { f ->
+                    Properties().apply { f.inputStream().use { load(it) } }.getProperty("sdk.dir")
+                },
+            )
+        val ndkDir = sdkDirs.map { java.io.File(it, "ndk/28.2.13676358") }
+            .firstOrNull { it.exists() }
             ?: throw GradleException("NDK 28.2 tidak ditemukan untuk buildTinyAsr")
         val script = """
             set -e
@@ -135,10 +139,10 @@ val buildTinyAsr by tasks.registering {
         val proc = ProcessBuilder("bash", "-e", "-c", script)
             .redirectErrorStream(true)
             .start()
-        val tail = ArrayDeque<String>()
+        val tail = mutableListOf<String>()
         proc.inputStream.bufferedReader().forEachLine {
             println(it)
-            tail.addLast(it); if (tail.size > 15) tail.removeFirst()
+            tail.add(it); if (tail.size > 15) tail.removeAt(0)
         }
         val code = proc.waitFor()
         if (code != 0) {
@@ -150,17 +154,6 @@ val buildTinyAsr by tasks.registering {
     }
 }
 tasks.named("preBuild") { dependsOn(buildTinyAsr) }
-
-// Prototipe TinyASR: sebab gagal build ditulis sebagai anotasi GitHub Actions,
-// karena log job tidak selalu bisa dibaca dari luar.
-gradle.buildFinished {
-    val f = failure
-    if (f != null) {
-        val chain = generateSequence(f) { it.cause }.take(6)
-            .joinToString("%0A") { (it.message ?: it.javaClass.name).replace("%", "%25").replace("\n", "%0A") }
-        println("::error title=Gradle gagal::$chain")
-    }
-}
 
 dependencies {
     // Notula 0.2.15: pembaca berkas .notula (dibuat di Mac) dipakai bersama dari :core.
