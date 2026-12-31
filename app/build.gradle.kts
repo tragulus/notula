@@ -135,9 +135,18 @@ val buildTinyAsr by tasks.registering {
         val proc = ProcessBuilder("bash", "-e", "-c", script)
             .redirectErrorStream(true)
             .start()
-        proc.inputStream.bufferedReader().forEachLine { println(it) }
+        val tail = ArrayDeque<String>()
+        proc.inputStream.bufferedReader().forEachLine {
+            println(it)
+            tail.addLast(it); if (tail.size > 15) tail.removeFirst()
+        }
         val code = proc.waitFor()
-        if (code != 0) throw GradleException("buildTinyAsr gagal (kode $code)")
+        if (code != 0) {
+            // Anotasi GitHub Actions supaya sebab gagal terbaca tanpa akses log job.
+            val msg = tail.joinToString("%0A") { it.replace("%", "%25").replace("\r", "") }
+            println("::error title=buildTinyAsr gagal (kode $code)::$msg")
+            throw GradleException("buildTinyAsr gagal (kode $code)")
+        }
     }
 }
 tasks.named("preBuild") { dependsOn(buildTinyAsr) }
