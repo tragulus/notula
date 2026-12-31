@@ -12,16 +12,16 @@ import java.io.File
  * (judul/istilah) yang bisa diisi kamus istilah pribadi.
  * Tidak thread-safe; panggil dari satu thread.
  */
-class TinyAsrEngine(modelDir: File, threads: Int = 2) : AutoCloseable {
+class TinyAsrEngine(private val store: TinyModelStore, threads: Int = 2) : AutoCloseable {
     private var ptr: Long
     private var lastPartial = ""
 
     init {
         System.loadLibrary("kerani_tinyasr")
-        val para = File(modelDir, TinyModelStore.PARA).takeIf { it.exists() }?.path
+        val para = File(store.dir, TinyModelStore.PARA).takeIf { it.exists() }?.path
         ptr = nativeInit(
-            File(modelDir, TinyModelStore.MODEL).path,
-            File(modelDir, TinyModelStore.VAD).path,
+            File(store.dir, store.language.modelFile).path,
+            File(store.dir, TinyModelStore.VAD).path,
             para, threads,
         )
         check(ptr != 0L) { "Gagal memuat model TinyASR" }
@@ -29,7 +29,7 @@ class TinyAsrEngine(modelDir: File, threads: Int = 2) : AutoCloseable {
 
     /** Mulai sesi baru; [contextTitle] = judul rapat / istilah kamus untuk biasing. */
     fun start(contextTitle: String = "") {
-        check(nativeStartSession(ptr, contextTitle)) { "Gagal memulai sesi TinyASR" }
+        check(nativeStartSession(ptr, store.language.id, contextTitle)) { "Gagal memulai sesi TinyASR" }
         lastPartial = ""
     }
 
@@ -82,7 +82,7 @@ class TinyAsrEngine(modelDir: File, threads: Int = 2) : AutoCloseable {
     }
 
     private external fun nativeInit(modelPath: String, vadPath: String, paraPath: String?, threads: Int): Long
-    private external fun nativeStartSession(ptr: Long, contextTitle: String): Boolean
+    private external fun nativeStartSession(ptr: Long, language: String, contextTitle: String): Boolean
     private external fun nativePush(ptr: Long, samples: FloatArray, n: Int): String?
     private external fun nativeFinish(ptr: Long): String?
     private external fun nativeFree(ptr: Long)

@@ -163,7 +163,7 @@ class RecordingService : Service() {
                 transcriber = LiveTranscriber(
                     store.dir, recordingId, db, scope,
                     phoneState = { com.nousfercorp.triferNoter.util.ProcessLog.briefState(this) },
-                    tinyStore = if (useTiny) container.tinyModelStore else null,
+                    tinyStore = if (useTiny) container.tinyModelStore(com.nousfercorp.triferNoter.asr.TinyLanguage.fromId(container.settings.tinyLanguage.value)) else null,
                 ).also { it.start() }
             } else {
                 RecordingController.update { it.copy(liveStatus = LiveStatus.OFF_NO_MODEL) }

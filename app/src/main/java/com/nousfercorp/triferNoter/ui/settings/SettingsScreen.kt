@@ -96,6 +96,8 @@ fun SettingsScreen(
     onRefineModelChange: (String) -> Unit = {},
     liveEngine: String = "sherpa",
     onLiveEngineChange: (String) -> Unit = {},
+    tinyLanguage: String = "id",
+    onTinyLanguageChange: (String) -> Unit = {},
     runningJobs: Int = 0,
     onStopAllJobs: () -> Unit = {},
     onSendLog: () -> Unit = {},
@@ -208,7 +210,7 @@ fun SettingsScreen(
                     Column {
                         Text("Mesin transkrip live (prototipe)", style = MaterialTheme.typography.bodyLarge)
                         Text(
-                            "TinyASR: model ±32 MB, diunduh saat pertama dipakai. Sherpa: bawaan sekarang.",
+                            "TinyASR: model diunduh saat bahasa terpilih pertama dipakai. Sherpa: bawaan sekarang.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -220,6 +222,33 @@ fun SettingsScreen(
                                     selected = liveEngine == id,
                                     onClick = { onLiveEngineChange(id) },
                                     shape = SegmentedButtonDefaults.itemShape(index = i, count = engines.size),
+                                    icon = {},
+                                    colors = SegmentedButtonDefaults.colors(
+                                        activeContainerColor = MaterialTheme.colorScheme.onBackground,
+                                        activeContentColor = MaterialTheme.colorScheme.background,
+                                        inactiveContainerColor = MaterialTheme.colorScheme.surface,
+                                    ),
+                                ) { Text(label, maxLines = 1) }
+                            }
+                        }
+                    }
+                    if (liveEngine == "tinyasr") {
+                        Spacer(Modifier.height(12.dp))
+                        Text("Bahasa TinyASR", style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            "Indonesia: unduhan ±34 MB. Inggris: unduhan ±36 MB. " +
+                                "Model bahasa terpilih diunduh saat pertama dipakai, sesudahnya offline.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        val languages = listOf("id" to "Indonesia", "en" to "Inggris")
+                        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                            languages.forEachIndexed { i, (id, label) ->
+                                SegmentedButton(
+                                    selected = tinyLanguage == id,
+                                    onClick = { onTinyLanguageChange(id) },
+                                    shape = SegmentedButtonDefaults.itemShape(index = i, count = languages.size),
                                     icon = {},
                                     colors = SegmentedButtonDefaults.colors(
                                         activeContainerColor = MaterialTheme.colorScheme.onBackground,
