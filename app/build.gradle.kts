@@ -26,8 +26,8 @@ android {
         applicationId = "id.tragulus.notula"
         minSdk = 29
         targetSdk = 36
-        versionCode = 32
-        versionName = "0.3.8"
+        versionCode = 33
+        versionName = "0.3.9"
 
         // Pustaka native sherpa-onnx hanya disediakan untuk arm64 (PRD: ABI arm64-v8a).
         ndk {
