@@ -140,6 +140,7 @@ class MainActivity : ComponentActivity() {
                 val consentReminder by container.settings.consentReminder.collectAsState()
                 val modelState by container.modelStore.state.collectAsState()
                 val refineModel by container.settings.refineModel.collectAsState()
+                val liveEngine by container.settings.liveEngine.collectAsState()
                 val activeWhisper = container.whisperFor(refineModel)
                 val whisperState by activeWhisper.state.collectAsState()
                 val mediumState by container.whisperMedium.state.collectAsState()
@@ -445,6 +446,8 @@ class MainActivity : ComponentActivity() {
                             modifier = Modifier.fillMaxSize(),
                             refineModel = refineModel,
                             onRefineModelChange = container.settings::setRefineModel,
+                            liveEngine = liveEngine,
+                            onLiveEngineChange = container.settings::setLiveEngine,
                             onOpenGlossary = { navController.navigate(ROUTE_GLOSSARY) { launchSingleTop = true } },
                             onOpenVoiceProfiles = { navController.navigate(ROUTE_PROFILES) { launchSingleTop = true } },
                             onOpenTrash = { navController.navigate(ROUTE_TRASH) { launchSingleTop = true } },

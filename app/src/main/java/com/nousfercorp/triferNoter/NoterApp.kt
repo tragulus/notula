@@ -3,6 +3,7 @@ package com.nousfercorp.triferNoter
 import android.app.Application
 import com.nousfercorp.triferNoter.asr.LiveModel
 import com.nousfercorp.triferNoter.asr.ModelStore
+import com.nousfercorp.triferNoter.asr.TinyModelStore
 import com.nousfercorp.triferNoter.asr.WhisperModelStore
 import com.nousfercorp.triferNoter.asr.WhisperVariant
 import com.nousfercorp.triferNoter.data.NotulaRepository
@@ -25,6 +26,8 @@ class AppContainer(app: Application) {
         RecordingRepository(database) { id -> com.nousfercorp.triferNoter.importer.Jobs.cancelFor(app, id) }
     }
     val modelStore: ModelStore by lazy { ModelStore(app) }
+    /** Prototipe TinyASR: model live alternatif ±32 MB. */
+    val tinyModelStore: TinyModelStore by lazy { TinyModelStore(app) }
     /** Notula: preferensi layar Pengaturan (tema, pengingat izin). */
     val settings: AppSettings by lazy { AppSettings(app) }
     val whisperMedium: WhisperModelStore by lazy { WhisperModelStore(app, WhisperVariant.MEDIUM) }

@@ -94,6 +94,8 @@ fun SettingsScreen(
     onOpenTrash: () -> Unit = {},
     refineModel: String = "medium",
     onRefineModelChange: (String) -> Unit = {},
+    liveEngine: String = "sherpa",
+    onLiveEngineChange: (String) -> Unit = {},
     runningJobs: Int = 0,
     onStopAllJobs: () -> Unit = {},
     onSendLog: () -> Unit = {},
@@ -201,6 +203,33 @@ fun SettingsScreen(
             }
             item {
                 SettingsGroup(stringResource(R.string.settings_section_models)) {
+                    // Prototipe TinyASR: pilih mesin transkrip live. Model TinyASR (±32 MB)
+                    // diunduh otomatis saat rekaman pertama dengan mesin itu.
+                    Column {
+                        Text("Mesin transkrip live (prototipe)", style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            "TinyASR: model ±32 MB, diunduh saat pertama dipakai. Sherpa: bawaan sekarang.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(8.dp))
+                        val engines = listOf("sherpa" to "Sherpa", "tinyasr" to "TinyASR")
+                        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                            engines.forEachIndexed { i, (id, label) ->
+                                SegmentedButton(
+                                    selected = liveEngine == id,
+                                    onClick = { onLiveEngineChange(id) },
+                                    shape = SegmentedButtonDefaults.itemShape(index = i, count = engines.size),
+                                    icon = {},
+                                    colors = SegmentedButtonDefaults.colors(
+                                        activeContainerColor = MaterialTheme.colorScheme.onBackground,
+                                        activeContentColor = MaterialTheme.colorScheme.background,
+                                        inactiveContainerColor = MaterialTheme.colorScheme.surface,
+                                    ),
+                                ) { Text(label, maxLines = 1) }
+                            }
+                        }
+                    }
                     // Notula 0.2.1: pilih model Rapikan. Memilih tidak langsung mengunduh; unduh lewat tombol di bawah.
                     Column {
                         Text(stringResource(R.string.settings_refine_model), style = MaterialTheme.typography.bodyLarge)
