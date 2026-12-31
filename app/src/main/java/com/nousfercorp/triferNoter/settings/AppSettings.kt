@@ -32,6 +32,15 @@ class AppSettings(context: Context) {
     private val _refineModel = MutableStateFlow(prefs.getString(KEY_REFINE_MODEL, null) ?: "medium")
     val refineModel: StateFlow<String> = _refineModel.asStateFlow()
 
+    /** Prototipe TinyASR: mesin transkrip live ("sherpa" bawaan atau "tinyasr"). */
+    private val _liveEngine = MutableStateFlow(prefs.getString(KEY_LIVE_ENGINE, null) ?: "sherpa")
+    val liveEngine: StateFlow<String> = _liveEngine.asStateFlow()
+
+    fun setLiveEngine(id: String) {
+        prefs.edit { putString(KEY_LIVE_ENGINE, id) }
+        _liveEngine.value = id
+    }
+
     fun setRefineModel(id: String) {
         prefs.edit { putString(KEY_REFINE_MODEL, id) }
         _refineModel.value = id
@@ -51,5 +60,6 @@ class AppSettings(context: Context) {
         const val KEY_THEME = "theme"
         const val KEY_CONSENT = "consent_reminder"
         const val KEY_REFINE_MODEL = "refine_model"
+        const val KEY_LIVE_ENGINE = "live_engine"
     }
 }

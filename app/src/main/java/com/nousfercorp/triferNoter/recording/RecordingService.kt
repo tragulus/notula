@@ -156,9 +156,14 @@ class RecordingService : Service() {
             }
 
             // Transkrip live berjalan di thread terpisah; perekaman tidak pernah menunggunya.
-            val store = (application as NoterApp).container.modelStore
-            if (store.isInstalled()) {
-                transcriber = LiveTranscriber(store.dir, recordingId, db, scope) {
+            val container = (application as NoterApp).container
+            val store = container.modelStore
+            val useTiny = container.settings.liveEngine.value == "tinyasr"
+            if (useTiny || store.isInstalled()) {
+                transcriber = LiveTranscriber(
+                    store.dir, recordingId, db, scope,
+                    tinyStore = if (useTiny) container.tinyModelStore else null,
+                ) {
                     com.nousfercorp.triferNoter.util.ProcessLog.briefState(this)
                 }.also { it.start() }
             } else {

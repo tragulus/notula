@@ -24,3 +24,16 @@ target_include_directories(trifer_whisper PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/../../../../third_party/whisper.cpp/include
     ${CMAKE_CURRENT_SOURCE_DIR}/../../../../third_party/whisper.cpp/ggml/include)
 target_link_libraries(trifer_whisper PRIVATE whisper ggml log android)
+
+# TinyASR (Apache-2.0): pustaka statis Rust libtinyasr.a untuk arm64 dibangun di CI
+# (cargo build --release --features c-api --target aarch64-linux-android, lihat
+# docs/tinyasr-integrasi.md) dan diletakkan di jniLibs/arm64-v8a sebelum Gradle jalan.
+# Tanpa berkas itu target ini dilewati supaya build lama tetap jalan.
+if(EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/../jniLibs/arm64-v8a/libtinyasr.a)
+    add_library(tinyasr STATIC IMPORTED)
+    set_target_properties(tinyasr PROPERTIES
+        IMPORTED_LOCATION ${CMAKE_CURRENT_SOURCE_DIR}/../jniLibs/arm64-v8a/libtinyasr.a)
+    add_library(kerani_tinyasr SHARED tinyasr_jni.cpp)
+    target_include_directories(kerani_tinyasr PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/../../../../third_party/tinyasr/include)
+    target_link_libraries(kerani_tinyasr PRIVATE tinyasr log android dl m)
+endif()

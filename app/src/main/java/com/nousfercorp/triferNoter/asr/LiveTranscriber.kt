@@ -27,6 +27,8 @@ class LiveTranscriber(
     private val scope: CoroutineScope,
     /** Suhu, layar, dan mode daya HP saat ini, untuk log. */
     private val phoneState: () -> String = { "" },
+    /** Prototipe TinyASR: bila tidak null, mesin live memakai TinyASR dari store ini. */
+    private val tinyStore: TinyModelStore? = null,
 ) {
     private val queue = Channel<ShortArray>(Channel.UNLIMITED)
     private val queuedSamples = AtomicLong(0)
@@ -72,8 +74,11 @@ class LiveTranscriber(
     private suspend fun run() {
         RecordingController.update { it.copy(liveStatus = LiveStatus.LOADING) }
         val startedAt = SystemClock.elapsedRealtime()
-        val asr = try {
-            StreamingAsr(modelDir)
+        val asr: LiveEngine = try {
+            if (tinyStore != null) {
+                if (!tinyStore.isInstalled()) tinyStore.download()
+                TinyAsrEngine(tinyStore.dir).also { it.start() }.asLiveEngine()
+            } else StreamingAsr(modelDir).asLiveEngine()
         } catch (t: Throwable) { // termasuk UnsatisfiedLinkError bila pustaka native gagal dimuat
             RecordingController.update {
                 it.copy(liveStatus = LiveStatus.ERROR, liveError = t.message ?: t.javaClass.simpleName)
