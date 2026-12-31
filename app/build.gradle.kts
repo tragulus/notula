@@ -100,6 +100,35 @@ ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
 }
 
+// Prototipe TinyASR: libtinyasr.a (arm64) dibangun dari sumber dkaraush/tinyasr
+// commit terkunci bila belum ada di jniLibs, supaya workflow Build APK yang
+// sudah ada bisa membangun APK prototipe tanpa workflow baru.
+val tinyAsrLib = file("src/main/jniLibs/arm64-v8a/libtinyasr.a")
+val tinySdkDir = System.getenv("ANDROID_SDK_ROOT") ?: System.getenv("ANDROID_HOME") ?: ""
+val tinyNdkBin = "$tinySdkDir/ndk/28.2.13676358/toolchains/llvm/prebuilt/linux-x86_64/bin"
+tasks.register<Exec>("buildTinyAsr") {
+    onlyIf { !tinyAsrLib.exists() }
+    environment("CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER", "$tinyNdkBin/aarch64-linux-android29-clang")
+    environment("CC_aarch64_linux_android", "$tinyNdkBin/aarch64-linux-android29-clang")
+    environment("AR_aarch64_linux_android", "$tinyNdkBin/llvm-ar")
+    commandLine(
+        "bash", "-e", "-c",
+        """
+        SRC="${'$'}{TMPDIR:-/tmp}/tinyasr-src"
+        if [ ! -d "${'$'}SRC/.git" ]; then git clone https://github.com/dkaraush/tinyasr.git "${'$'}SRC"; fi
+        cd "${'$'}SRC"
+        git fetch --quiet origin c2e03f26442ab2e4b9e14c3919a85eede2f86d84 || true
+        git checkout --quiet --detach c2e03f26442ab2e4b9e14c3919a85eede2f86d84
+        rustup target add aarch64-linux-android
+        cargo build --release --features c-api --target aarch64-linux-android
+        mkdir -p "${tinyAsrLib.parentFile.absolutePath}"
+        cp target/aarch64-linux-android/release/libtinyasr.a "${tinyAsrLib.absolutePath}"
+        ls -lh "${tinyAsrLib.absolutePath}"
+        """.trimIndent(),
+    )
+}
+tasks.named("preBuild") { dependsOn("buildTinyAsr") }
+
 dependencies {
     // Notula 0.2.15: pembaca berkas .notula (dibuat di Mac) dipakai bersama dari :core.
     implementation(project(":core"))
