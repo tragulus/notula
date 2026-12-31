@@ -3,6 +3,7 @@ package com.nousfercorp.triferNoter
 import android.app.Application
 import com.nousfercorp.triferNoter.asr.LiveModel
 import com.nousfercorp.triferNoter.asr.ModelStore
+import com.nousfercorp.triferNoter.asr.TinyLanguage
 import com.nousfercorp.triferNoter.asr.TinyModelStore
 import com.nousfercorp.triferNoter.asr.WhisperModelStore
 import com.nousfercorp.triferNoter.asr.WhisperVariant
@@ -18,7 +19,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 /** Kontainer dependensi sederhana (tanpa framework DI). */
-class AppContainer(app: Application) {
+class AppContainer(private val app: Application) {
     /** Lingkup proses untuk pekerjaan yang harus selamat dari perpindahan layar (mis. unduh model). */
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     val database: AppDatabase by lazy { AppDatabase.build(app) }
@@ -26,8 +27,10 @@ class AppContainer(app: Application) {
         RecordingRepository(database) { id -> com.nousfercorp.triferNoter.importer.Jobs.cancelFor(app, id) }
     }
     val modelStore: ModelStore by lazy { ModelStore(app) }
-    /** Prototipe TinyASR: model live alternatif ±32 MB. */
-    val tinyModelStore: TinyModelStore by lazy { TinyModelStore(app) }
+    /** Prototipe TinyASR: model live alternatif per bahasa, diunduh saat pertama dipakai. */
+    private val tinyStores = mutableMapOf<TinyLanguage, TinyModelStore>()
+    fun tinyModelStore(language: TinyLanguage): TinyModelStore =
+        tinyStores.getOrPut(language) { TinyModelStore(app, language) }
     /** Notula: preferensi layar Pengaturan (tema, pengingat izin). */
     val settings: AppSettings by lazy { AppSettings(app) }
     val whisperMedium: WhisperModelStore by lazy { WhisperModelStore(app, WhisperVariant.MEDIUM) }

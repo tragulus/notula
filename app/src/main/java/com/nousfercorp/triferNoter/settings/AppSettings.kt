@@ -36,6 +36,15 @@ class AppSettings(context: Context) {
     private val _liveEngine = MutableStateFlow(prefs.getString(KEY_LIVE_ENGINE, null) ?: "sherpa")
     val liveEngine: StateFlow<String> = _liveEngine.asStateFlow()
 
+    /** Bahasa TinyASR pilihan manual di Pengaturan ("id" bawaan atau "en"). */
+    private val _tinyLanguage = MutableStateFlow(prefs.getString(KEY_TINY_LANGUAGE, null) ?: "id")
+    val tinyLanguage: StateFlow<String> = _tinyLanguage.asStateFlow()
+
+    fun setTinyLanguage(id: String) {
+        prefs.edit { putString(KEY_TINY_LANGUAGE, id) }
+        _tinyLanguage.value = id
+    }
+
     fun setLiveEngine(id: String) {
         prefs.edit { putString(KEY_LIVE_ENGINE, id) }
         _liveEngine.value = id
@@ -61,5 +70,6 @@ class AppSettings(context: Context) {
         const val KEY_CONSENT = "consent_reminder"
         const val KEY_REFINE_MODEL = "refine_model"
         const val KEY_LIVE_ENGINE = "live_engine"
+        const val KEY_TINY_LANGUAGE = "tiny_language"
     }
 }

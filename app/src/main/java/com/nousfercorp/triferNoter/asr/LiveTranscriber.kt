@@ -77,7 +77,7 @@ class LiveTranscriber(
         val asr: LiveEngine = try {
             if (tinyStore != null) {
                 if (!tinyStore.isInstalled()) tinyStore.download()
-                TinyAsrEngine(tinyStore.dir).also { it.start() }.asLiveEngine()
+                TinyAsrEngine(tinyStore).also { it.start() }.asLiveEngine()
             } else StreamingAsr(modelDir).asLiveEngine()
         } catch (t: Throwable) { // termasuk UnsatisfiedLinkError bila pustaka native gagal dimuat
             RecordingController.update {

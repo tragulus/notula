@@ -39,12 +39,14 @@ Java_com_nousfercorp_triferNoter_asr_TinyAsrEngine_nativeInit(
 
 JNIEXPORT jboolean JNICALL
 Java_com_nousfercorp_triferNoter_asr_TinyAsrEngine_nativeStartSession(
-        JNIEnv* env, jobject, jlong ptr, jstring contextTitle) {
+        JNIEnv* env, jobject, jlong ptr, jstring language, jstring contextTitle) {
     auto* e = reinterpret_cast<Engine*>(ptr);
     if (!e || !e->models) return JNI_FALSE;
     if (e->session) { tinyasr_session_free(e->session); e->session = nullptr; }
     char err[512] = {0};
-    e->session = tinyasr_session_new(e->models, "id", nullptr, 0, 0, err, sizeof err);
+    const char* lang = language ? env->GetStringUTFChars(language, nullptr) : nullptr;
+    e->session = tinyasr_session_new(e->models, lang && *lang ? lang : "id", nullptr, 0, 0, err, sizeof err);
+    if (lang) env->ReleaseStringUTFChars(language, lang);
     if (e->session && contextTitle) {
         const char* c = env->GetStringUTFChars(contextTitle, nullptr);
         if (c && *c) tinyasr_session_set_context(e->session, c, nullptr, nullptr, 0);
