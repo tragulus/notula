@@ -162,10 +162,9 @@ class RecordingService : Service() {
             if (useTiny || store.isInstalled()) {
                 transcriber = LiveTranscriber(
                     store.dir, recordingId, db, scope,
+                    phoneState = { com.nousfercorp.triferNoter.util.ProcessLog.briefState(this) },
                     tinyStore = if (useTiny) container.tinyModelStore else null,
-                ) {
-                    com.nousfercorp.triferNoter.util.ProcessLog.briefState(this)
-                }.also { it.start() }
+                ).also { it.start() }
             } else {
                 RecordingController.update { it.copy(liveStatus = LiveStatus.OFF_NO_MODEL) }
             }

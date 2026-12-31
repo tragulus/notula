@@ -108,7 +108,11 @@ val tinyAsrLib = file("src/main/jniLibs/arm64-v8a/libtinyasr.a")
 val buildTinyAsr by tasks.registering {
     onlyIf { !tinyAsrLib.exists() }
     doLast {
-        val ndkDir = android.ndkDirectory
+        val ndkDir = runCatching { android.ndkDirectory }.getOrNull()
+            ?: listOfNotNull(System.getenv("ANDROID_SDK_ROOT"), System.getenv("ANDROID_HOME"))
+                .map { java.io.File(it, "ndk/28.2.13676358") }
+                .firstOrNull { it.exists() }
+            ?: throw GradleException("NDK 28.2 tidak ditemukan untuk buildTinyAsr")
         val script = """
             set -e
             SRC="${'$'}{TMPDIR:-/tmp}/tinyasr-src"
