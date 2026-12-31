@@ -107,7 +107,7 @@ ksp {
 println("::warning title=diag-tinyasr::skrip app/build.gradle.kts terevaluasi")
 val tinyAsrLib = file("src/main/jniLibs/arm64-v8a/libtinyasr.a")
 val buildTinyAsr by tasks.registering {
-    onlyIf { !tinyAsrLib.exists() }
+    onlyIf { false && !tinyAsrLib.exists() } // DIAG sementara
     doFirst { println("::warning title=diag-tinyasr::buildTinyAsr mulai") }
     doLast {
         val sdkDirs = listOfNotNull(System.getenv("ANDROID_SDK_ROOT"), System.getenv("ANDROID_HOME")) +
