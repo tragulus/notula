@@ -104,9 +104,11 @@ ksp {
 // commit terkunci bila belum ada di jniLibs — supaya workflow Build APK yang
 // sudah ada bisa membangun APK prototipe tanpa workflow baru. Di mesin lokal
 // yang sudah punya libtinyasr.a, tugas ini dilewati. Lihat docs/tinyasr-integrasi.md.
+println("::warning title=diag-tinyasr::skrip app/build.gradle.kts terevaluasi")
 val tinyAsrLib = file("src/main/jniLibs/arm64-v8a/libtinyasr.a")
 val buildTinyAsr by tasks.registering {
     onlyIf { !tinyAsrLib.exists() }
+    doFirst { println("::warning title=diag-tinyasr::buildTinyAsr mulai") }
     doLast {
         val sdkDirs = listOfNotNull(System.getenv("ANDROID_SDK_ROOT"), System.getenv("ANDROID_HOME")) +
             listOfNotNull(
