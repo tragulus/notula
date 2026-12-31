@@ -151,6 +151,17 @@ val buildTinyAsr by tasks.registering {
 }
 tasks.named("preBuild") { dependsOn(buildTinyAsr) }
 
+// Prototipe TinyASR: sebab gagal build ditulis sebagai anotasi GitHub Actions,
+// karena log job tidak selalu bisa dibaca dari luar.
+gradle.buildFinished {
+    val f = failure
+    if (f != null) {
+        val chain = generateSequence(f) { it.cause }.take(6)
+            .joinToString("%0A") { (it.message ?: it.javaClass.name).replace("%", "%25").replace("\n", "%0A") }
+        println("::error title=Gradle gagal::$chain")
+    }
+}
+
 dependencies {
     // Notula 0.2.15: pembaca berkas .notula (dibuat di Mac) dipakai bersama dari :core.
     implementation(project(":core"))
