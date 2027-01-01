@@ -74,6 +74,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 
 /** Jumlah batang gelombang yang ditampilkan (≈ beberapa detik terakhir). */
 const val WAVE_BARS = 48
@@ -242,7 +243,7 @@ fun RecordContent(
             FilledIconButton(
                 onClick = onPauseResume,
                 enabled = active,
-                modifier = Modifier.size(size).androidx.compose.ui.draw.shadow(2.dp, CircleShape),
+                modifier = Modifier.size(size).shadow(2.dp, CircleShape),
                 colors = IconButtonDefaults.filledIconButtonColors(
                     containerColor = if (paused) extra.recording else MaterialTheme.colorScheme.surface,
                     contentColor = if (paused) extra.onRecording else MaterialTheme.colorScheme.onSurface,
