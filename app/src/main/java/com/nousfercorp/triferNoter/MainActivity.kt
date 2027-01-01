@@ -220,7 +220,9 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 fun importClick() {
-                    if (modelState is ModelState.Ready) {
+                    // Impor memakai TinyASR (bawaan) tanpa model Sherpa; gerbang
+                    // unduhan Sherpa hanya bila Sherpa dipilih sebagai tambahan.
+                    if (liveEngine != "sherpa" || modelState is ModelState.Ready) {
                         importLauncher.launch(arrayOf("audio/*", "video/*", "application/ogg", "application/octet-stream", "application/zip"))
                     } else {
                         Toast.makeText(this@MainActivity, R.string.import_need_model, Toast.LENGTH_LONG).show()

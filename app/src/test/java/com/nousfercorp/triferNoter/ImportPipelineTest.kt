@@ -2,6 +2,7 @@ package com.nousfercorp.triferNoter
 
 import com.nousfercorp.triferNoter.audio.AudioFileDecoder
 import com.nousfercorp.triferNoter.audio.WavWriter
+import com.nousfercorp.triferNoter.importer.ImportEnginePlan
 import com.nousfercorp.triferNoter.importer.JobEta
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -45,6 +46,23 @@ class ImportPipelineTest {
         }
         assertEquals(44L + 48000L, f.length())
         assertEquals(1500L, WavWriter.repair(f))
+    }
+
+    @Test fun `mesin impor TinyASR bawaan, Sherpa hanya bila dipilih`() {
+        // Belum pernah memilih / nilai asing: TinyASR, tanpa unduhan Sherpa.
+        assertEquals("tinyasr", ImportEnginePlan.resolve(null, null))
+        assertEquals("tinyasr", ImportEnginePlan.resolve("", "tinyasr"))
+        assertEquals("tinyasr", ImportEnginePlan.resolve("asing", "asing"))
+        // Sherpa eksplisit di Pengaturan: impor ikut Sherpa sebagai tambahan.
+        assertEquals("sherpa", ImportEnginePlan.resolve(null, "sherpa"))
+        assertEquals("sherpa", ImportEnginePlan.resolve("", "sherpa"))
+    }
+
+    @Test fun `mesin impor tersimpan menang saat resume`() {
+        // Job yang diantrekan dengan satu mesin dilanjutkan mesin yang sama,
+        // walau Pengaturan berubah di tengah jalan.
+        assertEquals("tinyasr", ImportEnginePlan.resolve("tinyasr", "sherpa"))
+        assertEquals("sherpa", ImportEnginePlan.resolve("sherpa", "tinyasr"))
     }
 
     @Test fun `WAV append pada berkas kosong mulai dari awal`() {
