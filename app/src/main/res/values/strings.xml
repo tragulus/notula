@@ -352,6 +352,12 @@
     <string name="search_title">Cari</string>
     <string name="search_none">Tidak ada hasil</string>
     <string name="search_count">%1$d hasil di %2$d rekaman</string>
+    <string name="detail_search_hint">Cari dalam rekaman ini</string>
+    <string name="detail_search_count">%1$d dari %2$d hasil</string>
+    <string name="detail_search_none">Tidak ada hasil untuk pencarian ini</string>
+    <string name="detail_search_prev">Hasil sebelumnya</string>
+    <string name="detail_search_next">Hasil berikutnya</string>
+    <string name="detail_search_close">Tutup pencarian</string>
 
     <string name="speakers_title">Pembicara</string>
     <string name="speakers_body">Kenali siapa berbicara kapan. Semua diproses di ponsel.</string>
