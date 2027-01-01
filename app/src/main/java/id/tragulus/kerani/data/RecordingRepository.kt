@@ -13,8 +13,15 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
 import java.io.File
 
-/** [onTrashed] dipanggil setelah sebuah rekaman masuk Sampah, untuk menghentikan proses yang masih berjalan. */
-class RecordingRepository(private val db: AppDatabase, private val onTrashed: (Long) -> Unit = {}) {
+/**
+ * [onTrashed] dipanggil setelah sebuah rekaman masuk Sampah, untuk menghentikan proses yang masih berjalan.
+ * [onDeleted] dipanggil setelah dihapus permanen, untuk membuang titik simpannya (memuat sidik suara).
+ */
+class RecordingRepository(
+    private val db: AppDatabase,
+    private val onDeleted: (Long) -> Unit = {},
+    private val onTrashed: (Long) -> Unit = {},
+) {
     fun observeAll(): Flow<List<Recording>> = db.recordingDao().observeAll()
 
     fun observe(id: Long): Flow<Recording?> = db.recordingDao().observeById(id)
@@ -99,5 +106,6 @@ class RecordingRepository(private val db: AppDatabase, private val onTrashed: (L
         // Notula: foto mode lapangan ikut dihapus.
         db.fieldNoteDao().getAll(recording.id).forEach { n -> n.photoPath?.let { runCatching { File(it).delete() } } }
         db.recordingDao().delete(recording)
+        onDeleted(recording.id)
     }
 }

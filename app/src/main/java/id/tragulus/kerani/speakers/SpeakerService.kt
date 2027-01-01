@@ -137,7 +137,12 @@ class SpeakerService : Service() {
     }
 
     private suspend fun process(id: Long) {
-        val rec = db.recordingDao().getById(id) ?: run { ImportController.clear(id); return }
+        val rec = db.recordingDao().getById(id)
+        if (rec == null || db.trashDao().contains(id)) {
+            PendingJobs.discard(this, id, JobKind.SPEAKERS)
+            ImportController.clear(id)
+            return
+        }
         var error: String? = null
         // Notula 0.2.4: galat lama dihapus begitu proses baru mulai, agar tidak tampil berdampingan dengan kemajuan.
         withContext(Dispatchers.IO) {
@@ -175,6 +180,7 @@ class SpeakerService : Service() {
                 val r = runCatching {
                     // Notula 0.2.11: lanjutkan dari jendela terakhir yang selesai bila proses sebelumnya terputus, atau dari
                     // hasil yang sudah dikerjakan sambil transkripsi (SpeakerFollower).
+                    kotlinx.coroutines.runBlocking { SpeakerFollower.stopAndWait(id) }
                     val saved = SpeakerCheckpoint.load(this@SpeakerService, id, audio)
                     val shift = saved?.shift ?: SpeakerLabeler.WINDOW_SHIFT_RATIO
                     if (saved != null) ProcessLog.log("pembicara", "id=$id melanjutkan dari ${(saved.fraction * 100).toInt()}%")

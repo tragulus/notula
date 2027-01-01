@@ -2,6 +2,7 @@ package id.tragulus.kerani.recording
 
 import id.tragulus.kerani.util.WorkPower
 import id.tragulus.kerani.util.ProcessLog
+import id.tragulus.kerani.speakers.SpeakerFollower
 import id.tragulus.kerani.refine.RefineService
 import id.tragulus.kerani.importer.PendingJobs
 import id.tragulus.kerani.importer.JobKind
@@ -74,6 +75,7 @@ class RecordingService : Service() {
 
     private var recordingId = 0L
     private var transcriber: LiveTranscriber? = null
+    private var follower: SpeakerFollower? = null
     /** Teks live rekaman ini ditulis TinyASR (bukan sherpa-onnx). */
     private var liveIsTiny = false
     private var wakeLock: PowerManager.WakeLock? = null
@@ -186,7 +188,11 @@ class RecordingService : Service() {
                     tinyAutoStores = if (auto) TinyCatalog.autoCandidates
                         .map { container.tinyModelStore(it) } else null,
                     tinyLidStore = if (auto) container.tinyLidStore else null,
-                ).also { it.start() }
+                ).also { live ->
+                    live.start()
+                    // Pembicara dikenali sambil merekam, dan mengalah bila teks langsung tertinggal.
+                    follower = SpeakerFollower.start(this, recordingId, file) { live.pendingMs() }
+                }
             } else {
                 RecordingController.update { it.copy(liveStatus = LiveStatus.OFF_NO_MODEL) }
             }
@@ -291,6 +297,7 @@ class RecordingService : Service() {
                 writer?.close()
             } catch (_: Exception) {
             }
+            follower?.stop()
             abandonFocus()
             unwatchSilencing()
 
@@ -332,6 +339,9 @@ class RecordingService : Service() {
                         this@RecordingService, id, JobKind.TRANSCRIBE,
                     )
                 }
+            } else if (live != null && id > 0 && !db.trashDao().contains(id) && db.segmentDao().getAll(id).isNotEmpty()) {
+                // Bila transkrip masih dilanjutkan, ImportService yang menempelkan nama sesudahnya.
+                SpeakerFollower.finishLabels(this@RecordingService, id)
             }
             tickerJob?.cancelAndJoin()
             tickerJob = null

@@ -1,5 +1,7 @@
 package id.tragulus.kerani
 
+import id.tragulus.kerani.importer.PendingJobs
+import id.tragulus.kerani.importer.JobKind
 import id.tragulus.kerani.util.ProcessLog
 import id.tragulus.kerani.importer.Jobs
 import android.app.Application
@@ -28,7 +30,7 @@ class AppContainer(private val app: Application) {
     val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     val database: AppDatabase by lazy { AppDatabase.build(app) }
     val recordings: RecordingRepository by lazy {
-        RecordingRepository(database) { id -> Jobs.cancelFor(app, id) }
+        RecordingRepository(database, onDeleted = { id -> JobKind.entries.forEach { PendingJobs.discard(app, id, it) } }) { id -> Jobs.cancelFor(app, id) }
     }
     val modelStore: ModelStore by lazy { ModelStore(app) }
     /** Prototipe TinyASR: model live alternatif per bahasa, diunduh saat pertama dipakai. */

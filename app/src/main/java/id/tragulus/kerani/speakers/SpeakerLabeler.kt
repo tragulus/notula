@@ -75,9 +75,9 @@ class SpeakerLabeler(
         return finish(last)
     }
 
-    /** Satu jendela penuh berikutnya; lihat [windowReady]. */
-    fun advance(wav: File, state: LabelerState?): LabelerState =
-        process(wav, (state?.offset ?: 0L) + WINDOW_SAMPLES, state, null) { true }!!
+    /** Satu jendela penuh berikutnya; lihat [windowReady]. [pace] dipanggil di sela kerja dan boleh menahannya. */
+    fun advance(wav: File, state: LabelerState?, pace: () -> Unit = {}): LabelerState =
+        process(wav, (state?.offset ?: 0L) + WINDOW_SAMPLES, state, null) { pace(); true }!!
 
     private fun process(
         wav: File, totalSamples: Long, resume: LabelerState?, onWindow: ((LabelerState) -> Unit)?, onProgress: (Float) -> Boolean,
