@@ -5,7 +5,6 @@ import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
-import id.tragulus.kerani.util.ProcessLog
 
 @Database(
     entities = [
@@ -41,10 +40,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun trashDao(): TrashDao
 
     companion object {
-        fun build(context: Context): AppDatabase {
-            val dir = checkNotNull(context.getDatabasePath(DatabaseRename.NEW_NAME).parentFile)
-            val name = DatabaseRename.migrate(dir, log = { ProcessLog.log("app", it) })
-            return Room.databaseBuilder(context, AppDatabase::class.java, name).build()
-        }
+        fun build(context: Context): AppDatabase =
+            Room.databaseBuilder(context, AppDatabase::class.java, "kerani.db").build()
     }
 }
