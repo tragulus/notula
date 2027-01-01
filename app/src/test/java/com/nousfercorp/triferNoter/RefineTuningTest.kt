@@ -8,6 +8,7 @@ import com.nousfercorp.triferNoter.refine.ThreadTuner
 import com.nousfercorp.triferNoter.refine.TinyRefinePlan
 import com.nousfercorp.triferNoter.refine.TinySentenceMerger
 import com.nousfercorp.triferNoter.settings.resolveLiveEngine
+import com.nousfercorp.triferNoter.ui.detail.TranscriptSearch
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -197,5 +198,40 @@ class RefineTuningTest {
         assertEquals("tinyasr", resolveLiveEngine("tinyasr"))
         assertEquals("sherpa", resolveLiveEngine("sherpa"))
         assertEquals("tinyasr", resolveLiveEngine("asing"))
+    }
+
+    /** Pencarian dalam rekaman: tidak peka huruf/diakritik, rentang menunjuk teks asli. */
+    @Test
+    fun transcriptSearchCaseAndDiacriticInsensitive() {
+        val texts = listOf("Babirusa di Togean", "café dan BABIRUSA lagi", "tidak ada")
+        val hits = TranscriptSearch.find(texts, "babirusa")
+        assertEquals(2, hits.size)
+        assertEquals(0, hits[0].segmentIndex)
+        assertEquals("Babirusa", texts[0].substring(hits[0].start, hits[0].end))
+        assertEquals("BABIRUSA", texts[1].substring(hits[1].start, hits[1].end))
+        val cafe = TranscriptSearch.find(texts, "cafe")
+        assertEquals(1, cafe.size)
+        assertEquals("café", texts[1].substring(cafe[0].start, cafe[0].end))
+    }
+
+    /** Frasa multi-kata dicocokkan sebagai frasa, spasi longgar; kueri kosong tanpa hasil. */
+    @Test
+    fun transcriptSearchPhraseAndEmpty() {
+        val texts = listOf("populasi  kebun\nbinatang tercampur", "kebun saja binatang")
+        val hits = TranscriptSearch.find(texts, "kebun binatang")
+        assertEquals(1, hits.size)
+        assertEquals(0, hits[0].segmentIndex)
+        assertTrue(TranscriptSearch.find(texts, "  ").isEmpty())
+        assertTrue(TranscriptSearch.find(texts, "anoa").isEmpty())
+    }
+
+    /** Banyak kemunculan dalam satu segmen, urut dan tidak tumpang tindih, skala 1.000 segmen. */
+    @Test
+    fun transcriptSearchManyOccurrences() {
+        val texts = List(1000) { if (it % 100 == 0) "anoa anoa anoa" else "isi rapat biasa" }
+        val hits = TranscriptSearch.find(texts, "anoa")
+        assertEquals(30, hits.size)
+        assertEquals(listOf(0, 5, 10), hits.take(3).map { it.start })
+        assertEquals(900, hits.last().segmentIndex)
     }
 }

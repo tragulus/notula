@@ -326,6 +326,12 @@
     <string name="search_title">Search</string>
     <string name="search_none">No results</string>
     <string name="search_count">%1$d results in %2$d recordings</string>
+    <string name="detail_search_hint">Search in this recording</string>
+    <string name="detail_search_count">%1$d of %2$d results</string>
+    <string name="detail_search_none">No results for this search</string>
+    <string name="detail_search_prev">Previous result</string>
+    <string name="detail_search_next">Next result</string>
+    <string name="detail_search_close">Close search</string>
     <string name="speakers_title">Speakers</string>
     <string name="speakers_body">Find out who spoke when. Everything is processed on the phone.</string>
     <string name="speakers_body_done">Tap a speaker name to change it. Names can be saved as voice profiles.</string>

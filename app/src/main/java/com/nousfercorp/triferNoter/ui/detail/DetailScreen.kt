@@ -111,6 +111,14 @@ import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.ui.unit.sp
 import com.nousfercorp.triferNoter.ui.components.SegOptions
 import com.nousfercorp.triferNoter.ui.theme.TriferTheme
@@ -160,6 +168,10 @@ fun DetailScreen(
     var exportOpen by remember { mutableStateOf(false) }
     var exporting by remember { mutableStateOf(false) }
     var tab by remember { mutableIntStateOf(0) }
+    // Pencarian dalam rekaman ini saja (tab Transkrip): kata/frasa disorot, lompat antar-hasil.
+    var searchOpen by remember { mutableStateOf(false) }
+    var searchQuery by remember { mutableStateOf("") }
+    var activeHit by remember { mutableIntStateOf(0) }
     val current = rec
     val importProgress by ImportController.progress.collectAsState()
     val context = LocalContext.current
@@ -213,6 +225,13 @@ fun DetailScreen(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f).padding(horizontal = 12.dp),
                 )
+                CircleButton(
+                    R.drawable.ic_cari, stringResource(R.string.detail_search_hint),
+                    { tab = 0; searchOpen = !searchOpen },
+                    size = 46.dp,
+                    tint = if (searchOpen) TriferTheme.extra.recording else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.width(8.dp))
                 CircleButton(
                     R.drawable.ic_hapus, stringResource(R.string.action_delete),
                     { if (current != null && !importing) confirmDelete = true },
@@ -271,13 +290,41 @@ fun DetailScreen(
 
         // Jumlah item sebelum baris transkrip pertama; harus sama dengan susunan LazyColumn di bawah.
         // Tetap: kepala, tombol, tab, baris alat.
-        val headerItems = 4 + listOf(canContinue, job != null, player.error, showTool, bookmarks.isNotEmpty()).count { it }
+        val headerItems = 4 + listOf(canContinue, job != null, player.error, showTool, bookmarks.isNotEmpty(), segments.isNotEmpty() && transcriptSource != null).count { it }
         // Tab menempel di atas saat digulir, jadi hasil Cari digeser setinggi tab supaya tidak tertutup.
         val tabsHeight = with(LocalDensity.current) { 64.dp.roundToPx() }
 
         // Kalimat yang sedang diputar disorot. derivedStateOf: daftar hanya digambar ulang saat kalimatnya berganti.
         val playingId by remember(segments) {
             derivedStateOf { segments.lastOrNull { it.startMs <= player.positionMs }?.id }
+        }
+
+        // Hasil pencarian dalam rekaman: kemunculan kata/frasa pada segmen transkrip rekaman ini.
+        val searchHits = remember(segments, searchQuery, searchOpen) {
+            if (searchOpen && searchQuery.isNotBlank()) {
+                TranscriptSearch.find(segments.map { it.text }, searchQuery)
+            } else {
+                emptyList()
+            }
+        }
+        val hitsBySegment = remember(searchHits, segments) {
+            searchHits.groupBy { segments[it.segmentIndex].id }
+        }
+        fun scrollToHit(index: Int) {
+            val hit = searchHits.getOrNull(index) ?: return
+            val segId = segments[hit.segmentIndex].id
+            val idx = timeline.indexOfFirst { it is Segment && it.id == segId }
+            if (idx >= 0) scope.launch { listState.animateScrollToItem(headerItems + idx, -tabsHeight) }
+        }
+        fun stepHit(delta: Int) {
+            if (searchHits.isEmpty()) return
+            activeHit = (activeHit + delta).mod(searchHits.size)
+            scrollToHit(activeHit)
+        }
+        // Mengetik langsung menandai dan melompat ke hasil pertama; daftar tidak disaring, konteks tetap utuh.
+        LaunchedEffect(searchQuery, searchOpen) {
+            activeHit = 0
+            if (searchOpen && searchQuery.isNotBlank()) scrollToHit(0)
         }
 
         // Dibuka dari hasil Cari: putar dari menit itu dan gulir ke segmennya.
@@ -455,8 +502,23 @@ fun DetailScreen(
 
             // Tab menempel di atas supaya mudah pindah walau transkripnya panjang.
             stickyHeader {
-                Box(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(vertical = 4.dp)) {
+                Column(
+                    Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(vertical = 4.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     DetailTabs(selected = tab, onSelect = { tab = it })
+                    // Pencarian hanya untuk tab Transkrip; pindah tab menyembunyikannya, kueri tetap tersimpan.
+                    if (searchOpen && tab == 0) {
+                        DetailSearchBar(
+                            query = searchQuery,
+                            onQuery = { searchQuery = it },
+                            hitCount = searchHits.size,
+                            activeHit = activeHit,
+                            onPrev = { stepHit(-1) },
+                            onNext = { stepHit(1) },
+                            onClose = { searchOpen = false; searchQuery = "" },
+                        )
+                    }
                 }
             }
 
@@ -578,6 +640,8 @@ fun DetailScreen(
                                 highlighted = if (player.isPlaying) entry.id == playingId
                                 else initialSeekMs >= 0 && entry.startMs <= initialSeekMs && initialSeekMs < entry.endMs,
                                 onSeek = { player.playFrom(entry.startMs) },
+                                searchHits = hitsBySegment[entry.id].orEmpty(),
+                                activeHit = searchHits.getOrNull(activeHit)?.takeIf { segments[it.segmentIndex].id == entry.id },
                                 onEdit = { editing = entry },
                                 onSpeaker = { entry.speaker?.let { renaming = it } },
                             )
@@ -701,6 +765,98 @@ fun DetailScreen(
             },
             dismissButton = { TextButton(onClick = { confirmDelete = false }) { Text(stringResource(R.string.action_cancel)) } },
         )
+    }
+}
+
+/**
+ * Kolom pencarian dalam rekaman (varian C): kartu lembut menempel di bawah tab, penghitung
+ * "x dari y hasil", tombol naik/turun melompat antar-hasil, tutup mengembalikan daftar utuh.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DetailSearchBar(
+    query: String,
+    onQuery: (String) -> Unit,
+    hitCount: Int,
+    activeHit: Int,
+    onPrev: () -> Unit,
+    onNext: () -> Unit,
+    onClose: () -> Unit,
+) {
+    val focus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { focus.requestFocus() }
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        shadowElevation = 2.dp,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    painterResource(R.drawable.ic_cari),
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = onQuery,
+                    placeholder = { Text(stringResource(R.string.detail_search_hint)) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(50),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { onNext() }),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Color.Transparent,
+                        unfocusedBorderColor = Color.Transparent,
+                        focusedContainerColor = Color.Transparent,
+                        unfocusedContainerColor = Color.Transparent,
+                    ),
+                    modifier = Modifier.weight(1f).focusRequester(focus),
+                )
+                if (query.isNotBlank()) {
+                    Text(
+                        if (hitCount > 0) stringResource(R.string.detail_search_count, activeHit + 1, hitCount)
+                        else stringResource(R.string.search_none),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        softWrap = false,
+                    )
+                }
+                IconButton(onClick = onPrev, enabled = hitCount > 0, modifier = Modifier.size(40.dp)) {
+                    Icon(
+                        painterResource(R.drawable.ic_atas),
+                        contentDescription = stringResource(R.string.detail_search_prev),
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+                IconButton(onClick = onNext, enabled = hitCount > 0, modifier = Modifier.size(40.dp)) {
+                    Icon(
+                        painterResource(R.drawable.ic_bawah),
+                        contentDescription = stringResource(R.string.detail_search_next),
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+                IconButton(onClick = onClose, modifier = Modifier.size(40.dp)) {
+                    Icon(
+                        painterResource(R.drawable.ic_tutup),
+                        contentDescription = stringResource(R.string.detail_search_close),
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+            if (query.isNotBlank() && hitCount == 0) {
+                Text(
+                    stringResource(R.string.detail_search_none),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 32.dp, bottom = 4.dp),
+                )
+            }
+        }
     }
 }
 
@@ -891,6 +1047,8 @@ private fun SegmentRow(
     speaker: String?,
     highlighted: Boolean,
     onSeek: () -> Unit,
+    searchHits: List<TranscriptSearch.Hit> = emptyList(),
+    activeHit: TranscriptSearch.Hit? = null,
     onEdit: () -> Unit,
     onSpeaker: () -> Unit,
 ) {
@@ -931,7 +1089,29 @@ private fun SegmentRow(
                     )
                 }
             }
-            Text(s.text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(end = 10.dp))
+            if (searchHits.isEmpty()) {
+                Text(s.text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(end = 10.dp))
+            } else {
+                val extra = TriferTheme.extra
+                val annotated = remember(s.text, searchHits, activeHit) {
+                    buildAnnotatedString {
+                        append(s.text)
+                        for (hit in searchHits) {
+                            val isActive = hit == activeHit
+                            addStyle(
+                                SpanStyle(
+                                    background = if (isActive) extra.recording else extra.recordingContainer,
+                                    color = if (isActive) extra.onRecording else extra.onRecordingContainer,
+                                    fontWeight = if (isActive) FontWeight.Bold else null,
+                                ),
+                                hit.start.coerceIn(0, s.text.length),
+                                hit.end.coerceIn(0, s.text.length),
+                            )
+                        }
+                    }
+                }
+                Text(annotated, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(end = 10.dp))
+            }
         }
     }
 }
