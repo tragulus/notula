@@ -24,6 +24,11 @@ import com.nousfercorp.triferNoter.NoterApp
 import com.nousfercorp.triferNoter.R
 import com.nousfercorp.triferNoter.asr.ChunkPlanner
 import com.nousfercorp.triferNoter.asr.HallucinationFilter
+import com.nousfercorp.triferNoter.asr.TinyAsrEngine
+import com.nousfercorp.triferNoter.asr.TinyCatalog
+import com.nousfercorp.triferNoter.asr.TinyLanguage
+import com.nousfercorp.triferNoter.asr.TinyLidEngine
+import com.nousfercorp.triferNoter.asr.TinyModelStore
 import com.nousfercorp.triferNoter.asr.WhisperEngine
 import com.nousfercorp.triferNoter.asr.WhisperSupport
 import com.nousfercorp.triferNoter.data.db.RecordingStatus
@@ -71,6 +76,8 @@ class RefineService : Service() {
     private val promptModes = ConcurrentHashMap<Long, PromptMode>()
     /** Notula 0.2.14: bagian rekaman yang dirapikan (tidak ada = seluruh rekaman). */
     private val ranges = ConcurrentHashMap<Long, RefineRange>()
+    /** Mesin Rapikan saat diantrekan ("tinyasr"/"medium"/"turbo"); kosong = ikuti Pengaturan. */
+    private val engines = ConcurrentHashMap<Long, String>()
     private val queued = ConcurrentHashMap.newKeySet<Long>()
     private var workerStarted = false
     private var wakeLock: PowerManager.WakeLock? = null
@@ -95,6 +102,7 @@ class RefineService : Service() {
                 intent.getStringExtra(EXTRA_PROMPT_MODE)?.let { m ->
                     runCatching { PromptMode.valueOf(m) }.getOrNull()?.let { promptModes[id] = it }
                 }
+                intent.getStringExtra(EXTRA_ENGINE)?.let { engines[id] = it }
                 val from = intent.getLongExtra(EXTRA_FROM_MS, -1L)
                 val to = intent.getLongExtra(EXTRA_TO_MS, -1L)
                 if (from >= 0 && to > from) ranges[id] = RefineRange(from, to) else ranges.remove(id)
@@ -173,6 +181,7 @@ class RefineService : Service() {
         var replaced = false
         var keepForResume = false
         var heldHeavy = false
+        var sourceId: String? = null
 
         // Notula 0.2.6: penjaga. Batal dari UI (tanpa menunggu intent) dan proses yang tidak maju selama
         // STALL_TIMEOUT_MS menghentikan whisper lewat abort, lalu memberi pesan yang jelas.
@@ -221,11 +230,23 @@ class RefineService : Service() {
             if (!heldHeavy) throw CancellationException("dibatalkan saat menunggu")
             lastProgressAt.set(SystemClock.uptimeMillis())
             yieldToRecording(id, lastProgressAt)
-            check(WhisperSupport.isSupported) { getString(R.string.refine_error_unsupported) }
-            val store = container.whisperModel
-            check(store.isInstalled()) { getString(R.string.refine_error_no_model) }
             val audio = rec.audioPath?.let(::File)?.takeIf { it.exists() }
                 ?: error(getString(R.string.refine_error_no_audio))
+            // Mesin dipilih saat diantrekan; resume memakai mesin yang sama walau Pengaturan berubah.
+            val modelId = engines[id] ?: container.settings.refineModel.value
+            sourceId = modelId
+            if (modelId == ENGINE_TINYASR) {
+                dao.update(rec.copy(status = RecordingStatus.MERAPIKAN.name, error = null))
+                ImportController.set(id, 0f, JobKind.REFINE)
+                val outcome = runTinyRefine(id, rec, audio, lastProgressAt)
+                replaced = outcome.replaced
+                abortedByUser = outcome.aborted
+                error = outcome.error
+                return
+            }
+            check(WhisperSupport.isSupported) { getString(R.string.refine_error_unsupported) }
+            val store = container.whisperFor(modelId)
+            check(store.isInstalled()) { getString(R.string.refine_error_no_model) }
 
             dao.update(rec.copy(status = RecordingStatus.MERAPIKAN.name, error = null))
             ImportController.set(id, 0f, JobKind.REFINE)
@@ -242,7 +263,6 @@ class RefineService : Service() {
             val replaceFromMs = ChunkPlanner.framesToSamples(chunks.first().startFrame) * 1000L / 16_000
             val replaceToMs = ChunkPlanner.framesToSamples(chunks.last().endFrame) * 1000L / 16_000
             val totalAudioMs = chunks.sumOf { (ChunkPlanner.framesToSamples(it.endFrame) - ChunkPlanner.framesToSamples(it.startFrame)) * 1000L / 16_000 }
-            val modelId = container.settings.refineModel.value
             val loadStart = SystemClock.elapsedRealtime()
             // Notula 0.3.5: beri tempat untuk model Rapikan (±0,8 GB).
             com.nousfercorp.triferNoter.asr.LiveModel.release("Rapikan")
@@ -453,10 +473,280 @@ class RefineService : Service() {
                     val status = if (replaced) RecordingStatus.SELESAI.name else prevStatus
                     dao.update(r.copy(status = status, error = if (replaced) null else error))
                 }
+                if (replaced && sourceId != null) {
+                    // Penanda sumber transkrip: hasil cepat TinyASR bisa dibedakan dari Whisper di Detail.
+                    getSharedPreferences(SOURCE_PREFS, MODE_PRIVATE).edit()
+                        .putString(id.toString(), sourceId).apply()
+                }
                 cancelled.remove(id)
+                engines.remove(id)
                 ImportController.clear(id)
             }
         }
+    }
+
+    private data class TinyOutcome(val replaced: Boolean, val aborted: Boolean, val error: String?)
+
+    /**
+     * Rapikan cepat TinyASR: file pass full-context atas WAV tersimpan, diumpankan per 5 detik
+     * supaya rekaman panjang tidak dimuat utuh ke RAM. Segmen tersimpan bertahap lewat titik
+     * simpan yang sama dengan Whisper (satuan detik audio, kunci khusus TinyASR); resume
+     * mengumpankan ulang dari akhir segmen terakhir. Hasilnya hasil cepat: boleh ditimpa
+     * Rapikan Whisper sesudahnya, dan penanda sumbernya dicatat pemanggil.
+     */
+    private suspend fun runTinyRefine(
+        id: Long,
+        rec: com.nousfercorp.triferNoter.data.db.Recording,
+        audio: File,
+        lastProgressAt: AtomicLong,
+    ): TinyOutcome {
+        val range = ranges[id]
+        val totalSamples = ((audio.length() - 44) / 2).coerceAtLeast(0)
+        val audioMs = totalSamples * 1000L / 16_000
+        val fromMs = (range?.fromMs ?: 0L).coerceIn(0, audioMs)
+        val toMs = (range?.toMs ?: audioMs).coerceIn(fromMs, audioMs)
+        if (toMs - fromMs < 1_000) return TinyOutcome(false, false, getString(R.string.refine_error_empty))
+        val totalSec = ((toMs - fromMs) / 1000).toInt().coerceAtLeast(1)
+        val key = TinyRefinePlan.checkpointKey(ENGINE_TINYASR, range)
+        val fresh = ArrayList<Segment>()
+        loadCheckpoint(id, totalSec, fresh, key)
+        val resumeFromMs = TinyRefinePlan.resumeFromMs(fresh.map { it.endMs }, fromMs)
+        if (resumeFromMs > fromMs) {
+            ProcessLog.log("rapikan", "id=$id TinyASR melanjutkan dari ${resumeFromMs / 1000}s, ${fresh.size} segmen tersimpan")
+            ImportController.set(id, ((resumeFromMs - fromMs).toFloat() / (toMs - fromMs)).coerceIn(0f, 1f), JobKind.REFINE)
+        }
+
+        // Bahasa mengikuti pilihan TinyASR di Pengaturan; model diunduh saat
+        // dipakai bila belum ada (on-demand), dengan pemberitahuan yang jelas.
+        val selection = container.settings.tinyLanguage.value
+        val language = try {
+            withContext(Dispatchers.IO) {
+                val needsDownload = if (TinyCatalog.isAuto(selection)) {
+                    !container.tinyLidStore.isInstalled() ||
+                        TinyCatalog.autoCandidates.any { !container.tinyModelStore(it).isInstalled() }
+                } else {
+                    !container.tinyModelStore(TinyLanguage.fromId(selection)).isInstalled()
+                }
+                if (needsDownload) {
+                    notify(buildNotification(getString(R.string.refine_tiny_downloading), -1, id))
+                    ProcessLog.log("rapikan", "id=$id mengunduh model TinyASR untuk pilihan bahasa $selection")
+                    container.downloadTinySelection(selection)
+                }
+            }
+            if (id in cancelled) return TinyOutcome(false, true, null)
+            if (TinyCatalog.isAuto(selection)) detectTinyLanguage(audio, fromMs, toMs, id)
+            else TinyLanguage.fromId(selection)
+        } catch (t: Throwable) {
+            ProcessLog.log("rapikan", "id=$id model TinyASR gagal disiapkan: ${t.message}")
+            return TinyOutcome(false, false, getString(R.string.refine_error_tiny_model, t.message ?: t.javaClass.simpleName))
+        }
+        val store = container.tinyModelStore(language)
+        ProcessLog.log(
+            "rapikan",
+            "id=$id TinyASR bahasa=${language.id} (pilihan $selection), audio ${(toMs - fromMs) / 60_000} menit" +
+                (range?.let { " (bagian ${it.fromMs / 60_000}–${it.toMs / 60_000} menit)" } ?: ""),
+        )
+        lastProgressAt.set(SystemClock.uptimeMillis())
+
+        // Beri tempat: model live sherpa (±340 MB) tidak perlu ikut dimuat.
+        com.nousfercorp.triferNoter.asr.LiveModel.release("Rapikan TinyASR")
+        val glossary = Glossary.load(db)
+        val terms = runCatching { db.termDao().getAll().joinToString(", ") { it.term } }.getOrDefault("")
+        val wall = SpeedMeter()
+        var aborted = false
+        var tiny: TinyAsrEngine? = null
+        try {
+            tiny = withContext(Dispatchers.IO) { TinyAsrEngine(store, WorkPower.heavyThreads) }
+            tiny.fileStart(rec.title, terms)
+            var fedMs = resumeFromMs
+            var lastSave = SystemClock.elapsedRealtime()
+            var lastLog = SystemClock.elapsedRealtime()
+            var lastNotify = 0L
+            val t0 = SystemClock.elapsedRealtime()
+            RandomAccessFile(audio, "r").use { raf ->
+                raf.seek(44L + resumeFromMs * 32L)
+                val chunk = ShortArray(TINY_CHUNK_SAMPLES)
+                while (fedMs < toMs) {
+                    if (id in cancelled || ImportController.isCancelled(id)) {
+                        cancelled.add(id)
+                        aborted = true
+                        break
+                    }
+                    if (WorkPower.recordingActive) {
+                        withContext(Dispatchers.IO) { saveTinyCheckpoint(id, totalSec, fromMs, fresh, key) }
+                        yieldToRecording(id, lastProgressAt)
+                        if (id in cancelled || ImportController.isCancelled(id)) {
+                            cancelled.add(id)
+                            aborted = true
+                            break
+                        }
+                        ProcessLog.log("rapikan", "id=$id TinyASR dilanjutkan setelah merekam, ${fedMs / 1000}s")
+                    }
+                    val want = minOf(chunk.size.toLong(), (toMs - fedMs) * 16L).toInt()
+                    if (want <= 0) break
+                    val got = withContext(Dispatchers.IO) { readShorts(raf, chunk, want) }
+                    if (got <= 0) break
+                    withContext(whisperDispatcher) {
+                        tiny.filePush(chunk, got)
+                        drainTinyPieces(tiny, id, fresh, resumeFromMs, fromMs, toMs)
+                    }
+                    fedMs += got * 1000L / 16_000
+                    lastProgressAt.set(SystemClock.uptimeMillis())
+                    val decodedMs = resumeFromMs + (tiny.filePositionSec().coerceAtLeast(0f) * 1000).toLong()
+                    val p = ((decodedMs - fromMs).toFloat() / (toMs - fromMs)).coerceIn(0f, 1f)
+                    ImportController.set(id, p, JobKind.REFINE)
+                    if (SystemClock.elapsedRealtime() - lastSave >= CHECKPOINT_EVERY_MS) {
+                        lastSave = SystemClock.elapsedRealtime()
+                        withContext(Dispatchers.IO) { saveTinyCheckpoint(id, totalSec, fromMs, fresh, key) }
+                    }
+                    if (SystemClock.elapsedRealtime() - lastLog >= PROGRESS_LOG_MS) {
+                        lastLog = SystemClock.elapsedRealtime()
+                        ProcessLog.log(
+                            "rapikan",
+                            "id=$id TinyASR ${(p * 100).toInt()}% segmen=${fresh.size} " +
+                                "posisi=${decodedMs / 1000}s/${toMs / 1000}s; ${ProcessLog.briefState(this)}",
+                        )
+                    }
+                    val now = System.nanoTime() / 1_000_000
+                    if (now - lastNotify >= 1_000) {
+                        lastNotify = now
+                        notify(buildNotification(rec.title, (p * 100).toInt(), id))
+                    }
+                }
+            }
+            if (!aborted) {
+                withContext(whisperDispatcher) {
+                    tiny.fileFinish()
+                    while (drainTinyPieces(tiny, id, fresh, resumeFromMs, fromMs, toMs) > 0) {
+                        // kuras sampai tidak ada potongan lagi
+                    }
+                }
+                lastProgressAt.set(SystemClock.uptimeMillis())
+            }
+            wall.add(toMs - fromMs, SystemClock.elapsedRealtime() - t0)
+        } catch (e: CancellationException) {
+            // Layanan dihentikan sistem: simpan titik simpan, lalu teruskan pembatalan
+            // supaya pemanggil mencatatnya sebagai lanjut-nanti, bukan galat.
+            runCatching { saveTinyCheckpoint(id, totalSec, fromMs, fresh, key) }
+            throw e
+        } catch (t: Throwable) {
+            if (id in cancelled) aborted = true
+            else return TinyOutcome(false, false, t.message ?: t.javaClass.simpleName)
+        } finally {
+            tiny?.let {
+                runCatching { it.fileFree() }
+                runCatching { it.close() }
+            }
+        }
+        if (aborted) {
+            withContext(Dispatchers.IO) { saveTinyCheckpoint(id, totalSec, fromMs, fresh, key) }
+            return TinyOutcome(false, true, null)
+        }
+        if (!glossary.isEmpty) {
+            for (i in fresh.indices) fresh[i] = fresh[i].copy(text = glossary.apply(fresh[i].text))
+        }
+        if (fresh.isEmpty()) return TinyOutcome(false, false, getString(R.string.refine_error_empty))
+        fresh.sortBy { it.startMs }
+        if (range != null) container.recordings.replaceTranscriptRange(id, fromMs, toMs, fresh)
+        else container.recordings.replaceTranscript(id, fresh)
+        ProcessLog.log(
+            "rapikan",
+            "id=$id TinyASR selesai: ${fresh.size} segmen, RTF=${ThreadTuner.fmt(wall.rtf)} " +
+                "(${wall.procMs / 60_000} menit untuk ${wall.audioMs / 60_000} menit audio)",
+        )
+        if (wall.audioMs >= 5 * 60_000L) RefineSpeed.save(this, ENGINE_TINYASR, wall.rtf)
+        return TinyOutcome(true, false, null)
+    }
+
+    /** Kuras potongan jadi file pass ke [fresh]; mengembalikan jumlah potongan yang terlihat (termasuk duplikat). */
+    private fun drainTinyPieces(
+        tiny: TinyAsrEngine, id: Long, fresh: MutableList<Segment>,
+        resumeFromMs: Long, fromMs: Long, toMs: Long,
+    ): Int {
+        var seen = 0
+        while (true) {
+            val pieces = tiny.fileNext()
+            if (pieces.isEmpty()) return seen
+            seen += pieces.size
+            for (piece in pieces) {
+                val startMs = resumeFromMs + piece.startMs
+                val endMs = resumeFromMs + piece.endMs
+                if (TinyRefinePlan.isDuplicate(startMs, endMs, resumeFromMs) && resumeFromMs > fromMs) continue
+                val text = HallucinationFilter.clean(piece.text)
+                if (text.isBlank()) continue
+                fresh += Segment(
+                    recordingId = id,
+                    startMs = startMs.coerceIn(fromMs, toMs),
+                    endMs = endMs.coerceIn(fromMs, toMs),
+                    text = text,
+                )
+            }
+        }
+    }
+
+    private fun saveTinyCheckpoint(id: Long, totalSec: Int, fromMs: Long, fresh: List<Segment>, key: String) {
+        val nextSec = ((TinyRefinePlan.resumeFromMs(fresh.map { it.endMs }, fromMs) - fromMs) / 1000)
+            .toInt().coerceIn(0, totalSec)
+        saveCheckpoint(id, totalSec, nextSec, fresh, key)
+    }
+
+    /**
+     * Mode Otomatis untuk Rapikan: tinylid mendengar awal rentang audio
+     * (percobaan 4/6/8/10 detik, ambang sama dengan live), lalu bahasa dikunci.
+     * Ragu/tidak ada ucapan = bahasa manual terakhir.
+     */
+    private suspend fun detectTinyLanguage(audio: File, fromMs: Long, toMs: Long, id: Long): TinyLanguage {
+        val fallback = TinyLanguage.fromId(container.settings.tinyLastManualLanguage)
+        val vadPath = TinyCatalog.autoCandidates.firstOrNull()
+            ?.let { File(container.tinyModelStore(it).dir, TinyModelStore.VAD).path }
+            ?: return fallback
+        val headSamples = minOf(10L * 16_000, (toMs - fromMs) * 16L).toInt()
+        if (headSamples < 16_000) return fallback
+        val head = ShortArray(headSamples)
+        val got = withContext(Dispatchers.IO) {
+            RandomAccessFile(audio, "r").use { raf ->
+                raf.seek(44L + fromMs * 32L)
+                readShorts(raf, head, headSamples)
+            }
+        }
+        if (got < 16_000) return fallback
+        val lid = try {
+            TinyLidEngine(container.tinyLidStore, vadPath)
+        } catch (t: Throwable) {
+            ProcessLog.log("rapikan", "id=$id tinylid gagal dimuat (${t.message}), pakai ${fallback.id}")
+            return fallback
+        }
+        lid.use {
+            for (sec in intArrayOf(4, 6, 8, 10)) {
+                val n = minOf(sec * 16_000, got)
+                val hit = it.detect(head, n, TinyCatalog.autoCandidateIds)
+                ProcessLog.log(
+                    "rapikan",
+                    "id=$id tinylid ${n * 1000 / 16_000} ms -> " +
+                        (hit?.let { h -> "${h.first} p=${"%.2f".format(h.second)}" } ?: "tidak ada ucapan"),
+                )
+                if (hit != null && hit.second >= TINY_DETECT_MIN_PROBABILITY) {
+                    return TinyLanguage.fromId(hit.first)
+                }
+                if (n >= got) break
+            }
+        }
+        ProcessLog.log("rapikan", "id=$id tinylid ragu/tidak ada ucapan, pakai cadangan ${fallback.id}")
+        return fallback
+    }
+
+    private fun readShorts(raf: RandomAccessFile, out: ShortArray, want: Int): Int {
+        val bytes = ByteArray(want * 2)
+        var read = 0
+        while (read < bytes.size) {
+            val n = raf.read(bytes, read, bytes.size - read)
+            if (n < 0) break
+            read += n
+        }
+        val count = read / 2
+        val sb = ByteBuffer.wrap(bytes, 0, count * 2).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
+        sb.get(out, 0, count)
+        return count
     }
 
     private val yieldLock = Any()
@@ -690,20 +980,31 @@ class RefineService : Service() {
         const val EXTRA_PROMPT_MODE = "prompt_mode"
         const val EXTRA_FROM_MS = "from_ms"
         const val EXTRA_TO_MS = "to_ms"
+        const val EXTRA_ENGINE = "engine"
+        /** Id mesin Rapikan cepat TinyASR di Pengaturan/antrean. */
+        const val ENGINE_TINYASR = "tinyasr"
+        /** Penanda sumber transkrip per rekaman ("tinyasr"/"medium"/"turbo"). */
+        const val SOURCE_PREFS = "refine_source"
+        private const val TINY_CHUNK_SAMPLES = 5 * 16_000
+        private const val TINY_DETECT_MIN_PROBABILITY = 0.60f
         private const val CKPT_RANGE_PREFS = "refine_ckpt_range"
 
         /** Dipilih lewat pengukuran, lihat docs/benchmark.md §6f. */
         val DEFAULT_PROMPT_MODE = PromptMode.NONE
 
-        fun enqueue(context: Context, recordingId: Long, promptMode: PromptMode? = null, range: RefineRange? = null) {
-            PendingJobs.add(context, recordingId, JobKind.REFINE, RefineExtra.encode(promptMode?.name, range))
+        fun enqueue(
+            context: Context, recordingId: Long, promptMode: PromptMode? = null,
+            range: RefineRange? = null, engine: String? = null,
+        ) {
+            PendingJobs.add(context, recordingId, JobKind.REFINE, RefineExtra.encode(promptMode?.name, range, engine))
             ContextCompat.startForegroundService(
                 context,
                 Intent(context, RefineService::class.java)
                     .setAction(ACTION_REFINE)
                     .putExtra(EXTRA_ID, recordingId)
                     .apply { promptMode?.let { putExtra(EXTRA_PROMPT_MODE, it.name) } }
-                    .apply { range?.let { putExtra(EXTRA_FROM_MS, it.fromMs).putExtra(EXTRA_TO_MS, it.toMs) } },
+                    .apply { range?.let { putExtra(EXTRA_FROM_MS, it.fromMs).putExtra(EXTRA_TO_MS, it.toMs) } }
+                    .apply { engine?.let { putExtra(EXTRA_ENGINE, it) } },
             )
         }
 

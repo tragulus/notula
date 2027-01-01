@@ -115,11 +115,16 @@ data class RefineRange(val fromMs: Long, val toMs: Long) {
 
 /**
  * Isi tambahan antrean Rapikan (PendingJobs.extra) agar proses yang dilanjutkan setelah aplikasi dimatikan memakai
- * pilihan yang sama: "MODE|dariMs|sampaiMs". Format lama (hanya nama mode) tetap terbaca.
+ * pilihan yang sama: "MODE|dariMs|sampaiMs|mesin". Mesin = id model Rapikan saat diantrekan
+ * ("tinyasr"/"medium"/"turbo"), supaya resume tidak berganti mesin di tengah jalan hanya karena
+ * Pengaturan berubah. Format lama (tanpa mesin, atau hanya nama mode) tetap terbaca; mesin kosong
+ * berarti ikuti Pengaturan saat proses berjalan.
  */
 object RefineExtra {
-    fun encode(mode: String?, range: RefineRange?): String =
-        if (range == null) mode.orEmpty() else "${mode.orEmpty()}|${range.fromMs}|${range.toMs}"
+    fun encode(mode: String?, range: RefineRange?, engine: String? = null): String {
+        val base = if (range == null) mode.orEmpty() else "${mode.orEmpty()}|${range.fromMs}|${range.toMs}"
+        return if (engine.isNullOrBlank()) base else if (range == null) "$base|||$engine" else "$base|$engine"
+    }
 
     fun mode(extra: String): String? = extra.substringBefore('|').takeIf { it.isNotBlank() }
 
@@ -130,4 +135,31 @@ object RefineExtra {
         val to = p[2].toLongOrNull() ?: return null
         return if (to > from) RefineRange(from, to) else null
     }
+
+    fun engine(extra: String): String? = extra.split('|').getOrNull(3)?.takeIf { it.isNotBlank() }
+}
+
+/**
+ * Rencana titik simpan Rapikan TinyASR (file pass). Titik simpan memakai format
+ * Checkpoints.Refine yang sama dengan Whisper, tetapi satuannya detik audio:
+ * chunkCount = total detik yang diumpankan, next = detik yang sudah aman
+ * terwakili segmen tersimpan. Resume mengumpankan ulang mulai [resumeFromMs]
+ * (akhir segmen terakhir tersimpan), jadi kalimat di perbatasan tidak hilang;
+ * potongan hasil umpan ulang yang berakhir sebelum titik itu adalah duplikat
+ * dan dibuang [isDuplicate].
+ */
+object TinyRefinePlan {
+    /** Awal umpan ulang saat resume: akhir segmen terakhir, atau awal rentang bila belum ada segmen. */
+    fun resumeFromMs(savedSegmentEndsMs: List<Long>, rangeFromMs: Long): Long =
+        maxOf(rangeFromMs, savedSegmentEndsMs.maxOrNull() ?: rangeFromMs)
+
+    /** Potongan dari sesi resume (waktu absolut) yang sudah terwakili segmen tersimpan. */
+    fun isDuplicate(pieceStartMs: Long, pieceEndMs: Long, resumeFromMs: Long): Boolean =
+        pieceEndMs <= resumeFromMs || pieceStartMs < resumeFromMs - OVERLAP_TOLERANCE_MS
+
+    /** Kunci titik simpan: mesin + rentang, supaya titik simpan Whisper tidak dipakai TinyASR dan sebaliknya. */
+    fun checkpointKey(engine: String, range: RefineRange?): String =
+        engine + "|" + (range?.let { "${it.fromMs}|${it.toMs}" } ?: "semua")
+
+    private const val OVERLAP_TOLERANCE_MS = 500L
 }

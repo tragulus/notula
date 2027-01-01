@@ -81,6 +81,7 @@ object Jobs {
                         com.nousfercorp.triferNoter.refine.RefineExtra.mode(p.extra)
                             ?.let { m -> runCatching { com.nousfercorp.triferNoter.refine.PromptMode.valueOf(m) }.getOrNull() },
                         com.nousfercorp.triferNoter.refine.RefineExtra.range(p.extra),
+                        com.nousfercorp.triferNoter.refine.RefineExtra.engine(p.extra),
                     )
                     JobKind.SPEAKERS -> SpeakerService.enqueue(context, p.id)
                     JobKind.TRANSCRIBE -> ImportService.continueTranscript(context, p.id)

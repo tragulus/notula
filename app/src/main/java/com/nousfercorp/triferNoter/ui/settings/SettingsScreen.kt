@@ -243,6 +243,7 @@ fun SettingsScreen(
                         Spacer(Modifier.height(11.dp))
                         SegOptions(
                             options = listOf(
+                                "tinyasr" to stringResource(R.string.settings_refine_tinyasr),
                                 "medium" to stringResource(R.string.settings_refine_medium),
                                 "turbo" to stringResource(R.string.settings_refine_turbo),
                             ),

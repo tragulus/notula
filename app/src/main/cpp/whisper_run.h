@@ -61,6 +61,9 @@ inline whisper_full_params notula_whisper_params(int threads, int audio_ctx, Not
     p.suppress_blank = true;
     p.suppress_nst = true;
     p.greedy.best_of = 1;
+    // Satu pass saja: tanpa fallback temperatur, potongan repetitif tidak didekode ulang
+    // pada temperatur lebih tinggi (penyaring pengulangan ada di sisi Kotlin).
+    p.temperature_inc = 0.0f;
     // Whisper melompati seluruh jendela bila menduga "tidak ada ucapan", dan sering keliru pada audio nyata
     // (terukur: ±21 dtk ucapan dilewati). Penilaian ada di sisi Kotlin berdasarkan energi audio.
     p.no_speech_thold = 1.0f;

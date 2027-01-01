@@ -386,14 +386,20 @@
     <!-- Notula 0.2.1 -->
     <string name="settings_model_whisper_turbo">Rapikan Paling teliti: Whisper large-v3-turbo</string>
     <string name="settings_refine_model">Model Rapikan</string>
-    <string name="settings_refine_model_sub">Cepat (Whisper medium) disarankan. Paling teliti (Whisper large-v3-turbo) lebih akurat, tetapi sekitar 2 kali lebih lama; modelnya disesuaikan sekali dengan HP ini saat pertama dipakai. Unduh model yang dipilih di bawah; yang tidak dipakai boleh dihapus.</string>
+    <string name="settings_refine_model_sub">Sangat cepat (TinyASR) memberi hasil cepat yang boleh ditimpa Whisper sesudahnya. Cepat (Whisper medium) disarankan untuk hasil akhir. Paling teliti (Whisper large-v3-turbo) lebih akurat, tetapi sekitar 2 kali lebih lama. Unduh model Whisper yang dipilih di bawah; model TinyASR mengikuti pilihan bahasa di atas.</string>
     <string name="settings_refine_medium">Cepat</string>
     <string name="settings_refine_turbo">Paling teliti</string>
+    <string name="settings_refine_tinyasr">Sangat cepat</string>
     <string name="job_keep_open">Selama proses berjalan dan Kerani terbuka, layar dibiarkan menyala agar HP tidak menghentikannya. Untuk meninggalkan HP, pakai Mode proses (layar gelap). Bila HP tetap menghentikan Kerani, proses dilanjutkan dari titik terakhir saat Kerani dibuka lagi.</string>
     <string name="job_paused_recording">Dijeda selama merekam, dilanjutkan sesudahnya</string>
     <string name="job_waiting_other">Menunggu proses lain selesai</string>
     <string name="refine_model_hint_fast">Whisper medium. Disarankan: akurat dan cukup cepat.</string>
     <string name="refine_model_hint_slow">Whisper large-v3-turbo. Lebih teliti, sekitar 2 kali lebih lama daripada Cepat.</string>
+    <string name="refine_model_hint_tinyasr">TinyASR. Hasil cepat untuk dibaca dulu; jalankan Whisper sesudahnya untuk hasil akhir.</string>
+    <string name="refine_tiny_downloading">Mengunduh model TinyASR…</string>
+    <string name="refine_error_tiny_model">Model TinyASR tidak bisa disiapkan: %1$s</string>
+    <string name="detail_transcript_source_tinyasr">Transkrip hasil cepat TinyASR — jalankan Rapikan Whisper untuk hasil akhir.</string>
+    <string name="detail_transcript_source_whisper">Transkrip hasil Rapikan Whisper.</string>
     <!-- Notula 0.2.6 -->
     <string name="job_elapsed">Berjalan %1$d:%2$02d</string>
     <string name="refine_error_stalled">Rapikan dihentikan: satu potongan tidak selesai dalam %1$d menit. Kemajuan disimpan; tekan Rapikan lagi untuk melanjutkan dari titik itu.</string>

@@ -4,6 +4,7 @@ import com.nousfercorp.triferNoter.refine.RefineExtra
 import com.nousfercorp.triferNoter.refine.RefineRange
 import com.nousfercorp.triferNoter.refine.SpeedMeter
 import com.nousfercorp.triferNoter.refine.ThreadTuner
+import com.nousfercorp.triferNoter.refine.TinyRefinePlan
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -93,5 +94,37 @@ class RefineTuningTest {
         assertEquals(r, RefineExtra.range(RefineExtra.encode(null, r)))
         assertTrue(r.overlaps(250_000, 400_000))
         assertFalse(r.overlaps(300_000, 400_000))
+    }
+
+    @Test
+    fun refineExtraEngineRoundTrip() {
+        val r = RefineRange(60_000, 300_000)
+        // Mesin ikut tersimpan supaya resume tidak berganti mesin di tengah jalan.
+        assertEquals("tinyasr", RefineExtra.engine(RefineExtra.encode(null, null, "tinyasr")))
+        assertEquals("tinyasr", RefineExtra.engine(RefineExtra.encode(null, r, "tinyasr")))
+        assertEquals(r, RefineExtra.range(RefineExtra.encode(null, r, "tinyasr")))
+        assertEquals("medium", RefineExtra.engine(RefineExtra.encode("OWN", r, "medium")))
+        assertEquals("OWN", RefineExtra.mode(RefineExtra.encode("OWN", r, "medium")))
+        // Format lama tanpa mesin tetap terbaca: mesin kosong = ikuti Pengaturan.
+        assertNull(RefineExtra.engine(RefineExtra.encode(null, r)))
+        assertNull(RefineExtra.engine("NONE"))
+        assertNull(RefineExtra.range(RefineExtra.encode(null, null, "tinyasr")))
+    }
+
+    @Test
+    fun tinyRefineResumePlan() {
+        // Resume mengumpankan ulang dari akhir segmen terakhir tersimpan.
+        assertEquals(0L, TinyRefinePlan.resumeFromMs(emptyList(), 0L))
+        assertEquals(60_000L, TinyRefinePlan.resumeFromMs(emptyList(), 60_000L))
+        assertEquals(125_000L, TinyRefinePlan.resumeFromMs(listOf(10_000L, 125_000L, 90_000L), 0L))
+        // Potongan umpan ulang yang sudah terwakili segmen tersimpan = duplikat.
+        assertTrue(TinyRefinePlan.isDuplicate(120_000, 125_000, 125_000))
+        assertTrue(TinyRefinePlan.isDuplicate(100_000, 130_000, 125_000))
+        // Kalimat baru sesudah titik resume diterima, termasuk yang mulai tepat di titik itu.
+        assertFalse(TinyRefinePlan.isDuplicate(125_000, 130_000, 125_000))
+        assertFalse(TinyRefinePlan.isDuplicate(124_800, 130_000, 125_000))
+        // Kunci titik simpan TinyASR tidak tertukar dengan kunci Whisper lama.
+        assertEquals("tinyasr|semua", TinyRefinePlan.checkpointKey("tinyasr", null))
+        assertEquals("tinyasr|60000|300000", TinyRefinePlan.checkpointKey("tinyasr", RefineRange(60_000, 300_000)))
     }
 }

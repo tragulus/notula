@@ -106,6 +106,74 @@ Java_com_nousfercorp_triferNoter_asr_TinyAsrEngine_nativeFree(JNIEnv*, jobject, 
     delete e;
 }
 
+// File pass (Rapikan cepat): full-context beam bawaan (4) atas WAV tersimpan,
+// diumpankan per potongan dari Kotlin supaya berkas panjang tidak dimuat utuh
+// ke RAM. tinyasr_file_next mengembalikan JSON array potongan jadi
+// [{"text","start","end"}] (detik, relatif awal umpan sesi ini) atau null
+// bila butuh audio lagi.
+JNIEXPORT jboolean JNICALL
+Java_com_nousfercorp_triferNoter_asr_TinyAsrEngine_nativeFileStart(
+        JNIEnv* env, jobject, jlong ptr, jstring language, jstring contextTitle,
+        jstring contextDescription) {
+    auto* e = reinterpret_cast<Engine*>(ptr);
+    if (!e || !e->models) return JNI_FALSE;
+    if (e->file) { tinyasr_file_free(e->file); e->file = nullptr; }
+    char err[512] = {0};
+    std::string lang = fromJava(env, language);
+    e->file = tinyasr_file_new(e->models, lang.empty() ? "id" : lang.c_str(), 0, err, sizeof err);
+    if (!e->file) return JNI_FALSE;
+    std::string title = fromJava(env, contextTitle);
+    std::string desc = fromJava(env, contextDescription);
+    if (!title.empty() || !desc.empty()) {
+        tinyasr_file_set_context(e->file,
+                                 title.empty() ? nullptr : title.c_str(),
+                                 desc.empty() ? nullptr : desc.c_str(),
+                                 nullptr, 0);
+    }
+    return JNI_TRUE;
+}
+
+JNIEXPORT void JNICALL
+Java_com_nousfercorp_triferNoter_asr_TinyAsrEngine_nativeFilePush(
+        JNIEnv* env, jobject, jlong ptr, jfloatArray samples, jint n) {
+    auto* e = reinterpret_cast<Engine*>(ptr);
+    if (!e || !e->file || n <= 0) return;
+    std::vector<float> buf(n);
+    env->GetFloatArrayRegion(samples, 0, n, buf.data());
+    tinyasr_file_push(e->file, buf.data(), (size_t)n);
+}
+
+JNIEXPORT jstring JNICALL
+Java_com_nousfercorp_triferNoter_asr_TinyAsrEngine_nativeFileNext(JNIEnv* env, jobject, jlong ptr) {
+    auto* e = reinterpret_cast<Engine*>(ptr);
+    if (!e || !e->file) return nullptr;
+    return toJava(env, tinyasr_file_next(e->file));
+}
+
+JNIEXPORT void JNICALL
+Java_com_nousfercorp_triferNoter_asr_TinyAsrEngine_nativeFileFinish(JNIEnv*, jobject, jlong ptr) {
+    auto* e = reinterpret_cast<Engine*>(ptr);
+    if (e && e->file) tinyasr_file_finish(e->file);
+}
+
+JNIEXPORT jfloat JNICALL
+Java_com_nousfercorp_triferNoter_asr_TinyAsrEngine_nativeFileProgress(JNIEnv*, jobject, jlong ptr) {
+    auto* e = reinterpret_cast<Engine*>(ptr);
+    return (e && e->file) ? tinyasr_file_progress(e->file) : -1.f;
+}
+
+JNIEXPORT jfloat JNICALL
+Java_com_nousfercorp_triferNoter_asr_TinyAsrEngine_nativeFilePosition(JNIEnv*, jobject, jlong ptr) {
+    auto* e = reinterpret_cast<Engine*>(ptr);
+    return (e && e->file) ? tinyasr_file_position(e->file) : -1.f;
+}
+
+JNIEXPORT void JNICALL
+Java_com_nousfercorp_triferNoter_asr_TinyAsrEngine_nativeFileFree(JNIEnv*, jobject, jlong ptr) {
+    auto* e = reinterpret_cast<Engine*>(ptr);
+    if (e && e->file) { tinyasr_file_free(e->file); e->file = nullptr; }
+}
+
 // tinylid: pendeteksi bahasa untuk mode Otomatis, dari pustaka yang sama
 // (simbol tinylid_* ikut terbangun dengan --features c-api, commit terkunci
 // yang sama). Model dimuat dari berkas; VAD Silero yang sama dengan TinyASR
