@@ -111,6 +111,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.nousfercorp.triferNoter.ui.components.SegOptions
+import com.nousfercorp.triferNoter.ui.theme.TriferTheme
 import androidx.compose.material3.HorizontalDivider
 
 private val dateFormat: DateTimeFormatter =
