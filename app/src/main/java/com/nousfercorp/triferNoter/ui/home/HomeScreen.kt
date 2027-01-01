@@ -203,7 +203,7 @@ fun HomeContent(
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
-                start = 16.dp, end = 16.dp, top = innerPadding.calculateTopPadding() + 4.dp,
+                start = 20.dp, end = 20.dp, top = innerPadding.calculateTopPadding() + 4.dp,
                 bottom = innerPadding.calculateBottomPadding() + 24.dp,
             ),
         ) {
@@ -232,7 +232,7 @@ fun HomeContent(
                             text = labelRes?.let { stringResource(it) } ?: labelText,
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(start = 4.dp, top = 18.dp, bottom = 4.dp),
+                            modifier = Modifier.padding(start = 2.dp, top = 24.dp, bottom = 10.dp),
                         )
                     }
                     items(list, key = { it.id }) { r ->
@@ -262,7 +262,7 @@ fun HomeContent(
 
 @Composable
 private fun HomeHeader(count: Int, totalMs: Long) {
-    Column(Modifier.fillMaxWidth().padding(start = 4.dp, top = 4.dp)) {
+    Column(Modifier.fillMaxWidth().padding(top = 12.dp)) {
         Text(
             stringResource(R.string.home_all_files),
             style = MaterialTheme.typography.headlineMedium,
@@ -271,9 +271,9 @@ private fun HomeHeader(count: Int, totalMs: Long) {
         if (count > 0) {
             Text(
                 stringResource(R.string.home_summary, count, formatDurationShort(totalMs)),
-                style = MaterialTheme.typography.bodySmall,
+                style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(top = 2.dp),
+                modifier = Modifier.padding(top = 5.dp),
             )
         }
     }
@@ -321,7 +321,7 @@ private fun EmptyState(onRecordClick: () -> Unit, onImportClick: () -> Unit) {
 private fun NoticeBanner(text: String, actionLabel: String, onAction: () -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-        shape = MaterialTheme.shapes.medium,
+        shape = MaterialTheme.shapes.large,
         color = MaterialTheme.colorScheme.errorContainer,
     ) {
         Column(Modifier.padding(16.dp)) {
@@ -339,11 +339,12 @@ private fun NoticeBanner(text: String, actionLabel: String, onAction: () -> Unit
 private fun ModelBanner(state: ModelState, onDownload: () -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
-        shape = MaterialTheme.shapes.medium,
-        color = MaterialTheme.colorScheme.surfaceVariant,
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
+        shadowElevation = 2.dp,
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.model_banner_title), style = MaterialTheme.typography.titleSmall)
             when (state) {
                 is ModelState.Downloading -> {
@@ -395,21 +396,24 @@ private fun RecordingRow(
     val failed = status == RecordingStatus.GAGAL || status == null
     val accent = if (recordingNow) TriferTheme.extra.recording else recColor(rec.id)
     val created = Instant.ofEpochMilli(rec.createdAt)
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)
-            .clip(RoundedCornerShape(22.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
-            .clickable(onClick = onClick)
-            .padding(start = 14.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        shadowElevation = 2.dp,
+        modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp)
+            .clip(RoundedCornerShape(24.dp))
+            .clickable(onClick = onClick),
     ) {
+      Column(Modifier.padding(start = 14.dp, end = 6.dp, top = 14.dp, bottom = 14.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
-                Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(accent.copy(alpha = 0.18f)),
+                Modifier.size(44.dp).clip(RoundedCornerShape(16.dp)).background(accent.copy(alpha = 0.14f)),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(painterResource(R.drawable.ic_rekam), contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
             }
-            Spacer(Modifier.width(12.dp))
+            Spacer(Modifier.width(13.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(rec.title, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 FlowRow(
@@ -426,7 +430,7 @@ private fun RecordingRow(
                     if (progress == null && status != RecordingStatus.SELESAI) {
                         Pill(
                             text = statusLabel(rec.status),
-                            container = if (failed || recordingNow) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.outlineVariant,
+                            container = if (failed || recordingNow) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceVariant,
                             content = if (failed || recordingNow) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurface,
                         )
                     }
@@ -435,17 +439,21 @@ private fun RecordingRow(
             if (deletable) RowMenu(onDelete) else Spacer(Modifier.width(8.dp))
         }
         if (progress != null) {
-            Row(Modifier.padding(start = 52.dp, end = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        stringResource(progressLabel, (progress * 100).toInt()),
-                        style = MaterialTheme.typography.labelMedium,
-                    )
-                    AppProgress(progress)
-                }
+            Row(
+                Modifier.padding(top = 10.dp, end = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(9.dp),
+            ) {
+                AppProgress(progress, Modifier.weight(1f))
+                Pill(
+                    text = stringResource(progressLabel, (progress * 100).toInt()),
+                    container = TriferTheme.extra.recordingContainer,
+                    content = TriferTheme.extra.onRecordingContainer,
+                )
                 TextButton(onClick = onCancel) { Text(stringResource(R.string.import_cancel)) }
             }
         }
+      }
     }
 }
 

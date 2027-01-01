@@ -8,7 +8,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -20,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -74,6 +74,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 
 /** Jumlah batang gelombang yang ditampilkan (≈ beberapa detik terakhir). */
 const val WAVE_BARS = 48
@@ -177,27 +178,27 @@ fun RecordContent(
                     Phase.PAUSED -> stringResource(R.string.record_state_paused)
                     Phase.FINALIZING -> stringResource(R.string.record_state_finalizing)
                     Phase.IDLE -> stringResource(R.string.record_starting)
-                },
-                style = MaterialTheme.typography.labelMedium,
-                color = if (recording) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                }.uppercase(),
+                style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.8.sp, fontWeight = FontWeight.Bold),
+                color = if (recording) extra.recording else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
     val clock: @Composable (Boolean) -> Unit = { small ->
         Text(
             text = formatClock(state.elapsedMs),
-            fontSize = if (small) 38.sp else 52.sp,
-            lineHeight = if (small) 44.sp else 60.sp,
-            fontWeight = FontWeight.Light,
+            fontSize = if (small) 38.sp else 50.sp,
+            lineHeight = if (small) 44.sp else 56.sp,
+            fontWeight = FontWeight.ExtraBold,
             maxLines = 1,
             softWrap = false,
             // Angka selebar sama supaya timer tidak bergoyang tiap detik.
-            style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum"),
+            style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum", letterSpacing = (-1.5).sp),
             color = MaterialTheme.colorScheme.onBackground,
         )
         Text(
             text = stringResource(R.string.record_remaining, formatClock(RecordingLimits.remainingMs(state.elapsedMs))),
-            style = MaterialTheme.typography.bodySmall,
+            style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
@@ -242,8 +243,7 @@ fun RecordContent(
             FilledIconButton(
                 onClick = onPauseResume,
                 enabled = active,
-                modifier = Modifier.size(size)
-                    .then(if (paused) Modifier else Modifier.border(1.5.dp, MaterialTheme.colorScheme.onSurface, CircleShape)),
+                modifier = Modifier.size(size).shadow(2.dp, CircleShape),
                 colors = IconButtonDefaults.filledIconButtonColors(
                     containerColor = if (paused) extra.recording else MaterialTheme.colorScheme.surface,
                     contentColor = if (paused) extra.onRecording else MaterialTheme.colorScheme.onSurface,
@@ -267,7 +267,7 @@ fun RecordContent(
             ) {
                 Icon(painterResource(R.drawable.ic_stop), contentDescription = null, modifier = Modifier.size(20.dp))
                 Spacer(Modifier.width(8.dp))
-                Text(stringResource(R.string.record_stop_recording), maxLines = 1)
+                Text(stringResource(R.string.record_stop_recording), maxLines = 1, style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp))
             }
         }
     }
@@ -306,7 +306,7 @@ fun RecordContent(
                     Spacer(Modifier.height(8.dp))
                     clock(false)
                     Spacer(Modifier.height(14.dp))
-                    wave(44.dp)
+                    wave(54.dp)
                     Spacer(Modifier.height(16.dp))
                     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) { notices() }
                     LiveTranscriptCard(state = state, lines = lines, modifier = Modifier.fillMaxWidth().padding(top = 8.dp).weight(1f))
@@ -354,9 +354,14 @@ private fun LiveTranscriptCard(state: RecState, lines: List<String>, modifier: M
         if (total > 0) listState.scrollToItem(total - 1)
     }
 
-    Column(modifier = modifier) {
-        androidx.compose.material3.HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-        Column(Modifier.fillMaxSize().padding(top = 16.dp)) {
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        shadowElevation = 2.dp,
+        modifier = modifier,
+    ) {
+        Column(Modifier.fillMaxSize().padding(17.dp)) {
             if (state.liveLagMs > 3_000) {
                 Text(
                     stringResource(R.string.live_catching_up, (state.liveLagMs / 1000).toInt()),
@@ -390,8 +395,14 @@ private fun LiveTranscriptCard(state: RecState, lines: List<String>, modifier: M
                     }
                     if (hasPartial) {
                         item {
+                            val cursor = TriferTheme.extra.recording
                             Text(
-                                state.livePartial,
+                                androidx.compose.ui.text.buildAnnotatedString {
+                                    append(state.livePartial)
+                                    pushStyle(androidx.compose.ui.text.SpanStyle(color = cursor))
+                                    append(" ▍")
+                                    pop()
+                                },
                                 style = MaterialTheme.typography.bodyLarge,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 fontStyle = FontStyle.Italic,
@@ -404,7 +415,7 @@ private fun LiveTranscriptCard(state: RecState, lines: List<String>, modifier: M
     }
 }
 
-/** Tombol alat kecil di layar rekam; [count] tampil sebagai angka di samping ikon. */
+/** Tombol alat varian C: kartu putih membulat 20 berbayang; [count] jadi lencana tinta di sudut ikon. */
 @Composable
 private fun ToolButton(
     icon: Int,
@@ -415,22 +426,39 @@ private fun ToolButton(
     count: Int = 0,
 ) {
     val tint = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline
-    Column(
-        modifier = modifier
-            .heightIn(min = 56.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, if (enabled) MaterialTheme.colorScheme.outline else MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp))
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 2.dp, vertical = 6.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
+    Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surface,
+        shadowElevation = 2.dp,
+        modifier = modifier.heightIn(min = 66.dp).clip(RoundedCornerShape(20.dp))
+            .clickable(enabled = enabled, onClick = onClick),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
-            if (count > 0) Text(count.toString(), style = MaterialTheme.typography.labelLarge, color = tint)
+        Column(
+            Modifier.padding(horizontal = 4.dp, vertical = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Box {
+                Icon(painterResource(icon), contentDescription = null, tint = tint, modifier = Modifier.size(22.dp))
+                if (count > 0) {
+                    Box(
+                        Modifier.align(Alignment.TopEnd).offset(x = 12.dp, y = (-7).dp)
+                            .size(20.dp).clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.onBackground),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            count.toString(),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.background,
+                            maxLines = 1,
+                        )
+                    }
+                }
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(label, style = MaterialTheme.typography.labelMedium, color = tint, maxLines = 1, softWrap = false)
         }
-        Text(label, style = MaterialTheme.typography.labelSmall, color = tint, maxLines = 1, softWrap = false)
     }
 }
 
@@ -438,7 +466,7 @@ private fun ToolButton(
 private fun NoticeCard(text: String, container: Color, content: Color) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.medium,
+        shape = MaterialTheme.shapes.large,
         color = container,
     ) {
         Text(

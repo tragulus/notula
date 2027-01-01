@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -43,11 +44,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -108,6 +107,12 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import com.nousfercorp.triferNoter.ui.components.SegOptions
+import com.nousfercorp.triferNoter.ui.theme.TriferTheme
+import androidx.compose.material3.HorizontalDivider
 
 private val dateFormat: DateTimeFormatter =
     DateTimeFormatter.ofPattern("d MMM yyyy, HH.mm", Locale.forLanguageTag("id-ID")).withZone(ZoneId.systemDefault())
@@ -281,7 +286,7 @@ fun DetailScreen(
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize().padding(top = inner.calculateTopPadding()),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = inner.calculateBottomPadding() + 16.dp),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 4.dp, bottom = inner.calculateBottomPadding() + 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item { DetailHeader(current) }
@@ -292,12 +297,13 @@ fun DetailScreen(
                 val pct = if (current.durationMs > 0) (doneMs * 100 / current.durationMs).toInt().coerceIn(0, 99) else 0
                 item {
                     Surface(
-                        shape = MaterialTheme.shapes.medium,
-                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        shape = MaterialTheme.shapes.large,
+                        color = MaterialTheme.colorScheme.surface,
                         contentColor = MaterialTheme.colorScheme.onSurface,
+                        shadowElevation = 2.dp,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
                                 stringResource(R.string.transcript_continue_text, pct),
                                 style = MaterialTheme.typography.bodyMedium,
@@ -314,12 +320,13 @@ fun DetailScreen(
                 val p = job.fraction
                 item {
                     Surface(
-                        shape = MaterialTheme.shapes.medium,
-                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        shape = MaterialTheme.shapes.large,
+                        color = MaterialTheme.colorScheme.surface,
                         contentColor = MaterialTheme.colorScheme.onSurface,
+                        shadowElevation = 2.dp,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(
                                 stringResource(
                                     when (job.kind) {
@@ -408,7 +415,7 @@ fun DetailScreen(
                         onClick = onSendToAi,
                         enabled = segments.isNotEmpty(),
                         shape = RoundedCornerShape(50),
-                        modifier = Modifier.weight(1f).height(46.dp),
+                        modifier = Modifier.weight(1f).height(50.dp),
                     ) {
                         Icon(painterResource(R.drawable.ic_kirim_ke_ai), contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(8.dp))
@@ -417,7 +424,13 @@ fun DetailScreen(
                     OutlinedButton(
                         onClick = { exportOpen = true },
                         shape = RoundedCornerShape(50),
-                        modifier = Modifier.height(46.dp),
+                        modifier = Modifier.height(50.dp),
+                        border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.outlineVariant),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            containerColor = MaterialTheme.colorScheme.surface,
+                            contentColor = MaterialTheme.colorScheme.onSurface,
+                        ),
+                        elevation = ButtonDefaults.buttonElevation(defaultElevation = 2.dp),
                     ) {
                         Icon(painterResource(R.drawable.ic_ekspor), contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
@@ -491,7 +504,7 @@ fun DetailScreen(
                                     onModelChange = onRefineModelChange,
                                 )
                             } else {
-                                AppCard(container = MaterialTheme.colorScheme.surfaceVariant) {
+                                AppCard() {
                                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         Text(stringResource(R.string.refine_title), style = MaterialTheme.typography.titleSmall)
                                         Text(
@@ -662,32 +675,41 @@ fun DetailScreen(
     }
 }
 
-/** Notula 0.2.17: tab ala Claude Duet: Transkrip | Catatan rapat | Ringkasan dalam wadah membulat. */
+/** Tab varian C: teks dengan garis bawah tinta pada tab terpilih (Transkrip | Catatan rapat | Ringkasan). */
 @Composable
 private fun DetailTabs(selected: Int, onSelect: (Int) -> Unit) {
     val labels = listOf(R.string.detail_tab_source, R.string.detail_tab_notes, R.string.detail_tab_summary)
-    Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(MaterialTheme.colorScheme.surfaceVariant).padding(4.dp),
-    ) {
-        labels.forEachIndexed { index, labelRes ->
-            val isSelected = index == selected
-            val label = stringResource(labelRes)
-            // Lebar mengikuti panjang tulisan supaya "Catatan rapat" tidak terpotong saat huruf HP diperbesar.
-            Box(
-                Modifier.weight(label.length + 4f).heightIn(min = 38.dp).clip(RoundedCornerShape(18.dp))
-                    .background(if (isSelected) MaterialTheme.colorScheme.surface else MaterialTheme.colorScheme.surfaceVariant)
-                    .clickable { onSelect(index) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = label,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = if (isSelected) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    softWrap = false,
-                )
+    Column {
+        Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+            labels.forEachIndexed { index, labelRes ->
+                val isSelected = index == selected
+                Column(
+                    Modifier.width(IntrinsicSize.Max)
+                        .clip(RoundedCornerShape(8.dp)).clickable { onSelect(index) }
+                        .padding(horizontal = 1.dp),
+                ) {
+                    Text(
+                        text = stringResource(labelRes),
+                        style = MaterialTheme.typography.titleMedium.copy(
+                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                        ),
+                        color = if (isSelected) MaterialTheme.colorScheme.onBackground
+                        else MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.padding(top = 10.dp, bottom = 11.dp),
+                    )
+                    Box(
+                        Modifier.fillMaxWidth().height(2.5.dp).clip(RoundedCornerShape(50))
+                            .background(
+                                if (isSelected) MaterialTheme.colorScheme.onBackground
+                                else Color.Transparent,
+                            ),
+                    )
+                }
             }
         }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
     }
 }
 
@@ -695,13 +717,14 @@ private fun DetailTabs(selected: Int, onSelect: (Int) -> Unit) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun RowScope.BarPlayer(player: AudioPlayerState) {
+    val extra = TriferTheme.extra
     FilledIconButton(
         onClick = { player.toggle() },
         enabled = !player.error,
-        modifier = Modifier.size(44.dp),
+        modifier = Modifier.size(46.dp),
         colors = IconButtonDefaults.filledIconButtonColors(
-            containerColor = MaterialTheme.colorScheme.onBackground,
-            contentColor = MaterialTheme.colorScheme.background,
+            containerColor = extra.onPlayer,
+            contentColor = extra.player,
         ),
     ) {
         Icon(
@@ -711,8 +734,6 @@ private fun RowScope.BarPlayer(player: AudioPlayerState) {
         )
     }
     val total = maxOf(player.durationMs, 1L)
-    val ink = MaterialTheme.colorScheme.onBackground
-    val rest = MaterialTheme.colorScheme.outlineVariant
     PlayerTime(player.positionMs)
     Slider(
         value = player.positionMs.toFloat().coerceIn(0f, total.toFloat()),
@@ -720,11 +741,11 @@ private fun RowScope.BarPlayer(player: AudioPlayerState) {
         valueRange = 0f..total.toFloat(),
         enabled = !player.error,
         modifier = Modifier.weight(1f).height(40.dp),
-        thumb = { Box(Modifier.size(16.dp).clip(CircleShape).background(ink)) },
+        thumb = { Box(Modifier.size(16.dp).clip(CircleShape).background(extra.onPlayer)) },
         track = {
             val done = (player.positionMs.toFloat() / total).coerceIn(0f, 1f)
-            Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(rest)) {
-                Box(Modifier.fillMaxWidth(done).height(4.dp).background(ink))
+            Box(Modifier.fillMaxWidth().height(4.dp).clip(CircleShape).background(extra.onPlayer.copy(alpha = 0.25f))) {
+                Box(Modifier.fillMaxWidth(done).height(4.dp).background(extra.recording))
             }
         },
     )
@@ -736,7 +757,7 @@ private fun PlayerTime(ms: Long) {
     Text(
         formatClock(ms),
         style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        color = TriferTheme.extra.onPlayerVariant,
         maxLines = 1,
         softWrap = false,
         modifier = Modifier.padding(horizontal = 8.dp),
@@ -799,10 +820,22 @@ private fun SummaryTab(
 
 @Composable
 private fun StatCard(label: String, value: String, modifier: Modifier = Modifier) {
-    Surface(shape = RoundedCornerShape(18.dp), color = MaterialTheme.colorScheme.surfaceVariant, contentColor = MaterialTheme.colorScheme.onSurface, modifier = modifier) {
-        Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
-            Text(value, style = MaterialTheme.typography.titleMedium, maxLines = 1)
-            Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        shadowElevation = 2.dp,
+        modifier = modifier,
+    ) {
+        Column(Modifier.padding(horizontal = 14.dp, vertical = 16.dp)) {
+            Text(value, style = MaterialTheme.typography.titleLarge.copy(fontSize = 21.sp), maxLines = 1)
+            Text(
+                label,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                modifier = Modifier.padding(top = 3.dp),
+            )
         }
     }
 }
@@ -810,12 +843,12 @@ private fun StatCard(label: String, value: String, modifier: Modifier = Modifier
 @Composable
 private fun SummaryCard(content: @Composable ColumnScope.() -> Unit) {
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(24.dp),
         color = MaterialTheme.colorScheme.surface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        shadowElevation = 2.dp,
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
+        Column(Modifier.padding(17.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
     }
 }
 
@@ -833,12 +866,13 @@ private fun SegmentRow(
     onSpeaker: () -> Unit,
 ) {
     Surface(
-        shape = RoundedCornerShape(18.dp),
-        color = if (highlighted) MaterialTheme.colorScheme.outlineVariant else MaterialTheme.colorScheme.surfaceVariant,
+        shape = RoundedCornerShape(24.dp),
+        color = if (highlighted) TriferTheme.extra.recordingContainer else MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).clickable(onClick = onSeek),
+        shadowElevation = 2.dp,
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).clickable(onClick = onSeek),
     ) {
-        Column(Modifier.padding(start = 14.dp, end = 4.dp, bottom = 12.dp)) {
+        Column(Modifier.padding(start = 16.dp, end = 6.dp, top = 8.dp, bottom = 16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                     if (speaker != null) {
@@ -846,7 +880,7 @@ private fun SegmentRow(
                             Modifier.weight(1f, fill = false).clip(RoundedCornerShape(8.dp)).clickable(onClick = onSpeaker).padding(vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Box(Modifier.size(8.dp).clip(CircleShape).background(recColor((s.speaker ?: 0).toLong())))
+                            Box(Modifier.size(9.dp).clip(CircleShape).background(recColor((s.speaker ?: 0).toLong())))
                             Spacer(Modifier.width(6.dp))
                             Text(speaker, style = MaterialTheme.typography.labelLarge, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
@@ -884,7 +918,7 @@ private fun RefineCard(
     model: String = "medium",
     onModelChange: (String) -> Unit = {},
 ) {
-    AppCard(container = MaterialTheme.colorScheme.surfaceVariant) {
+    AppCard() {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.refine_title), style = MaterialTheme.typography.titleSmall)
             Text(
@@ -894,24 +928,14 @@ private fun RefineCard(
             )
             // Notula 0.2.8: pilihan model sebagai tombol bersegmen selebar sama. Yang dipilih terisi gelap (terang di
             // mode gelap) dengan satu tanda centang; yang tidak dipilih polos. Status unduhan dibaca dari tombol di bawah.
-            val choices = listOf(
-                "medium" to R.string.settings_refine_medium,
-                "turbo" to R.string.settings_refine_turbo,
+            SegOptions(
+                options = listOf(
+                    "medium" to stringResource(R.string.settings_refine_medium),
+                    "turbo" to stringResource(R.string.settings_refine_turbo),
+                ),
+                selected = model,
+                onSelect = onModelChange,
             )
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                choices.forEachIndexed { i, (id, label) ->
-                    SegmentedButton(
-                        selected = model == id,
-                        onClick = { onModelChange(id) },
-                        shape = SegmentedButtonDefaults.itemShape(index = i, count = choices.size),
-                        colors = SegmentedButtonDefaults.colors(
-                            activeContainerColor = MaterialTheme.colorScheme.onBackground,
-                            activeContentColor = MaterialTheme.colorScheme.background,
-                            inactiveContainerColor = MaterialTheme.colorScheme.surface,
-                        ),
-                    ) { Text(stringResource(label), maxLines = 1) }
-                }
-            }
             Text(
                 stringResource(if (model == "turbo") R.string.refine_model_hint_slow else R.string.refine_model_hint_fast),
                 style = MaterialTheme.typography.bodySmall,
@@ -1012,7 +1036,7 @@ private fun DetailHeader(rec: Recording) {
                         JobKind.TRANSCRIBE -> stringResource(R.string.status_transcribing)
                         null -> statusText(rec.status)
                     },
-                    container = if (alert) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.outlineVariant,
+                    container = if (alert) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surface,
                     content = if (alert) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurface,
                 )
             }

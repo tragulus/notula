@@ -73,8 +73,15 @@ import java.util.Locale
 fun FieldNoteRow(note: FieldNote, onSeek: () -> Unit, onDelete: () -> Unit) {
     val context = LocalContext.current
     val kind = runCatching { FieldKind.valueOf(note.kind) }.getOrNull()
+    androidx.compose.material3.Surface(
+        shape = RoundedCornerShape(20.dp),
+        color = MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        shadowElevation = 2.dp,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+        modifier = Modifier.fillMaxWidth().padding(start = 15.dp, end = 4.dp, top = 13.dp, bottom = 13.dp),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalAlignment = Alignment.Top,
     ) {
@@ -95,8 +102,8 @@ fun FieldNoteRow(note: FieldNote, onSeek: () -> Unit, onDelete: () -> Unit) {
                         },
                     ),
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(16.dp),
+                    tint = com.nousfercorp.triferNoter.ui.theme.TriferTheme.extra.recording,
+                    modifier = Modifier.size(18.dp),
                 )
                 Text(
                     stringResource(
@@ -120,7 +127,7 @@ fun FieldNoteRow(note: FieldNote, onSeek: () -> Unit, onDelete: () -> Unit) {
                             bitmap = it.asImageBitmap(),
                             contentDescription = null,
                             contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp).clip(RoundedCornerShape(12.dp)),
+                            modifier = Modifier.fillMaxWidth().heightIn(max = 220.dp).clip(RoundedCornerShape(16.dp)),
                         )
                     }
                 }
@@ -150,6 +157,7 @@ fun FieldNoteRow(note: FieldNote, onSeek: () -> Unit, onDelete: () -> Unit) {
             )
         }
     }
+    }
 }
 
 /** Alat di tab Transkrip yang membuka kartu sendiri. */
@@ -176,21 +184,25 @@ fun DetailToolRow(
     }
 }
 
-/** Kapsul kecil berikon, bergaris tepi supaya beda dari kartu transkrip; gelap saat [selected] (kartunya sedang terbuka). */
+/** Chip alat varian C: putih berbayang halus; tinta saat [selected] (kartunya sedang terbuka). */
 @Composable
 fun ToolChip(icon: Int, label: String, selected: Boolean = false, onClick: () -> Unit) {
     val ink = if (selected) MaterialTheme.colorScheme.background else MaterialTheme.colorScheme.onSurface
-    Row(
-        Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(50))
-            .background(if (selected) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.surface)
-            .border(1.dp, if (selected) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.outline, RoundedCornerShape(50))
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 14.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    androidx.compose.material3.Surface(
+        shape = RoundedCornerShape(50),
+        color = if (selected) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.surface,
+        shadowElevation = 2.dp,
+        modifier = Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(50))
+            .clickable(role = Role.Button, onClick = onClick),
     ) {
-        Icon(painterResource(icon), contentDescription = null, tint = ink, modifier = Modifier.size(17.dp))
-        Text(label, style = MaterialTheme.typography.labelLarge, color = ink, maxLines = 1, softWrap = false)
+        Row(
+            Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
+        ) {
+            Icon(painterResource(icon), contentDescription = null, tint = ink, modifier = Modifier.size(17.dp))
+            Text(label, style = MaterialTheme.typography.labelLarge, color = ink, maxLines = 1, softWrap = false)
+        }
     }
 }
 
@@ -203,7 +215,7 @@ fun SpeakerCard(
     onDownload: () -> Unit,
     onRun: () -> Unit,
 ) {
-    AppCard(container = MaterialTheme.colorScheme.surfaceVariant) {
+    AppCard() {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.speakers_title), style = MaterialTheme.typography.titleSmall)
             Text(
@@ -273,20 +285,34 @@ fun ExportDialog(hasPhotos: Boolean, busy: Boolean, onDismiss: () -> Unit, onExp
         onDismissRequest = onDismiss,
         title = { Text(stringResource(R.string.export_title)) },
         text = {
-            Column {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 options.forEach { (f, label) ->
+                    val isSelected = format == f
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth().clickable { format = f },
+                        modifier = Modifier.fillMaxWidth()
+                            .clip(RoundedCornerShape(20.dp))
+                            .background(
+                                if (isSelected) MaterialTheme.colorScheme.surfaceVariant
+                                else MaterialTheme.colorScheme.surface,
+                            )
+                            .border(
+                                if (isSelected) 1.5.dp else 1.dp,
+                                if (isSelected) MaterialTheme.colorScheme.onBackground
+                                else MaterialTheme.colorScheme.outlineVariant,
+                                RoundedCornerShape(20.dp),
+                            )
+                            .clickable { format = f }
+                            .padding(horizontal = 10.dp, vertical = 6.dp),
                     ) {
-                        RadioButton(selected = format == f, onClick = { format = f })
+                        RadioButton(selected = isSelected, onClick = { format = f })
                         Text(stringResource(label), style = MaterialTheme.typography.bodyMedium)
                     }
                 }
                 if (format == ExportFormat.DOCX || format == ExportFormat.PDF) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier.fillMaxWidth().clickable { transcript = !transcript }.padding(top = 8.dp),
+                        modifier = Modifier.fillMaxWidth().clickable { transcript = !transcript }.padding(top = 4.dp),
                     ) {
                         Checkbox(checked = transcript, onCheckedChange = { transcript = it })
                         Text(stringResource(R.string.export_with_transcript), style = MaterialTheme.typography.bodyMedium)
@@ -337,6 +363,7 @@ fun MeetingNotesForm(
                 onValueChange = { onChange(it); dirty = true },
                 label = { Text(stringResource(label)) },
                 minLines = lines,
+                shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth(),
             )
         }
@@ -352,7 +379,7 @@ fun MeetingNotesForm(
             modifier = Modifier.padding(top = 6.dp),
         )
         items.forEachIndexed { i, a ->
-            AppCard(container = MaterialTheme.colorScheme.surfaceVariant) {
+            AppCard() {
                 Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("${i + 1}.", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))

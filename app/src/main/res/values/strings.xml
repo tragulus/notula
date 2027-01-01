@@ -504,4 +504,21 @@
     <string name="keep_save">Simpan</string>
     <string name="keep_discard">Buang</string>
     <string name="keep_discarded">Dipindah ke Sampah</string>
+    <string name="settings_subtitle">Transkripsi, model, dan penyimpanan</string>
+    <string name="settings_section_transcription">Transkripsi</string>
+    <string name="settings_live_engine">Mesin transkrip live</string>
+    <string name="settings_live_engine_sub">TinyASR ringan dan bahasanya bisa otomatis. Sherpa mesin lama, bahasanya mengikuti model yang terpasang.</string>
+    <string name="settings_tiny_language">Bahasa</string>
+    <string name="settings_tiny_auto">Otomatis</string>
+    <string name="settings_tiny_auto_sub">Bahasa dideteksi dari ucapan pertama di awal rekaman, lalu dikunci selama rekaman berjalan.</string>
+    <string name="settings_tiny_manual_sub">Model bahasa baru diunduh dari server saat bahasa itu dipilih, sesudahnya offline.</string>
+    <string name="settings_lang_id">Indonesia</string>
+    <string name="settings_lang_ms">Melayu</string>
+    <string name="settings_lang_en">Inggris</string>
+    <string name="settings_lang_downloaded">Terunduh · ±%1$s</string>
+    <string name="settings_lang_same_package">Terunduh · paket yang sama dengan Indonesia</string>
+    <string name="settings_lang_not_downloaded">Belum terunduh · ±%1$s, diunduh saat dipilih</string>
+    <string name="settings_lang_downloading">Mengunduh model bahasa terpilih…</string>
+    <string name="settings_lang_auto_ready">Paket Indonesia dan Inggris sudah terunduh.</string>
+    <string name="settings_lang_auto_pending">Paket yang belum ada diunduh saat Otomatis dipilih/dipakai.</string>
 </resources>

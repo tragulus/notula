@@ -85,7 +85,7 @@ fun AppDrawer(
             // Kapsul utama "Semua berkas" dengan keterangan jumlah dan durasi.
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp))
-                    .background(if (allSelected) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
+                    .background(if (allSelected) MaterialTheme.colorScheme.surface else Color.Transparent)
                     .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(26.dp))
                     .clickable(onClick = onAll).padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -167,7 +167,7 @@ private fun ChildRow(title: String, subtitle: String?, selected: Boolean, last: 
         }
         Row(
             Modifier.weight(1f).fillMaxHeight().padding(vertical = 3.dp).clip(RoundedCornerShape(18.dp))
-                .background(if (selected) MaterialTheme.colorScheme.surfaceVariant else Color.Transparent)
+                .background(if (selected) MaterialTheme.colorScheme.surface else Color.Transparent)
                 .clickable(onClick = onClick).padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -184,9 +184,9 @@ private fun ChildRow(title: String, subtitle: String?, selected: Boolean, last: 
     }
 }
 
-/** Warna aksen tiap rekaman (palet yang sama dengan Notula Mac). */
+/** Warna aksen tiap rekaman: tint pastel mockup varian C (hijau, biru, pasir, ungu) + dua padanan hangat. */
 private val palette = listOf(
-    Color(0xFF5B9BE0), Color(0xFF4FB38A), Color(0xFFE0A84F), Color(0xFFB07CD8), Color(0xFFE07A6B), Color(0xFF6BB7C9),
+    Color(0xFF5C6B4C), Color(0xFF4E6178), Color(0xFF7D6540), Color(0xFF6B5570), Color(0xFF8A5A44), Color(0xFF4C6B62),
 )
 
 fun recColor(id: Long): Color = palette[Math.floorMod(id, palette.size.toLong()).toInt()]

@@ -81,11 +81,16 @@ fun JobsScreen(
                 }
             } else {
                 items(jobs.entries.toList(), key = { it.key }) { (id, job) ->
+                    androidx.compose.material3.Surface(
+                        shape = RoundedCornerShape(24.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        shadowElevation = 2.dp,
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
+                            .clickable { onOpenRecording(id) },
+                    ) {
                     Column(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
-                            .background(MaterialTheme.colorScheme.surfaceVariant)
-                            .clickable { onOpenRecording(id) }
-                            .padding(start = 18.dp, end = 8.dp, top = 14.dp, bottom = 10.dp),
+                        Modifier.padding(start = 18.dp, end = 8.dp, top = 14.dp, bottom = 10.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
                         Text(
@@ -112,6 +117,7 @@ fun JobsScreen(
                             TextButton(onClick = { onCancel(id, job.kind) }) { Text(stringResource(R.string.import_cancel)) }
                         }
                         AppProgress(job.fraction, Modifier.padding(end = 10.dp))
+                    }
                     }
                 }
                 item(key = "mode") {

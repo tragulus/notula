@@ -26,6 +26,10 @@ data class ExtraColors(
     val processing: Color,
     val processingContainer: Color,
     val onProcessingContainer: Color,
+    /** Kartu pemutar melayang (Detail): tinta di terang, terangkat di gelap. */
+    val player: Color,
+    val onPlayer: Color,
+    val onPlayerVariant: Color,
 )
 
 private val LightExtra = ExtraColors(
@@ -39,6 +43,9 @@ private val LightExtra = ExtraColors(
     processing = TriferProcessingLight,
     processingContainer = TriferProcessingContainerLight,
     onProcessingContainer = TriferOnProcessingContainerLight,
+    player = TriferPlayerLight,
+    onPlayer = TriferOnPlayerLight,
+    onPlayerVariant = TriferOnPlayerVariantLight,
 )
 
 private val DarkExtra = ExtraColors(
@@ -52,6 +59,9 @@ private val DarkExtra = ExtraColors(
     processing = TriferProcessingDark,
     processingContainer = TriferProcessingContainerDark,
     onProcessingContainer = TriferOnProcessingContainerDark,
+    player = TriferPlayerDark,
+    onPlayer = TriferOnPlayerDark,
+    onPlayerVariant = TriferOnPlayerVariantDark,
 )
 
 private val LightColorScheme = lightColorScheme(
@@ -71,11 +81,11 @@ private val LightColorScheme = lightColorScheme(
     onSurfaceVariant = TriferOnSurfaceVariantLight,
     // Wadah turunan (dialog, menu, kartu). Tanpa ini Material memakai warna bawaannya yang keunguan.
     surfaceTint = TriferSurfaceLight,
-    surfaceContainerLowest = TriferBackgroundLight,
-    surfaceContainerLow = TriferSurfaceVariantLight,
+    surfaceContainerLowest = TriferSurfaceLight,
+    surfaceContainerLow = TriferSurfaceLight,
     surfaceContainer = TriferSurfaceLight,
     surfaceContainerHigh = TriferSurfaceLight,
-    surfaceContainerHighest = TriferOutlineVariantLight,
+    surfaceContainerHighest = TriferSurfaceLight,
     outline = TriferOutlineLight,
     outlineVariant = TriferOutlineVariantLight,
     error = TriferErrorLight,
@@ -101,11 +111,11 @@ private val DarkColorScheme = darkColorScheme(
     onSurfaceVariant = TriferOnSurfaceVariantDark,
     // Wadah turunan (dialog, menu, kartu). Tanpa ini Material memakai warna bawaannya yang keunguan.
     surfaceTint = TriferSurfaceDark,
-    surfaceContainerLowest = TriferBackgroundDark,
-    surfaceContainerLow = TriferSurfaceVariantDark,
+    surfaceContainerLowest = TriferSurfaceDark,
+    surfaceContainerLow = TriferSurfaceDark,
     surfaceContainer = TriferSurfaceDark,
     surfaceContainerHigh = TriferSurfaceDark,
-    surfaceContainerHighest = TriferOutlineVariantDark,
+    surfaceContainerHighest = TriferSurfaceDark,
     outline = TriferOutlineDark,
     outlineVariant = TriferOutlineVariantDark,
     error = TriferErrorDark,
@@ -114,12 +124,12 @@ private val DarkColorScheme = darkColorScheme(
     onErrorContainer = TriferOnErrorContainerDark,
 )
 
-/** Bentuk Notula: sudut lembut seperlunya; tombol utama dibuat pil (membulat penuh) di layar masing-masing. */
+/** Bentuk varian C "Kartu lembut": kartu radius 24, tombol alat/radio 20, ikon rekaman 16, sheet/pemutar 28. */
 private val TriferShapes = Shapes(
-    extraSmall = RoundedCornerShape(6.dp),
-    small = RoundedCornerShape(10.dp),
-    medium = RoundedCornerShape(14.dp),
-    large = RoundedCornerShape(20.dp),
+    extraSmall = RoundedCornerShape(10.dp),
+    small = RoundedCornerShape(16.dp),
+    medium = RoundedCornerShape(20.dp),
+    large = RoundedCornerShape(24.dp),
     extraLarge = RoundedCornerShape(28.dp),
 )
 
