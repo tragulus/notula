@@ -123,7 +123,11 @@ fun RecordScreen(
         if (recId > 0) app.container.database.segmentDao().observeByRecording(recId)
         else kotlinx.coroutines.flow.flowOf(emptyList())
     }.collectAsState(initial = emptyList())
-    val lines = if (saved.size >= state.liveLines.size) saved.map { it.text } else state.liveLines
+    // Jeda sebentar tidak membuat baris baru, sama seperti di layar Detail.
+    val lines = remember(saved, if (saved.isEmpty()) state.liveLines else null) {
+        if (saved.isEmpty()) state.liveLines
+        else com.nousfercorp.triferNoter.export.TranscriptParagraphs.merge(saved).map { it.text }
+    }
     RecordContent(
         state = state,
         lines = lines,
@@ -349,9 +353,9 @@ private fun LiveTranscriptCard(state: RecState, lines: List<String>, modifier: M
     val hasPartial = state.livePartial.isNotEmpty()
     val total = lines.size + if (hasPartial) 1 else 0
 
-    // Selalu gulir ke teks terbaru.
-    LaunchedEffect(total, state.livePartial) {
-        if (total > 0) listState.scrollToItem(total - 1)
+    // Selalu gulir ke teks terbaru; sampai ujung bawahnya, karena satu paragraf bisa lebih tinggi dari kartu.
+    LaunchedEffect(total, lines.lastOrNull(), state.livePartial) {
+        if (total > 0) listState.scrollToItem(total - 1, Int.MAX_VALUE)
     }
 
     Surface(

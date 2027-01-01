@@ -29,7 +29,7 @@ class AiExportBuilderTest {
         assertTrue(t.contains("notulis"))
         assertTrue(t.contains("Judul: Rapat"))
         assertTrue(t.contains("--- TRANSKRIP ---"))
-        assertTrue(t.contains("Halo semua.\nKita mulai."))
+        assertTrue(t.contains("Halo semua. Kita mulai."))
         assertTrue(t.indexOf("notulis") < t.indexOf("Judul:"))
     }
 

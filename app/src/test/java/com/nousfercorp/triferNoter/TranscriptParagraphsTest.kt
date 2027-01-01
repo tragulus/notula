@@ -30,14 +30,16 @@ class TranscriptParagraphsTest {
         assertEquals(0L to 20_000L, merged[0].startMs to merged[0].endMs)
     }
 
+    /** Sebelum Kenali pembicara: teks mengalir, hanya hening panjang yang memisah. */
     @Test
-    fun `tanpa label hanya kalimat terputus yang disambung`() {
+    fun `tanpa label hanya hening panjang yang memotong`() {
         assertEquals(
-            listOf("jadi kita bisa menghitung ulang.", "Setuju.", "lalu", "besok"),
+            listOf("Ini cukup kuat. Jadi waktu kita… menghitung ulang. Hasilnya lima.", "Baik, lanjut", "besok"),
             texts(
-                seg(0, 3, "jadi kita bisa…", null), seg(5, 8, "menghitung ulang.", null), seg(9, 10, "Setuju.", null),
-                seg(11, 12, "lalu", null), seg(30, 31, "besok", null),
-            ).map { it.replace("…", "") },
+                seg(0, 3, "Ini cukup kuat.", null), seg(5, 7, "Jadi waktu kita…", null),
+                seg(12, 14, "menghitung ulang.", null), seg(17, 19, "Hasilnya lima.", null),
+                seg(23, 25, "Baik, lanjut", null), seg(31, 32, "besok", null),
+            ),
         )
     }
 

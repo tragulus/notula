@@ -47,7 +47,8 @@ class TranscriptParagraph(val parts: List<Segment>) {
  * segmen berurutan disambung lagi selama sidik suaranya (label pembicara) sama. Data di basis data tidak diubah, jadi
  * transkrip lama ikut rapi dan waktu tiap kalimat tetap ada untuk pemutar.
  *
- * Sebelum pembicara dikenali tidak ada bukti suara siapa, jadi hanya kalimat yang terputus yang disambung.
+ * Sebelum pembicara dikenali, teks tetap mengalir: hanya hening yang cukup panjang yang membuat paragraf baru.
+ * Segmen aslinya tidak ikut digabung, supaya Kenali pembicara masih bisa memisahkan dua suara di satu paragraf.
  */
 object TranscriptParagraphs {
     /** Sesudah selama ini paragraf ditutup di akhir kalimat berikutnya, supaya cap waktu tetap rapat. */
@@ -56,8 +57,11 @@ object TranscriptParagraphs {
     /** Batas keras untuk teks tanpa tanda baca. */
     const val HARD_MS = 90_000L
 
-    /** Tanpa label pembicara: jeda terpanjang yang masih dianggap kalimat yang sama. */
-    const val UNLABELED_GAP_MS = 5_000L
+    /** Tanpa label pembicara: hening terpanjang sesudah kalimat selesai yang belum membuat paragraf baru. */
+    const val UNLABELED_GAP_MS = 3_000L
+
+    /** Sama, tetapi di tengah kalimat yang belum selesai (orang berpikir sebentar). */
+    const val UNLABELED_MID_GAP_MS = 5_000L
 
     private val SENTENCE_END = Regex("[.?!…][\"”»’')\\]]*$")
     private val TRAILING_OFF = Regex("(…|\\.\\.\\.)[\"”»’')\\]]*$")
@@ -87,6 +91,7 @@ object TranscriptParagraphs {
         val length = next.endMs - cur.first().startMs
         if (length > HARD_MS || ended && length > SOFT_MS) return false
         if (next.speaker != null) return true
-        return (!ended || TRAILING_OFF.containsMatchIn(text)) && next.startMs - last.endMs <= UNLABELED_GAP_MS
+        val finished = ended && !TRAILING_OFF.containsMatchIn(text)
+        return next.startMs - last.endMs <= if (finished) UNLABELED_GAP_MS else UNLABELED_MID_GAP_MS
     }
 }
