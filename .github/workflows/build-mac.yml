@@ -1,6 +1,6 @@
 name: Build Mac
 
-# Notula Mac M1: membangun aplikasi desktop (Compose Desktop) di runner macOS Apple Silicon (macos-15;
+# Notula Mac M1: membangun aplikasi desktop (Compose Desktop) di runner macOS Apple Silicon (macos-26;
 # citra macos-14 sudah tidak didukung GitHub),
 # menjalankan uji unit :core, memaketkan DMG dengan jpackage, lalu tanda tangan ad-hoc
 # (tanpa akun Apple Developer) agar bisa dijalankan di Apple Silicon.
@@ -17,7 +17,31 @@ name: Build Mac
 on:
   push:
     branches: [main, master]
+    paths:
+      - 'desktop/**'
+      - 'core/**'
+      - 'third_party/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle.properties'
+      - 'app/src/main/java/**'
+      - 'app/src/main/cpp/**'
+      - 'app/src/main/res/drawable/**'
+      - 'gradle/**'
+      - '.github/workflows/build-mac.yml'
   pull_request:
+    paths:
+      - 'desktop/**'
+      - 'core/**'
+      - 'third_party/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle.properties'
+      - 'app/src/main/java/**'
+      - 'app/src/main/cpp/**'
+      - 'app/src/main/res/drawable/**'
+      - 'gradle/**'
+      - '.github/workflows/build-mac.yml'
   workflow_dispatch:
   workflow_call:
     inputs:
@@ -34,10 +58,11 @@ env:
   WHISPER_TAG: v1.9.5
   SHERPA_VER: v1.13.8
   LLAMA_TAG: b12939
+  MACOSX_DEPLOYMENT_TARGET: "12.0"
 
 jobs:
   build-mac-dmg:
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 60
     steps:
       - name: Checkout
@@ -109,7 +134,7 @@ jobs:
             -o desktop/resources/macos-arm64/notula-ai desktop/native-ai/notula_ai.swift
           chmod +x desktop/resources/macos-arm64/notula-ai
           otool -L desktop/resources/macos-arm64/notula-ai
-          # Runner macOS 15 tidak punya FoundationModels: harus menjawab "tidak: …", bukan gagal dimuat.
+          # Runner macOS 26: SDK memuat FoundationModels; di macOS lama harus menjawab "tidak: …", bukan gagal dimuat.
           desktop/resources/macos-arm64/notula-ai status
 
       - name: Unit test :core
@@ -184,7 +209,7 @@ jobs:
           name: notula-mac-dmg
           path: dist/*.dmg
           if-no-files-found: error
-          retention-days: 30
+          retention-days: 7
 
       - name: Unggah DMG ke rilis
         if: inputs.release_tag != ''
