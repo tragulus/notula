@@ -3,6 +3,8 @@
 //   notula_bench requant ASAL TUJUAN q8_0|q5_0|q4_0   memakai kode yang sama dengan aplikasi (requant.cpp)
 //   notula_bench speed   MODEL UTAS AUDIO_CTX FLASH [ULANG]   waktu encoder dan per token decoder
 //   notula_bench wav     MODEL UTAS FLASH MARGIN BERKAS.wav...  transkripsi seperti Rapikan, keluaran TSV
+//                        (BAHASA=en|ms: bahasa selain Indonesia)
+//   notula_bench bahasa  MODEL UTAS BERKAS.wav...   peluang id/ms/en per klip (deteksi bahasa mode Otomatis)
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -173,7 +175,8 @@ static int wav(int argc, char **argv) {
         guard.pcm = pcm.data();
         guard.n = (int) pcm.size();
         // TANPA_PENJAGA=1: perilaku bawaan whisper.cpp (Notula <= 0.3.2)
-        const whisper_full_params p = notula_whisper_params(atoi(argv[3]), ac, getenv("TANPA_PENJAGA") ? nullptr : &guard);
+        whisper_full_params p = notula_whisper_params(atoi(argv[3]), ac, getenv("TANPA_PENJAGA") ? nullptr : &guard);
+        if (const char *lang = getenv("BAHASA")) p.language = lang;  // bawaan: id
         if (whisper_full(ctx, p, pcm.data(), (int) pcm.size()) != 0) return 3;
         const double ms = now_ms() - t0;
         std::string text;
@@ -197,6 +200,21 @@ static int wav(int argc, char **argv) {
     return 0;
 }
 
+static int bahasa(int argc, char **argv) {
+    whisper_context *ctx = load(argv[2], false);
+    if (!ctx) return 1;
+    for (int i = 4; i < argc; i++) {
+        std::vector<float> pcm;
+        if (!read_wav(argv[i], pcm)) return 2;
+        const double t0 = now_ms();
+        const auto p = notula_language_probs(ctx, pcm.data(), (int) pcm.size(), atoi(argv[3]), {"id", "ms", "en"});
+        if (p.size() != 3) return 3;
+        printf("%s\tid=%.3f\tms=%.3f\ten=%.3f\t%.0f ms\n", argv[i], p[0], p[1], p[2], now_ms() - t0);
+    }
+    whisper_free(ctx);
+    return 0;
+}
+
 int main(int argc, char **argv) {
     const std::string cmd = argc > 1 ? argv[1] : "";
     if (cmd == "synth" && argc == 4) return synth(argv[2], !strcmp(argv[3], "turbo"));
@@ -211,6 +229,7 @@ int main(int argc, char **argv) {
     }
     if (cmd == "speed" && argc >= 6)
         return speed(argv[2], atoi(argv[3]), atoi(argv[4]), atoi(argv[5]) != 0, argc > 6 ? atoi(argv[6]) : 2);
+    if (cmd == "bahasa" && argc >= 5) return bahasa(argc, argv);
     if (cmd == "wav" && argc >= 7) return wav(argc, argv);
     fprintf(stderr, "lihat komentar di awal notula_bench.cpp\n");
     return 64;

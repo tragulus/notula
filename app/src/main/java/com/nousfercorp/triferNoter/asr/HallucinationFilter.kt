@@ -10,6 +10,7 @@ object HallucinationFilter {
         Regex("""\bterima\s+kasih\s+(telah|sudah)\s+(menonton|mendengarkan|melihat)(\s+video(\s+ini)?)?\b[.!,]?""", RegexOption.IGNORE_CASE),
         Regex("""\bsampai\s+jumpa\s+(di|pada|lagi\s+di)\s+(video|episode|channel|vidio)[^.!?]*[.!?]?""", RegexOption.IGNORE_CASE),
         Regex("""\b(jangan\s+lupa|silakan|silahkan)\s+(untuk\s+)?(like|subscribe|berlangganan|subscribe)[^.!?]*[.!?]?""", RegexOption.IGNORE_CASE),
+        Regex("""\b(thank\s+you|thanks)(\s+(so|very)\s+much)?\s+for\s+watching\b[^.!?]*[.!?]?""", RegexOption.IGNORE_CASE),
         // Kredit subtitle selalu di akhir; buang sampai akhir teks (nama situs memuat titik).
         Regex("""\b(subtitle|subtitles)\s+(by|oleh)\b.*$""", RegexOption.IGNORE_CASE),
         Regex("""\bamara\.org\b""", RegexOption.IGNORE_CASE),

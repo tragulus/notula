@@ -36,15 +36,20 @@ class WhisperEngine(modelPath: String, private val threads: Int = 4) : AutoClose
 
     /**
      * Transkripsi potongan audio PCM float 16 kHz (idealnya ≤ 30 dtk). [audioCtx] 0 = penuh; nilai lebih kecil
-     * mempercepat potongan pendek tanpa menurunkan akurasi (lihat docs/benchmark.md).
+     * mempercepat potongan pendek tanpa menurunkan akurasi (lihat docs/benchmark.md). [language] = kode bahasa Whisper.
      */
     fun transcribe(
         samples: FloatArray, n: Int, audioCtx: Int = 0, prompt: String = "", threads: Int = this.threads,
+        language: String = "id",
     ): List<WhisperSegment> {
         // Notula 0.2.14: jumlah utas boleh berbeda per panggilan (dipilih ThreadTuner).
-        val lines = nativeTranscribe(ptr, samples, n, threads, audioCtx, prompt) ?: return emptyList()
+        val lines = nativeTranscribe(ptr, samples, n, threads, audioCtx, prompt, language) ?: return emptyList()
         return lines.mapNotNull(::parse)
     }
+
+    /** Peluang tiap bahasa di [ids] untuk ucapan di [samples] (≤ 30 dtk), urutannya sama; null bila gagal. */
+    fun languageProbs(samples: FloatArray, n: Int, ids: List<String>): FloatArray? =
+        nativeLanguageProbs(ptr, samples, n, threads, ids.toTypedArray())
 
     /** Minta pemrosesan berjalan dihentikan secepatnya. */
     fun abort() = nativeAbort(true)
@@ -74,8 +79,11 @@ class WhisperEngine(modelPath: String, private val threads: Int = 4) : AutoClose
     private external fun nativeFree(ptr: Long)
     private external fun nativeAbort(abort: Boolean)
     private external fun nativeTranscribe(
-        ptr: Long, samples: FloatArray, nSamples: Int, threads: Int, audioCtx: Int, prompt: String,
+        ptr: Long, samples: FloatArray, nSamples: Int, threads: Int, audioCtx: Int, prompt: String, language: String,
     ): Array<String>?
+    private external fun nativeLanguageProbs(
+        ptr: Long, samples: FloatArray, nSamples: Int, threads: Int, ids: Array<String>,
+    ): FloatArray?
 }
 
 

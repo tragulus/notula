@@ -60,14 +60,16 @@ Java_com_nousfercorp_triferNoter_asr_WhisperEngine_nativeAbort(JNIEnv *, jobject
 JNIEXPORT jobjectArray JNICALL
 Java_com_nousfercorp_triferNoter_asr_WhisperEngine_nativeTranscribe(
         JNIEnv *env, jobject, jlong ptr, jfloatArray samples, jint nSamples, jint threads,
-        jint audioCtx, jstring prompt) {
+        jint audioCtx, jstring prompt, jstring language) {
     auto *ctx = reinterpret_cast<whisper_context *>(ptr);
     if (ctx == nullptr) return nullptr;
 
     const std::string promptStr = to_std(env, prompt);
+    const std::string lang = to_std(env, language);
 
     NotulaTailGuard guard;
     whisper_full_params p = notula_whisper_params(threads, audioCtx, &guard);
+    if (whisper_lang_id(lang.c_str()) >= 0) p.language = lang.c_str();
     if (!promptStr.empty()) p.initial_prompt = promptStr.c_str();
     p.abort_callback = abort_cb;
     p.abort_callback_user_data = nullptr;
@@ -98,6 +100,27 @@ Java_com_nousfercorp_triferNoter_asr_WhisperEngine_nativeTranscribe(
         env->SetObjectArrayElement(out, k, js);
         env->DeleteLocalRef(js);
     }
+    return out;
+}
+
+/** Peluang tiap bahasa di [ids] untuk satu potongan audio (<= 30 detik), urutannya sama. null bila gagal. */
+JNIEXPORT jfloatArray JNICALL
+Java_com_nousfercorp_triferNoter_asr_WhisperEngine_nativeLanguageProbs(
+        JNIEnv *env, jobject, jlong ptr, jfloatArray samples, jint nSamples, jint threads, jobjectArray ids) {
+    auto *ctx = reinterpret_cast<whisper_context *>(ptr);
+    if (ctx == nullptr) return nullptr;
+    std::vector<std::string> langs;
+    for (jsize i = 0; i < env->GetArrayLength(ids); i++) {
+        auto s = static_cast<jstring>(env->GetObjectArrayElement(ids, i));
+        langs.push_back(to_std(env, s));
+        env->DeleteLocalRef(s);
+    }
+    jfloat *data = env->GetFloatArrayElements(samples, nullptr);
+    const std::vector<float> probs = notula_language_probs(ctx, data, nSamples, threads, langs);
+    env->ReleaseFloatArrayElements(samples, data, JNI_ABORT);
+    if (probs.empty()) return nullptr;
+    jfloatArray out = env->NewFloatArray((jsize) probs.size());
+    env->SetFloatArrayRegion(out, 0, (jsize) probs.size(), probs.data());
     return out;
 }
 

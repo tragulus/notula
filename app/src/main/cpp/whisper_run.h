@@ -77,6 +77,20 @@ inline whisper_full_params notula_whisper_params(int threads, int audio_ctx, Not
     return p;
 }
 
+// Peluang tiap bahasa di `ids` untuk ucapan di `pcm` (<= 30 dtk), satu kali encoder. Kosong bila gagal.
+inline std::vector<float> notula_language_probs(whisper_context *ctx, const float *pcm, int n, int threads,
+                                                const std::vector<std::string> &ids) {
+    if (!whisper_is_multilingual(ctx) || whisper_pcm_to_mel(ctx, pcm, n, threads) != 0) return {};
+    std::vector<float> all(whisper_lang_max_id() + 1, 0.f);
+    if (whisper_lang_auto_detect(ctx, 0, threads, all.data()) < 0) return {};
+    std::vector<float> out;
+    for (const auto &id : ids) {
+        const int i = whisper_lang_id(id.c_str());
+        out.push_back(i < 0 ? 0.f : all[i]);
+    }
+    return out;
+}
+
 // Model turbo dengan jendela encoder pendek kadang menutup potongan dengan mengulang kalimat yang baru ditulisnya, dalam
 // sisa waktu yang mustahil (mis. 14 kata dalam 1,2 dtk). true bila segmen `idx` adalah pengulangan seperti itu:
 // >= 80% katanya sudah ada di satu segmen sebelumnya DAN lebih cepat dari 4,5 kata/dtk. Kalimat yang memang diucapkan

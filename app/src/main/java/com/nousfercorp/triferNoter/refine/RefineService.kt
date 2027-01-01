@@ -23,6 +23,7 @@ import com.nousfercorp.triferNoter.MainActivity
 import com.nousfercorp.triferNoter.NoterApp
 import com.nousfercorp.triferNoter.R
 import com.nousfercorp.triferNoter.asr.ChunkPlanner
+import com.nousfercorp.triferNoter.asr.ChunkRange
 import com.nousfercorp.triferNoter.asr.HallucinationFilter
 import com.nousfercorp.triferNoter.asr.TinyAsrEngine
 import com.nousfercorp.triferNoter.asr.TinyCatalog
@@ -303,8 +304,10 @@ class RefineService : Service() {
             Log.i(TAG, "mode petunjuk=$mode, segmen live=${liveSpans.size}")
 
             val fresh = ArrayList<Segment>()
+            language = whisperLanguage(audio, whisper, chunks, mask, id, lastProgressAt)
+            val ckptKey = RefineLanguage.checkpointKey(RefineExtra.encode(null, range), language)
             // Notula 0.2.11: lanjutkan dari titik simpan bila proses sebelumnya terputus.
-            val startChunk = loadCheckpoint(id, chunks.size, fresh, RefineExtra.encode(null, range))
+            val startChunk = loadCheckpoint(id, chunks.size, fresh, ckptKey)
             if (startChunk > 0) {
                 Log.i(TAG, "lanjut dari potongan $startChunk/${chunks.size}, ${fresh.size} segmen tersimpan")
                 ImportController.set(id, startChunk.toFloat() / chunks.size, JobKind.REFINE)
@@ -313,7 +316,7 @@ class RefineService : Service() {
             val wall = SpeedMeter()
             var lastSave = SystemClock.elapsedRealtime()
             var lastLog = SystemClock.elapsedRealtime()
-            ProcessLog.log("rapikan", "id=$id ${chunks.size} potongan, mulai dari ${startChunk}, mode=$mode")
+            ProcessLog.log("rapikan", "id=$id ${chunks.size} potongan, mulai dari ${startChunk}, mode=$mode, bahasa=$language")
             RandomAccessFile(audio, "r").use { raf ->
                 for ((i, c) in chunks.withIndex()) {
                     if (i < startChunk) continue
@@ -333,7 +336,7 @@ class RefineService : Service() {
                         while (fresh.size > keep) fresh.removeAt(fresh.lastIndex)
                         if (WorkPower.recordingActive) {
                             withContext(Dispatchers.IO) {
-                                saveCheckpoint(id, chunks.size, i, fresh, RefineExtra.encode(null, range))
+                                saveCheckpoint(id, chunks.size, i, fresh, ckptKey)
                                 // Model Rapikan (±0,9 GB) ikut dilepas: log HP nyata mencatat memori kritis saat model
                                 // live dan Rapikan sama-sama dimuat. Memuatnya lagi hanya beberapa detik.
                                 synchronized(yieldLock) { engine = null }
@@ -406,7 +409,7 @@ class RefineService : Service() {
                     }
                     if (SystemClock.elapsedRealtime() - lastSave >= CHECKPOINT_EVERY_MS) {
                         lastSave = SystemClock.elapsedRealtime()
-                        withContext(Dispatchers.IO) { saveCheckpoint(id, chunks.size, i + 1, fresh, RefineExtra.encode(null, range)) }
+                        withContext(Dispatchers.IO) { saveCheckpoint(id, chunks.size, i + 1, fresh, ckptKey) }
                     }
                     val now = System.nanoTime() / 1_000_000
                     if (now - lastNotify >= 1_000) {
@@ -750,6 +753,39 @@ class RefineService : Service() {
         return fallback
     }
 
+    /**
+     * Bahasa untuk Whisper: mengikuti pilihan bahasa di Pengaturan. Otomatis = Whisper sendiri mendengar beberapa
+     * potongan di sepanjang rekaman (RefineLanguage), jadi tidak butuh model tambahan dan tetap offline.
+     */
+    private suspend fun whisperLanguage(
+        audio: File, whisper: WhisperEngine, chunks: List<ChunkRange>, mask: BooleanArray, id: Long, lastProgressAt: AtomicLong,
+    ): String {
+        val selection = container.settings.tinyLanguage.value
+        if (!TinyCatalog.isAuto(selection)) return TinyLanguage.fromId(selection).id
+        val fallback = TinyLanguage.fromId(container.settings.tinyLastManualLanguage).id
+        val t0 = SystemClock.elapsedRealtime()
+        val shares = ArrayList<Float>()
+        RandomAccessFile(audio, "r").use { raf ->
+            for (c in RefineLanguage.probes(chunks, mask, MIN_SPEECH_FRAMES)) {
+                if (id in cancelled) throw CancellationException("dibatalkan saat bahasa dideteksi")
+                val from = ChunkPlanner.framesToSamples(c.startFrame)
+                val n = ChunkPlanner.framesToSamples(c.endFrame) - from
+                val part = withContext(Dispatchers.IO) { readFloat(raf, from, n) }
+                val probs = withContext(whisperDispatcher) { whisper.languageProbs(part, n, RefineLanguage.PROBE_IDS) }
+                lastProgressAt.set(SystemClock.uptimeMillis())
+                RefineLanguage.englishShare(probs)?.let { shares += it }
+                if (RefineLanguage.settled(shares)) break
+            }
+        }
+        val chosen = RefineLanguage.decide(shares, fallback)
+        ProcessLog.log(
+            "rapikan",
+            "id=$id bahasa otomatis -> $chosen (peluang Inggris ${shares.joinToString { ThreadTuner.fmt(it.toDouble()) }.ifEmpty { "tidak terbaca" }}), " +
+                "${SystemClock.elapsedRealtime() - t0} ms",
+        )
+        return chosen
+    }
+
     private fun readShorts(raf: RandomAccessFile, out: ShortArray, want: Int): Int {
         val bytes = ByteArray(want * 2)
         var read = 0
@@ -764,6 +800,8 @@ class RefineService : Service() {
         return count
     }
 
+    /** Kode bahasa Whisper untuk proses yang sedang berjalan. */
+    private var language = RefineLanguage.INDONESIA
     private val yieldLock = Any()
     @Volatile private var yielded = false
 
@@ -828,7 +866,7 @@ class RefineService : Service() {
         val audioCtx = if (fullWindow) FULL_AUDIO_CTX else minOf(FULL_AUDIO_CTX, (len * 50L / 16_000).toInt() + AUDIO_CTX_MARGIN)
         val threads = tuner?.next() ?: WorkPower.heavyThreads
         val t0 = SystemClock.elapsedRealtime()
-        val segs = withContext(whisperDispatcher) { whisper.transcribe(part, len, audioCtx, prompt, threads) }
+        val segs = withContext(whisperDispatcher) { whisper.transcribe(part, len, audioCtx, prompt, threads, language) }
         if (yielded) return 0 // dihentikan di tengah; potongan ini diulang dari awal
         val procMs = SystemClock.elapsedRealtime() - t0
         val audioMs = len * 1000L / 16_000
@@ -879,7 +917,7 @@ class RefineService : Service() {
         // Notula 0.2.14: titik simpan dari bagian lain (atau seluruh rekaman) tidak dipakai untuk bagian ini.
         val savedKey = getSharedPreferences(CKPT_RANGE_PREFS, MODE_PRIVATE).getString(id.toString(), "").orEmpty()
         if (savedKey != rangeKey) {
-            ProcessLog.log("rapikan", "id=$id titik simpan untuk bagian lain, mulai dari awal bagian ini")
+            ProcessLog.log("rapikan", "id=$id titik simpan untuk bagian atau bahasa lain, mulai dari awal bagian ini")
             return 0
         }
         if (c.chunkCount != chunkCount) {

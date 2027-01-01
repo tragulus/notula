@@ -362,7 +362,7 @@
     <string name="speakers_error_stalled">the job stopped because there was no progress for %1$d minutes. Progress is saved; run it again to continue.</string>
     <string name="settings_model_whisper_turbo">Refine Most accurate: Whisper large-v3-turbo</string>
     <string name="settings_refine_model">Refine model</string>
-    <string name="settings_refine_model_sub">Fastest (TinyASR) gives a quick result that Whisper can overwrite afterwards. Fast (Whisper medium) is recommended for the final result. Most accurate (Whisper large-v3-turbo) is more accurate, but takes about twice as long. Download the chosen Whisper model below; the TinyASR model follows the language choice above.</string>
+    <string name="settings_refine_model_sub">Fastest (TinyASR) gives a quick result that Whisper can overwrite afterwards. Fast (Whisper medium) is recommended for the final result. Most accurate (Whisper large-v3-turbo) is more accurate, but takes about twice as long. Download the chosen Whisper model below. All models follow the language choice above; on Automatic, Whisper recognizes Indonesian or English from several parts of the recording.</string>
     <string name="settings_refine_medium">Fast</string>
     <string name="settings_refine_turbo">Most accurate</string>
     <string name="settings_refine_tinyasr">Fastest</string>
