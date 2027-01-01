@@ -23,6 +23,10 @@ data class MeetingData(
     val fieldNotes: List<FieldNote>,
     val segments: List<Segment>,
     val speakerNames: List<SpeakerName>,
+    /** Entri kamus istilah pengguna untuk glosarium prompt Paket AI (boleh memuat varian salah dengar). */
+    val glossaryTerms: List<String> = emptyList(),
+    /** Nama peserta dari profil suara dan label pembicara yang sudah diganti nama, untuk prompt Paket AI. */
+    val participantNames: List<String> = emptyList(),
 ) {
     fun speakerName(speaker: Int?): String? =
         speaker?.let { s -> speakerNames.firstOrNull { it.speaker == s }?.name ?: "Pembicara ${s + 1}" }

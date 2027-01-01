@@ -130,6 +130,12 @@ class NotulaRepository(private val db: AppDatabase) {
             fieldNotes = db.fieldNoteDao().getAll(id),
             segments = db.segmentDao().getAll(id),
             speakerNames = db.speakerDao().getNames(id),
+            glossaryTerms = db.termDao().getAll().map { t ->
+                val variants = t.variants.lines().map { it.trim() }.filter { it.isNotEmpty() }
+                if (variants.isEmpty()) t.term else "${t.term} (salah dengar: ${variants.joinToString(", ")})"
+            },
+            participantNames = (db.speakerDao().getProfiles().map { it.name } +
+                db.speakerDao().getNames(id).map { it.name }).distinct(),
         )
     }
 

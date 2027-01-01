@@ -48,6 +48,9 @@ class DetailViewModel(
     private val _suggestion = MutableStateFlow<GlossarySuggestion?>(null)
     val suggestion: StateFlow<GlossarySuggestion?> = _suggestion.asStateFlow()
 
+    /** Data ekspor lengkap dari repository, termasuk kamus istilah dan nama peserta untuk Paket AI. */
+    suspend fun exportData() = notula.meetingData(id)
+
     fun editSegment(segmentId: Long, text: String) {
         val before = segments.value.firstOrNull { it.id == segmentId }?.text
         viewModelScope.launch { repo.editSegment(segmentId, text) }

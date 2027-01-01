@@ -738,9 +738,12 @@ fun DetailScreen(
             onDismiss = { if (!exporting) exportOpen = false },
             onExport = { format, withTranscript ->
                 exporting = true
-                val data = MeetingData(current, note, actions, fieldNotes, segments, speakerNames)
                 scope.launch {
-                    val result = runCatching { Exporter.export(context, data, format, withTranscript) }
+                    val result = runCatching {
+                        val data = viewModel.exportData()
+                            ?: MeetingData(current, note, actions, fieldNotes, segments, speakerNames)
+                        Exporter.export(context, data, format, withTranscript)
+                    }
                     exporting = false
                     exportOpen = false
                     result.onSuccess { Sharing.share(context, it, Exporter.mime(format), it.name) }
