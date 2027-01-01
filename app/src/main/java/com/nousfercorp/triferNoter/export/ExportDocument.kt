@@ -106,7 +106,7 @@ object ExportDocument {
         if (includeTranscript && d.segments.isNotEmpty()) {
             out += Block.Heading("Lampiran: Transkrip")
             out += Block.Paragraph("Transkrip dibuat otomatis dari rekaman suara dan mungkin memuat salah dengar.", muted = true)
-            for (s in d.segments.filter { it.text.isNotBlank() }) {
+            for (s in TranscriptParagraphs.merge(d.segments)) {
                 val who = d.speakerName(s.speaker)?.let { "$it: " }.orEmpty()
                 out += Block.Paragraph("[${formatClock(s.startMs)}] $who${s.text.trim()}")
             }

@@ -60,7 +60,7 @@ object AiPackage {
 
             append("# Transkrip\n\n")
             append("Transkrip dibuat otomatis; nama orang dan istilah bisa salah dengar.\n\n")
-            for (s in d.segments.filter { it.text.isNotBlank() }) {
+            for (s in TranscriptParagraphs.merge(d.segments)) {
                 append('[').append(formatClock(s.startMs)).append("] ")
                 d.speakerName(s.speaker)?.let { append(it).append(": ") }
                 append(s.text.trim()).append('\n')

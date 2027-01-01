@@ -66,6 +66,8 @@ class RecordingService : Service() {
 
     private var recordingId = 0L
     private var transcriber: LiveTranscriber? = null
+    /** Teks live rekaman ini ditulis TinyASR (bukan sherpa-onnx). */
+    private var liveIsTiny = false
     private var wakeLock: PowerManager.WakeLock? = null
     private var focusRequest: AudioFocusRequest? = null
     @Volatile private var elapsedMs = 0L
@@ -159,6 +161,7 @@ class RecordingService : Service() {
             val container = (application as NoterApp).container
             val store = container.modelStore
             val useTiny = container.settings.liveEngine.value == "tinyasr"
+            liveIsTiny = useTiny
             if (useTiny || store.isInstalled()) {
                 val selection = container.settings.tinyLanguage.value
                 val auto = useTiny && com.nousfercorp.triferNoter.asr.TinyCatalog.isAuto(selection)
@@ -297,6 +300,11 @@ class RecordingService : Service() {
                 val complete = live.finish()
                 transcriber = null
                 // 0.3.4: tidak dilanjutkan bila pengguna memilih Buang.
+                // Penanda sumber yang sama dengan impor, supaya kartu Rapikan tahu transkrip ini sudah dari TinyASR.
+                if (liveIsTiny && db.segmentDao().getAll(id).isNotEmpty()) {
+                    getSharedPreferences(com.nousfercorp.triferNoter.refine.RefineService.SOURCE_PREFS, MODE_PRIVATE).edit()
+                        .putString(id.toString(), com.nousfercorp.triferNoter.refine.RefineService.ENGINE_TINYASR).apply()
+                }
                 needContinue = !complete && duration > 0 && !db.trashDao().contains(id)
             }
             if (id > 0) {

@@ -346,8 +346,8 @@ class MainActivity : ComponentActivity() {
                             onRecordClick = ::recordClick,
                             whisperState = whisperState,
                             onDownloadWhisper = { container.appScope.launch { activeWhisper.download() } },
-                            onRefine = {
-                                RefineService.enqueue(this@MainActivity, id, engine = refineModel)
+                            onRefine = { model ->
+                                RefineService.enqueue(this@MainActivity, id, engine = model)
                                 offerProcessMode = true
                             },
                             onSendToAi = { navController.navigate("$ROUTE_SEND/$id") },
@@ -363,8 +363,9 @@ class MainActivity : ComponentActivity() {
                             refineModel = refineModel,
                             onRefineModelChange = container.settings::setRefineModel,
                             onContinueTranscript = { ImportService.continueTranscript(this@MainActivity, id) },
-                            onRefineRange = { r ->
-                                RefineService.enqueue(this@MainActivity, id, range = r, engine = refineModel)
+                            refineLanguage = tinyLanguage,
+                            onRefineRange = { r, model ->
+                                RefineService.enqueue(this@MainActivity, id, range = r, engine = model)
                                 offerProcessMode = true
                             },
                         )

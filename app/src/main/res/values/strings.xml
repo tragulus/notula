@@ -100,7 +100,12 @@
     <!-- Rapikan (Whisper) -->
     <string name="refine_title">Rapikan dengan Whisper</string>
     <string name="refine_body">Memproses ulang audio dengan Whisper untuk hasil lebih akurat, lengkap dengan tanda baca dan huruf kapital. Transkrip live diganti dengan hasilnya. Audio tidak keluar dari HP.</string>
-    <string name="refine_estimate">Perkiraan ±%1$d menit. Sebaiknya sambil mengisi daya.</string>
+    <string name="refine_row_time">±%1$s</string>
+    <string name="refine_row_medium">Disarankan untuk hasil akhir</string>
+    <string name="refine_row_turbo">Lebih akurat, HP lebih panas</string>
+    <string name="refine_row_tinyasr">Hasil cepat untuk dibaca dulu</string>
+    <string name="refine_row_tinyasr_used">Sudah dipakai untuk transkrip ini</string>
+    <string name="refine_language_note">Bahasa: %1$s. Sebaiknya sambil mengisi daya.</string>
     <string name="refine_start">Rapikan sekarang</string>
     <string name="refine_model_needed">Butuh model Whisper (±820 MB, diunduh sekali, butuh internet).</string>
     <string name="refine_model_download">Unduh model Whisper</string>
@@ -401,9 +406,6 @@
     <string name="job_keep_open">Selama proses berjalan dan Kerani terbuka, layar dibiarkan menyala agar HP tidak menghentikannya. Untuk meninggalkan HP, pakai Mode proses (layar gelap). Bila HP tetap menghentikan Kerani, proses dilanjutkan dari titik terakhir saat Kerani dibuka lagi.</string>
     <string name="job_paused_recording">Dijeda selama merekam, dilanjutkan sesudahnya</string>
     <string name="job_waiting_other">Menunggu proses lain selesai</string>
-    <string name="refine_model_hint_fast">Whisper medium. Disarankan: akurat dan cukup cepat.</string>
-    <string name="refine_model_hint_slow">Whisper large-v3-turbo. Lebih teliti, sekitar 2 kali lebih lama daripada Cepat.</string>
-    <string name="refine_model_hint_tinyasr">TinyASR. Hasil cepat untuk dibaca dulu; jalankan Whisper sesudahnya untuk hasil akhir.</string>
     <string name="refine_tiny_downloading">Mengunduh model TinyASR…</string>
     <string name="refine_error_tiny_model">Model TinyASR tidak bisa disiapkan: %1$s</string>
     <string name="detail_transcript_source_tinyasr">Transkrip hasil cepat TinyASR — jalankan Rapikan Whisper untuk hasil akhir.</string>
@@ -439,7 +441,6 @@
     <string name="transcript_continue_text">Transkripsi berhenti di %1$d%%. Sisanya bisa dilanjutkan dari titik itu.</string>
     <string name="transcript_continue_button">Lanjutkan transkripsi</string>
     <string name="process_mode_hold_hint">Tahan layar 2 detik untuk keluar</string>
-    <string name="refine_estimate_measured">Perkiraan ±%1$s (kecepatan terukur di HP ini). Sebaiknya sambil mengisi daya.</string>
     <string name="refine_part_button">Rapikan sebagian</string>
     <string name="refine_part_title">Rapikan sebagian</string>
     <string name="refine_part_text">Pilih bagian rekaman yang dirapikan. Bagian lain tidak berubah.</string>

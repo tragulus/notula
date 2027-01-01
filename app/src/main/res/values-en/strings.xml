@@ -93,7 +93,12 @@
     <string name="status_transcribing">Transcribing</string>
     <string name="refine_title">Refine with Whisper</string>
     <string name="refine_body">Processes the audio again with Whisper for a more accurate result, with punctuation and capital letters. The live transcript is replaced with the result. Audio never leaves the phone.</string>
-    <string name="refine_estimate">About ±%1$d minutes. Best done while charging.</string>
+    <string name="refine_row_time">±%1$s</string>
+    <string name="refine_row_medium">Recommended for the final result</string>
+    <string name="refine_row_turbo">More accurate, phone gets hotter</string>
+    <string name="refine_row_tinyasr">Quick result to read first</string>
+    <string name="refine_row_tinyasr_used">Already used for this transcript</string>
+    <string name="refine_language_note">Language: %1$s. Best done while charging.</string>
     <string name="refine_start">Refine now</string>
     <string name="refine_model_needed">Needs the Whisper model (±820 MB, downloaded once, needs internet).</string>
     <string name="refine_model_download">Download Whisper model</string>
@@ -369,9 +374,6 @@
     <string name="job_keep_open">While a job runs and Kerani is open, the screen stays on so the phone does not stop it. To leave the phone, use Process mode (dark screen). If the phone still stops Kerani, the job resumes from the last point when Kerani opens again.</string>
     <string name="job_paused_recording">Paused while recording, continues afterwards</string>
     <string name="job_waiting_other">Waiting for another job to finish</string>
-    <string name="refine_model_hint_fast">Whisper medium. Recommended: accurate and fast enough.</string>
-    <string name="refine_model_hint_slow">Whisper large-v3-turbo. More accurate, takes about twice as long as Fast.</string>
-    <string name="refine_model_hint_tinyasr">TinyASR. A quick result to read first; run Whisper afterwards for the final result.</string>
     <string name="refine_tiny_downloading">Downloading the TinyASR model…</string>
     <string name="refine_error_tiny_model">The TinyASR model could not be prepared: %1$s</string>
     <string name="detail_transcript_source_tinyasr">Quick TinyASR transcript — run Whisper Refine for the final result.</string>
@@ -404,7 +406,6 @@
     <string name="transcript_continue_text">Transcription stopped at %1$d%%. The rest can continue from that point.</string>
     <string name="transcript_continue_button">Continue transcription</string>
     <string name="process_mode_hold_hint">Hold the screen for 2 seconds to exit</string>
-    <string name="refine_estimate_measured">About ±%1$s (speed measured on this phone). Best done while charging.</string>
     <string name="refine_part_button">Refine part</string>
     <string name="refine_part_title">Refine part</string>
     <string name="refine_part_text">Pick the part of the recording to refine. The other parts stay the same.</string>

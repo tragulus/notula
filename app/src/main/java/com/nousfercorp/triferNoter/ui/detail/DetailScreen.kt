@@ -6,6 +6,17 @@ import kotlinx.coroutines.delay
 import com.nousfercorp.triferNoter.importer.Jobs
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import com.nousfercorp.triferNoter.export.TranscriptParagraphs
+import com.nousfercorp.triferNoter.export.TranscriptParagraph
+import androidx.compose.ui.text.TextLayoutResult
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.shape.CircleShape
@@ -55,6 +66,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.RangeSlider
+import com.nousfercorp.triferNoter.refine.RefineChoice
 import com.nousfercorp.triferNoter.refine.RefineRange
 import com.nousfercorp.triferNoter.refine.RefineSpeed
 import androidx.compose.material3.Surface
@@ -120,7 +132,6 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.ui.unit.sp
-import com.nousfercorp.triferNoter.ui.components.SegOptions
 import com.nousfercorp.triferNoter.ui.theme.TriferTheme
 import androidx.compose.material3.HorizontalDivider
 
@@ -138,7 +149,8 @@ fun DetailScreen(
     onBack: () -> Unit,
     whisperState: ModelState,
     onDownloadWhisper: () -> Unit,
-    onRefine: () -> Unit,
+    /** Argumen: model yang dijalankan, bisa berbeda dari Pengaturan (RefineChoice). */
+    onRefine: (String) -> Unit,
     onSendToAi: () -> Unit,
     modifier: Modifier = Modifier,
     initialSeekMs: Long = -1L,
@@ -150,7 +162,8 @@ fun DetailScreen(
     refineModel: String = "medium",
     onRefineModelChange: (String) -> Unit = {},
     onContinueTranscript: () -> Unit = {},
-    onRefineRange: (RefineRange) -> Unit = {},
+    onRefineRange: (RefineRange, String) -> Unit = { _, _ -> },
+    refineLanguage: String = "id",
     onOpenDrawer: () -> Unit = {},
     onRecordClick: () -> Unit = {},
 ) {
@@ -163,7 +176,7 @@ fun DetailScreen(
     val speakerNames by viewModel.speakerNames.collectAsState()
     val suggestion by viewModel.suggestion.collectAsState()
     var confirmDelete by remember { mutableStateOf(false) }
-    var editing by remember { mutableStateOf<Segment?>(null) }
+    var editing by remember { mutableStateOf<TranscriptParagraph?>(null) }
     var renaming by remember { mutableStateOf<Int?>(null) }
     var exportOpen by remember { mutableStateOf(false) }
     var exporting by remember { mutableStateOf(false) }
@@ -255,17 +268,20 @@ fun DetailScreen(
         )
 
         // Linimasa Sumber: segmen transkrip dan catatan lapangan diurutkan menurut menit.
-        val timeline = remember(segments, fieldNotes) {
-            (segments.map { it.startMs to (it as Any) } + fieldNotes.map { it.timeMs to (it as Any) })
+        // Segmen berurutan dari suara yang sama tampil sebagai satu paragraf; jeda bicara tidak memotong baris.
+        val paragraphs = remember(segments) { TranscriptParagraphs.group(segments) }
+        val timeline = remember(paragraphs, fieldNotes) {
+            (paragraphs.map { it.merged.startMs to (it as Any) } + fieldNotes.map { it.timeMs to (it as Any) })
                 .sortedBy { it.first }
                 .map { it.second }
         }
-        val transcriptSource = remember(current.id, segments.size) {
+        val transcriptSource = remember(current.id, segments.size, current.status, importing) {
             context.getSharedPreferences(
                 com.nousfercorp.triferNoter.refine.RefineService.SOURCE_PREFS,
                 android.content.Context.MODE_PRIVATE,
             ).getString(current.id.toString(), null)
         }
+        val refineWith = RefineChoice.effective(refineModel, transcriptSource)
         val job = importProgress[current.id]
         val canContinue = job == null && current.audioPath != null &&
             (current.status == RecordingStatus.TERHENTI.name || current.status == RecordingStatus.GAGAL.name)
@@ -300,20 +316,20 @@ fun DetailScreen(
         }
 
         // Hasil pencarian dalam rekaman: kemunculan kata/frasa pada segmen transkrip rekaman ini.
-        val searchHits = remember(segments, searchQuery, searchOpen) {
+        val searchHits = remember(paragraphs, searchQuery, searchOpen) {
             if (searchOpen && searchQuery.isNotBlank()) {
-                TranscriptSearch.find(segments.map { it.text }, searchQuery)
+                TranscriptSearch.find(paragraphs.map { it.merged.text }, searchQuery)
             } else {
                 emptyList()
             }
         }
-        val hitsBySegment = remember(searchHits, segments) {
-            searchHits.groupBy { segments[it.segmentIndex].id }
+        val hitsBySegment = remember(searchHits, paragraphs) {
+            searchHits.groupBy { it.segmentIndex }.mapKeys { (i, _) -> paragraphs.getOrNull(i)?.merged?.id }
         }
         fun scrollToHit(index: Int) {
             val hit = searchHits.getOrNull(index) ?: return
-            val segId = segments[hit.segmentIndex].id
-            val idx = timeline.indexOfFirst { it is Segment && it.id == segId }
+            val target = paragraphs.getOrNull(hit.segmentIndex) ?: return
+            val idx = timeline.indexOf(target)
             if (idx >= 0) scope.launch { listState.animateScrollToItem(headerItems + idx, -tabsHeight) }
         }
         fun stepHit(delta: Int) {
@@ -333,7 +349,7 @@ fun DetailScreen(
             if (!seekDone && initialSeekMs >= 0 && timeline.isNotEmpty()) {
                 seekDone = true
                 player.seekTo(initialSeekMs)
-                val idx = timeline.indexOfFirst { it is Segment && it.startMs >= initialSeekMs }.coerceAtLeast(0)
+                val idx = timeline.indexOfLast { it is TranscriptParagraph && it.merged.startMs <= initialSeekMs }.coerceAtLeast(0)
                 listState.scrollToItem(headerItems + idx, -tabsHeight)
             }
         }
@@ -546,7 +562,7 @@ fun DetailScreen(
                 }
                 if (showTool) {
                     item(key = "tool") {
-                        val startRefine = { openTool = null; onRefine() }
+                        val startRefine = { openTool = null; onRefine(refineWith) }
                         when (openTool) {
                             DetailTool.SPEAKERS -> SpeakerCard(
                                 state = speakerModelState,
@@ -561,10 +577,13 @@ fun DetailScreen(
                                 hasAudio = current.audioPath != null,
                                 hasTranscript = segments.isNotEmpty(),
                                 // Notula 0.3.2: Rapikan juga bisa dipilih di HP dari kartu ini, tidak selalu ke komputer.
-                                onRefineHere = startRefine.takeIf { canRefine && WhisperSupport.isSupported && whisperState is ModelState.Ready },
+                                onRefineHere = startRefine.takeIf {
+                                    canRefine && (refineWith == RefineChoice.TINYASR || WhisperSupport.isSupported && whisperState is ModelState.Ready)
+                                },
                                 refineHereHint = when {
-                                    !WhisperSupport.isSupported -> stringResource(R.string.sync_refine_here_unsupported)
+                                    refineWith != RefineChoice.TINYASR && !WhisperSupport.isSupported -> stringResource(R.string.sync_refine_here_unsupported)
                                     !canRefine -> stringResource(R.string.sync_refine_here_busy)
+                                    refineWith == RefineChoice.TINYASR -> null
                                     whisperState !is ModelState.Ready -> stringResource(R.string.sync_refine_here_need_model)
                                     else -> null
                                 },
@@ -575,9 +594,11 @@ fun DetailScreen(
                                     durationMs = current.durationMs,
                                     onDownload = onDownloadWhisper,
                                     onRefine = startRefine,
-                                    onRefineRange = { openTool = null; onRefineRange(it) },
-                                    model = refineModel,
+                                    onRefineRange = { openTool = null; onRefineRange(it, refineWith) },
+                                    model = refineWith,
                                     onModelChange = onRefineModelChange,
+                                    source = transcriptSource,
+                                    language = refineLanguage,
                                 )
                             } else {
                                 AppCard() {
@@ -632,18 +653,19 @@ fun DetailScreen(
                         )
                     }
                 } else {
-                    items(timeline, key = { if (it is Segment) "s${it.id}" else "f${(it as FieldNote).id}" }) { entry ->
+                    items(timeline, key = { if (it is TranscriptParagraph) "s${it.merged.id}" else "f${(it as FieldNote).id}" }) { entry ->
                         when (entry) {
-                            is Segment -> SegmentRow(
-                                s = entry,
-                                speaker = speakerLabel(entry.speaker),
-                                highlighted = if (player.isPlaying) entry.id == playingId
-                                else initialSeekMs >= 0 && entry.startMs <= initialSeekMs && initialSeekMs < entry.endMs,
-                                onSeek = { player.playFrom(entry.startMs) },
-                                searchHits = hitsBySegment[entry.id].orEmpty(),
-                                activeHit = searchHits.getOrNull(activeHit)?.takeIf { segments[it.segmentIndex].id == entry.id },
+                            is TranscriptParagraph -> SegmentRow(
+                                p = entry,
+                                speaker = speakerLabel(entry.merged.speaker),
+                                playingId = playingId.takeIf { player.isPlaying && entry.parts.any { p -> p.id == it } },
+                                highlighted = !player.isPlaying && initialSeekMs >= 0 &&
+                                    entry.merged.startMs <= initialSeekMs && initialSeekMs < entry.merged.endMs,
+                                onSeek = { player.playFrom(it) },
+                                searchHits = hitsBySegment[entry.merged.id].orEmpty(),
+                                activeHit = searchHits.getOrNull(activeHit)?.takeIf { paragraphs.getOrNull(it.segmentIndex) === entry },
                                 onEdit = { editing = entry },
-                                onSpeaker = { entry.speaker?.let { renaming = it } },
+                                onSpeaker = { entry.merged.speaker?.let { renaming = it } },
                             )
                             is FieldNote -> FieldNoteRow(
                                 note = entry,
@@ -681,8 +703,8 @@ fun DetailScreen(
         }
     }
 
-    editing?.let { seg ->
-        var draft by remember(seg.id) { mutableStateOf(seg.text) }
+    editing?.let { para ->
+        var draft by remember(para) { mutableStateOf(para.merged.text) }
         AlertDialog(
             onDismissRequest = { editing = null },
             title = { Text(stringResource(R.string.detail_edit_title)) },
@@ -692,13 +714,14 @@ fun DetailScreen(
                     onValueChange = { draft = it },
                     modifier = Modifier.fillMaxWidth(),
                     minLines = 3,
+                    maxLines = 12,
                 )
             },
             confirmButton = {
                 TextButton(
                     enabled = draft.isNotBlank(),
                     onClick = {
-                        viewModel.editSegment(seg.id, draft)
+                        viewModel.editParagraph(para, draft)
                         editing = null
                     },
                 ) { Text(stringResource(R.string.action_save)) }
@@ -1046,21 +1069,24 @@ private fun SummaryCard(content: @Composable ColumnScope.() -> Unit) {
  */
 @Composable
 private fun SegmentRow(
-    s: Segment,
+    p: TranscriptParagraph,
     speaker: String?,
+    /** Id segmen yang sedang diputar bila ada di paragraf ini; kalimat lainnya diredupkan. */
+    playingId: Long?,
     highlighted: Boolean,
-    onSeek: () -> Unit,
+    onSeek: (Long) -> Unit,
     searchHits: List<TranscriptSearch.Hit> = emptyList(),
     activeHit: TranscriptSearch.Hit? = null,
     onEdit: () -> Unit,
     onSpeaker: () -> Unit,
 ) {
+    val s = p.merged
     Surface(
         shape = RoundedCornerShape(24.dp),
-        color = if (highlighted) TriferTheme.extra.recordingContainer else MaterialTheme.colorScheme.surface,
+        color = if (highlighted || playingId != null) TriferTheme.extra.recordingContainer else MaterialTheme.colorScheme.surface,
         contentColor = MaterialTheme.colorScheme.onSurface,
         shadowElevation = 2.dp,
-        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).clickable(onClick = onSeek),
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp)).clickable { onSeek(s.startMs) },
     ) {
         Column(Modifier.padding(start = 16.dp, end = 6.dp, top = 8.dp, bottom = 16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1092,29 +1118,42 @@ private fun SegmentRow(
                     )
                 }
             }
-            if (searchHits.isEmpty()) {
-                Text(s.text, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(end = 10.dp))
-            } else {
-                val extra = TriferTheme.extra
-                val annotated = remember(s.text, searchHits, activeHit) {
-                    buildAnnotatedString {
-                        append(s.text)
-                        for (hit in searchHits) {
-                            val isActive = hit == activeHit
-                            addStyle(
-                                SpanStyle(
-                                    background = if (isActive) extra.recording else extra.recordingContainer,
-                                    color = if (isActive) extra.onRecording else extra.onRecordingContainer,
-                                    fontWeight = if (isActive) FontWeight.Bold else null,
-                                ),
-                                hit.start.coerceIn(0, s.text.length),
-                                hit.end.coerceIn(0, s.text.length),
-                            )
+            val extra = TriferTheme.extra
+            val dim = LocalContentColor.current.copy(alpha = 0.6f)
+            val annotated = remember(p, searchHits, activeHit, playingId, dim) {
+                buildAnnotatedString {
+                    append(s.text)
+                    if (playingId != null && p.parts.size > 1) {
+                        p.parts.forEachIndexed { i, part ->
+                            val end = p.offsets.getOrNull(i + 1) ?: s.text.length
+                            if (part.id != playingId) addStyle(SpanStyle(color = dim), p.offsets[i], end)
                         }
                     }
+                    for (hit in searchHits) {
+                        val isActive = hit == activeHit
+                        addStyle(
+                            SpanStyle(
+                                background = if (isActive) extra.recording else extra.recordingContainer,
+                                color = if (isActive) extra.onRecording else extra.onRecordingContainer,
+                                fontWeight = if (isActive) FontWeight.Bold else null,
+                            ),
+                            hit.start.coerceIn(0, s.text.length),
+                            hit.end.coerceIn(0, s.text.length),
+                        )
+                    }
                 }
-                Text(annotated, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(end = 10.dp))
             }
+            // Ketuk kalimat di tengah paragraf memutar dari kalimat itu, bukan dari awal paragraf.
+            var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+            val seek by rememberUpdatedState(onSeek)
+            Text(
+                annotated,
+                style = MaterialTheme.typography.bodyLarge,
+                onTextLayout = { layout = it },
+                modifier = Modifier.padding(end = 10.dp).pointerInput(p) {
+                    detectTapGestures { pos -> seek(layout?.let { p.partAt(it.getOffsetForPosition(pos)).startMs } ?: s.startMs) }
+                },
+            )
         }
     }
 }
@@ -1126,67 +1165,73 @@ private fun RefineCard(
     durationMs: Long,
     onDownload: () -> Unit,
     onRefine: () -> Unit,
-    onRefineRange: (RefineRange) -> Unit = {},
-    model: String = "medium",
-    onModelChange: (String) -> Unit = {},
+    onRefineRange: (RefineRange) -> Unit,
+    /** Model yang akan dijalankan (RefineChoice.effective). */
+    model: String,
+    onModelChange: (String) -> Unit,
+    /** Mesin asal transkrip sekarang; null bila tidak tercatat. */
+    source: String?,
+    /** Pilihan bahasa di Pengaturan: "auto", "id", "ms", "en". */
+    language: String,
 ) {
+    val ctx = LocalContext.current
     AppCard() {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.refine_title), style = MaterialTheme.typography.titleSmall)
-            Text(
-                stringResource(R.string.refine_body),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            // Notula 0.2.8: pilihan model sebagai tombol bersegmen selebar sama. Yang dipilih terisi gelap (terang di
-            // mode gelap) dengan satu tanda centang; yang tidak dipilih polos. Status unduhan dibaca dari tombol di bawah.
-            SegOptions(
-                options = listOf(
-                    "tinyasr" to stringResource(R.string.settings_refine_tinyasr),
-                    "medium" to stringResource(R.string.settings_refine_medium),
-                    "turbo" to stringResource(R.string.settings_refine_turbo),
-                ),
-                selected = model,
-                onSelect = onModelChange,
-            )
+            // Varian C (dipilih 2 Jan 2027 dari mockup): tiap model satu baris dengan perkiraan waktunya, supaya lamanya
+            // terlihat sebelum memilih. Model yang percuma untuk transkrip ini tetap tampil, redup, dengan alasannya.
+            Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                RefineChoice.MODELS.forEach { id ->
+                    val enabled = RefineChoice.available(id, source)
+                    val factor = remember(id) { RefineChoice.factor(id, RefineSpeed.get(ctx, id)) }
+                    RefineModelRow(
+                        name = stringResource(
+                            when (id) {
+                                RefineChoice.TINYASR -> R.string.settings_refine_tinyasr
+                                RefineChoice.TURBO -> R.string.settings_refine_turbo
+                                else -> R.string.settings_refine_medium
+                            },
+                        ),
+                        time = factor?.takeIf { enabled }?.let {
+                            stringResource(R.string.refine_row_time, durationText(RefineChoice.minutes(durationMs, it)))
+                        },
+                        hint = stringResource(
+                            when {
+                                !enabled -> R.string.refine_row_tinyasr_used
+                                id == RefineChoice.TINYASR -> R.string.refine_row_tinyasr
+                                id == RefineChoice.TURBO -> R.string.refine_row_turbo
+                                else -> R.string.refine_row_medium
+                            },
+                        ),
+                        selected = id == model,
+                        enabled = enabled,
+                        onClick = { onModelChange(id) },
+                    )
+                }
+            }
             Text(
                 stringResource(
-                    when (model) {
-                        "tinyasr" -> R.string.refine_model_hint_tinyasr
-                        "turbo" -> R.string.refine_model_hint_slow
-                        else -> R.string.refine_model_hint_fast
-                    },
+                    R.string.refine_language_note,
+                    stringResource(
+                        when (language) {
+                            "auto" -> R.string.settings_tiny_auto
+                            "ms" -> R.string.settings_lang_ms
+                            "en" -> R.string.settings_lang_en
+                            else -> R.string.settings_lang_id
+                        },
+                    ),
                 ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             when {
-                model == "tinyasr" || state is ModelState.Ready -> {
-                    // Notula 0.2.8: Medium dengan jendela encoder sebanding (RTF ±0,5) + pengisian celah; large-v3-turbo
-                    // q8_0 hasil buat ulang dengan jendela penuh ±2x waktu Medium (docs/benchmark.md §9).
-                    // Notula 0.2.14: kecepatan terukur di HP ini (bila sudah pernah Rapikan ≥5 menit audio) lebih jujur.
-                    val ctx = LocalContext.current
-                    val measured = remember(model) { RefineSpeed.get(ctx, model) }
-                    // TinyASR: kecepatan di HP ini belum terukur sampai Rapikan pertama selesai,
-                    // jadi tidak ada perkiraan menit yang dikarang; sesudah terukur baru tampil.
-                    val factor = measured ?: if (model == "turbo") 1.0f else 0.5f
-                    val minutes = ((durationMs / 60_000f) * factor).toInt().coerceAtLeast(1)
-                    if (model != "tinyasr" || measured != null) {
-                        Text(
-                            if (measured != null) stringResource(R.string.refine_estimate_measured, durationText(minutes))
-                            else stringResource(R.string.refine_estimate, minutes),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    if (model != "tinyasr" && !WhisperSupport.isSupported) {
-                        Text(
-                            stringResource(R.string.sync_refine_here_unsupported),
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    }
+                model != RefineChoice.TINYASR && !WhisperSupport.isSupported -> Text(
+                    stringResource(R.string.sync_refine_here_unsupported),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                model == RefineChoice.TINYASR || state is ModelState.Ready -> {
                     var pickPart by remember { mutableStateOf(false) }
-                    if (model == "tinyasr" || WhisperSupport.isSupported) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = onRefine, shape = RoundedCornerShape(50), contentPadding = PaddingValues(horizontal = 16.dp)) {
                             Text(stringResource(R.string.refine_start))
                         }
@@ -1197,7 +1242,7 @@ private fun RefineCard(
                     if (pickPart) {
                         RefinePartDialog(
                             durationMs = durationMs,
-                            factor = factor,
+                            factor = RefineChoice.factor(model, RefineSpeed.get(ctx, model)),
                             onDismiss = { pickPart = false },
                             onConfirm = {
                                 pickPart = false
@@ -1226,6 +1271,34 @@ private fun RefineCard(
                     }
                 }
             }
+        }
+    }
+}
+
+/** Satu model di kartu Rapikan: tombol radio, nama, perkiraan waktu, dan keterangan singkat. */
+@Composable
+private fun RefineModelRow(
+    name: String, time: String?, hint: String, selected: Boolean, enabled: Boolean, onClick: () -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    val strong = if (enabled) colors.onSurface else colors.onSurfaceVariant
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp))
+            .background(if (selected) colors.surfaceVariant else Color.Transparent)
+            .selectable(selected = selected, enabled = enabled, role = Role.RadioButton, onClick = onClick)
+            .padding(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Box(
+            Modifier.padding(top = 1.dp).size(20.dp)
+                .border(if (selected) 6.dp else 2.dp, if (selected) colors.onSurface else colors.outline, CircleShape),
+        )
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(name, style = MaterialTheme.typography.titleMedium, color = strong, modifier = Modifier.weight(1f))
+                if (time != null) Text(time, style = MaterialTheme.typography.titleMedium, color = strong)
+            }
+            Text(hint, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
         }
     }
 }
@@ -1334,7 +1407,8 @@ private fun durationText(minutes: Int): String =
 @Composable
 private fun RefinePartDialog(
     durationMs: Long,
-    factor: Float,
+    /** Waktu proses per menit audio; null = belum diketahui, perkiraan tidak ditampilkan. */
+    factor: Float?,
     onDismiss: () -> Unit,
     onConfirm: (RefineRange) -> Unit,
 ) {
@@ -1355,7 +1429,7 @@ private fun RefinePartDialog(
                     valueRange = 0f..totalMin.toFloat(),
                     steps = (totalMin - 1).coerceIn(0, 300),
                 )
-                Text(
+                if (factor != null) Text(
                     stringResource(R.string.refine_part_estimate, durationText(((to - from) * factor).toInt().coerceAtLeast(1))),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,

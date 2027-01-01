@@ -51,6 +51,20 @@ class RecordingRepository(private val db: AppDatabase, private val onTrashed: (L
         if (clean.isNotEmpty()) db.segmentDao().updateText(segmentId, clean)
     }
 
+    /**
+     * Simpan suntingan satu paragraf (beberapa segmen [parts]): teksnya masuk ke segmen pertama yang rentang waktunya
+     * diperluas, segmen lainnya dihapus. Tidak berbuat apa-apa bila transkrip sudah berganti sejak dialog dibuka.
+     */
+    suspend fun editParagraph(parts: List<Segment>, text: String) = db.withTransaction {
+        val clean = text.trim()
+        if (clean.isEmpty() || parts.isEmpty()) return@withTransaction
+        val dao = db.segmentDao()
+        val now = dao.getAll(parts[0].recordingId).associateBy { it.id }
+        val live = parts.map { now[it.id]?.takeIf { n -> n.text == it.text } ?: return@withTransaction }
+        dao.update(live[0].copy(text = clean, endMs = live.maxOf { it.endMs }, edited = true))
+        dao.deleteIds(live.drop(1).map { it.id })
+    }
+
     // ---------------------------------------------------------------- Sampah (0.3.4)
     fun observeTrash(): Flow<List<TrashedRecording>> = db.trashDao().observe()
 

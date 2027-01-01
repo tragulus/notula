@@ -1,6 +1,7 @@
 package com.nousfercorp.triferNoter.ai
 
 import com.nousfercorp.triferNoter.data.db.Segment
+import com.nousfercorp.triferNoter.export.TranscriptParagraphs
 import com.nousfercorp.triferNoter.util.formatClock
 import com.nousfercorp.triferNoter.util.formatDurationShort
 import java.time.Instant
@@ -63,7 +64,7 @@ object AiExportBuilder {
 
         return groups.mapIndexed { i, group ->
             val idx = i + 1
-            val lines = group.joinToString("\n") { line(it, options.withTimestamps) }
+            val lines = TranscriptParagraphs.merge(group).joinToString("\n") { line(it, options.withTimestamps) }
             val words = group.sumOf { countWords(it.text) }
             val text = when {
                 n == 1 -> buildString {

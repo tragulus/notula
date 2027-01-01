@@ -3,6 +3,7 @@ package com.nousfercorp.triferNoter.ui.detail
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.nousfercorp.triferNoter.export.TranscriptParagraph
 import com.nousfercorp.triferNoter.data.NotulaRepository
 import com.nousfercorp.triferNoter.data.RecordingRepository
 import com.nousfercorp.triferNoter.data.db.ActionItem
@@ -51,12 +52,11 @@ class DetailViewModel(
     /** Data ekspor lengkap dari repository, termasuk kamus istilah dan nama peserta untuk Paket AI. */
     suspend fun exportData() = notula.meetingData(id)
 
-    fun editSegment(segmentId: Long, text: String) {
-        val before = segments.value.firstOrNull { it.id == segmentId }?.text
-        viewModelScope.launch { repo.editSegment(segmentId, text) }
-        if (before != null) {
-            Glossary.guessCorrection(before, text)?.let { (wrong, right) -> _suggestion.value = GlossarySuggestion(wrong, right) }
-        }
+    fun editParagraph(paragraph: TranscriptParagraph, text: String) {
+        val (parts, changed) = paragraph.change(text) ?: return
+        viewModelScope.launch { repo.editParagraph(parts, changed) }
+        Glossary.guessCorrection(paragraph.merged.text, text)
+            ?.let { (wrong, right) -> _suggestion.value = GlossarySuggestion(wrong, right) }
     }
 
     fun acceptSuggestion(s: GlossarySuggestion) {
