@@ -176,14 +176,12 @@ class SpeakerService : Service() {
                     // Notula 0.2.11: lanjutkan dari jendela terakhir yang selesai bila proses sebelumnya terputus, atau dari
                     // hasil yang sudah dikerjakan sambil transkripsi (SpeakerFollower).
                     val saved = SpeakerCheckpoint.load(this@SpeakerService, id, audio)
-                    val shift = saved?.shift ?: SpeakerLabeler.shiftFor(audio)
+                    val shift = saved?.shift ?: SpeakerLabeler.WINDOW_SHIFT_RATIO
                     if (saved != null) ProcessLog.log("pembicara", "id=$id melanjutkan dari ${(saved.fraction * 100).toInt()}%")
                     labeler = SpeakerLabeler(
                         store.segmentationFile,
                         store.embeddingFile,
                         threads = WorkPower.heavyThreads,
-                        // Notula 0.2.9: rekaman panjang memakai geser jendela 0,5 (separuh jumlah potongan dan sidik
-                        // suara, ±2× lebih cepat); rekaman pendek tetap 0,25 yang lebih teliti di pergantian pembicara.
                         windowShiftRatio = shift,
                     )
                     lastProgressAt.set(SystemClock.uptimeMillis())

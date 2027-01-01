@@ -13,7 +13,7 @@ import java.io.DataOutputStream
  */
 object Checkpoints {
     const val REFINE_MAGIC = 0x4E525031 // "NRP1"
-    const val SPEAKERS_MAGIC = 0x4E535031 // "NSP1"
+    const val SPEAKERS_MAGIC = 0x4E535032 // "NSP2": sidik suara CAM++; titik simpan model lama tidak bisa dilanjutkan
     private const val MAX_UTF_CHARS = 10_000
     private const val WAV_HEADER = 44L
 

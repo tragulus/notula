@@ -268,7 +268,7 @@ class ImportService : Service() {
             if (isCancelled(id)) return
 
             // Pembicara dikenali sambil transkripsi berjalan, jadi sesudahnya tinggal sisa sebentar.
-            follower = SpeakerFollower.start(this, id, wavFile, totalSamples)
+            follower = SpeakerFollower.start(this, id, wavFile)
 
             val existing = db.segmentDao().getAll(id)
             val resumeSample = Checkpoints.transcriptResumeSample(existing.map { it.endMs }, totalSamples)

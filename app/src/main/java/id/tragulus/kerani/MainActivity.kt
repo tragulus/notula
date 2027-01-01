@@ -442,7 +442,7 @@ class MainActivity : ComponentActivity() {
                                 ),
                                 ModelEntry(
                                     title = stringResource(R.string.settings_model_speakers),
-                                    approxSize = "±45 MB",
+                                    approxSize = "±35 MB",
                                     state = speakerState,
                                     onDownload = { container.appScope.launch { container.speakerModels.download() } },
                                     onDelete = {

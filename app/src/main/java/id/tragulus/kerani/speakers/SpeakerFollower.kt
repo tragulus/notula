@@ -19,9 +19,8 @@ import kotlin.concurrent.thread
  *
  * Memakai dua utas berprioritas biasa supaya transkripsi tetap didahulukan, dan berhenti sementara selama merekam.
  */
-class SpeakerFollower(context: Context, private val id: Long, private val wav: File, totalSamples: Long) {
+class SpeakerFollower(context: Context, private val id: Long, private val wav: File) {
     private val app = context.applicationContext
-    private val shift = SpeakerLabeler.shiftFor(totalSamples)
     private val done = CompletableDeferred<Unit>()
 
     @Volatile
@@ -46,7 +45,7 @@ class SpeakerFollower(context: Context, private val id: Long, private val wav: F
         val store = (app as KeraniApp).container.speakerModels
         val saved = SpeakerCheckpoint.load(app, id, wav)
         var state = saved?.state
-        val useShift = saved?.shift ?: shift
+        val useShift = saved?.shift ?: SpeakerLabeler.WINDOW_SHIFT_RATIO
         var labeler: SpeakerLabeler? = null
         var windows = 0
         try {
@@ -70,9 +69,9 @@ class SpeakerFollower(context: Context, private val id: Long, private val wav: F
         private const val THREADS = 2
 
         /** Null bila model pembicara belum diunduh: transkripsi berjalan seperti biasa. */
-        fun start(context: Context, id: Long, wav: File, totalSamples: Long): SpeakerFollower? {
+        fun start(context: Context, id: Long, wav: File): SpeakerFollower? {
             val app = context.applicationContext as KeraniApp
-            return if (app.container.speakerModels.isInstalled()) SpeakerFollower(context, id, wav, totalSamples) else null
+            return if (app.container.speakerModels.isInstalled()) SpeakerFollower(context, id, wav) else null
         }
 
         /** Selesaikan dan tempelkan nama; dipanggil setelah transkrip jadi. Tanpa model tidak berbuat apa-apa. */

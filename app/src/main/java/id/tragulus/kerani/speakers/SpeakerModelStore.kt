@@ -12,8 +12,8 @@ import kotlinx.coroutines.withContext
 import java.io.File
 
 /**
- * Notula: model pengenal pembicara (diunduh sekali, ±45 MB): segmentasi pyannote 3.0 dan sidik suara 3D-Speaker
- * ERes2Net, keduanya dalam format sherpa-onnx.
+ * Notula: model pengenal pembicara (diunduh sekali, ±35 MB): segmentasi pyannote 3.0 dan sidik suara WeSpeaker
+ * CAM++, keduanya dalam format sherpa-onnx.
  */
 class SpeakerModelStore(context: Context) {
     val dir = File(context.filesDir, "models/speakers")
@@ -49,6 +49,7 @@ class SpeakerModelStore(context: Context) {
                 }
                 if (!part.renameTo(target)) error("Gagal menyimpan ${item.name}")
             }
+            File(dir, OLD_EMBEDDING).delete()
             _state.value = ModelState.Ready
         } catch (e: Exception) {
             _state.value = ModelState.Failed(e.message ?: e.javaClass.simpleName)
@@ -61,7 +62,9 @@ class SpeakerModelStore(context: Context) {
 
     companion object {
         const val SEGMENTATION = "pyannote-segmentation-3-0.onnx"
-        const val EMBEDDING = "3dspeaker-eres2net-base.onnx"
+        const val EMBEDDING = "wespeaker-campplus-lm.onnx"
+        /** Model lama, dihapus setelah penggantinya terpasang. */
+        private const val OLD_EMBEDDING = "3dspeaker-eres2net-base.onnx"
 
         private val ITEMS = listOf(
             Item(
@@ -72,8 +75,8 @@ class SpeakerModelStore(context: Context) {
             Item(
                 EMBEDDING,
                 "https://huggingface.co/csukuangfj/speaker-embedding-models/resolve/main/" +
-                    "3dspeaker_speech_eres2net_base_sv_zh-cn_3dspeaker_16k.onnx",
-                38_000_000L,
+                    "wespeaker_en_voxceleb_CAM++_LM.onnx",
+                29_300_000L,
             ),
         )
     }

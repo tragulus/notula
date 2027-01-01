@@ -9,7 +9,7 @@ import java.net.URL
  * Notula Mac 0.2.14: model yang diunduh saat pertama dipakai (sama dengan HP). Unduhan bisa dilanjutkan.
  * - Cepat: Whisper medium q8_0 (±823 MB), untuk Transkrip dan Rapikan cepat.
  * - Paling teliti: Whisper large-v3-turbo q5_0 (±574 MB), bawaan Rapikan di Mac (GPU membuatnya cepat).
- * - Pembicara: segmentasi pyannote 3.0 + sidik suara 3D-Speaker ERes2Net (±44 MB).
+ * - Pembicara: segmentasi pyannote 3.0 + sidik suara WeSpeaker CAM++ (±35 MB).
  * Notula Mac 0.2.15: model bahasa kecil untuk Buat catatan rapat (llama.cpp + Metal), Q4_K_M ±2,5 GB:
  * - Qwen3 4B Instruct 2507 (bawaan cadangan; kuat untuk bahasa Indonesia dan mengikuti format).
  * - Gemma 3 4B Instruct (pilihan lain).
@@ -26,12 +26,12 @@ enum class MacModel(val id: String, val label: String, val files: List<Pair<Stri
         574_041_195L, 550_000_000L,
     ),
     SPEAKERS(
-        "speakers", "Pembicara (pyannote + 3D-Speaker)",
+        "speakers", "Pembicara (pyannote + WeSpeaker)",
         listOf(
             "pyannote-segmentation-3-0.onnx" to "https://huggingface.co/csukuangfj/sherpa-onnx-pyannote-segmentation-3-0/resolve/main/model.onnx",
-            "3dspeaker-eres2net-base.onnx" to "https://huggingface.co/csukuangfj/speaker-embedding-models/resolve/main/3dspeaker_speech_eres2net_base_sv_zh-cn_3dspeaker_16k.onnx",
+            "wespeaker-campplus-lm.onnx" to "https://huggingface.co/csukuangfj/speaker-embedding-models/resolve/main/wespeaker_en_voxceleb_CAM++_LM.onnx",
         ),
-        44_000_000L, 40_000_000L,
+        35_300_000L, 34_000_000L,
     ),
     QWEN(
         "qwen3-4b", "Catatan rapat (Qwen3 4B)",

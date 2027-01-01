@@ -306,12 +306,12 @@ object Jobs {
         return true
     }
 
-    /** Kenali pembicara dengan sherpa-onnx (pyannote + 3D-Speaker), per jendela 3 menit dengan titik simpan. */
+    /** Kenali pembicara dengan sherpa-onnx (pyannote + WeSpeaker), per jendela 3 menit dengan titik simpan. */
     private fun runSpeakers(rec: Recording): Boolean {
         if (!ensureModel(rec, JobKind.SPEAKERS, MacModel.SPEAKERS)) return false
         status = JobStatus(rec.id, JobKind.SPEAKERS, tr("Memuat model pembicara…", "Loading speaker model…"), 0f)
         val ckpt = ckptFile(rec, JobKind.SPEAKERS)
-        val shift = SpeakerLabeler.shiftFor(rec.wav)
+        val shift = SpeakerLabeler.WINDOW_SHIFT_RATIO
         val resume = Checkpoints.decodeSpeakers(runCatching { ckpt.readBytes() }.getOrDefault(ByteArray(0)))
             ?.takeIf { it.wavLength == rec.wav.length() && it.shift == shift }
         resume?.let { Log.write("proses", "pembicara lanjut dari ${(it.fraction * 100).toInt()}%") }

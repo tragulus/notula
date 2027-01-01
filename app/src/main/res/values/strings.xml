@@ -368,7 +368,7 @@
     <string name="speakers_body_done">Ketuk nama pembicara untuk menggantinya. Nama bisa disimpan sebagai profil suara.</string>
     <string name="speakers_run">Kenali pembicara</string>
     <string name="speakers_rerun">Kenali ulang</string>
-    <string name="speakers_download">Unduh model pembicara (±45 MB)</string>
+    <string name="speakers_download">Unduh model pembicara (±35 MB)</string>
     <string name="speakers_progress">Mengenali pembicara… %1$d%%</string>
     <string name="speakers_notif_title">Mengenali pembicara</string>
     <string name="notif_title_percent">%1$s · %2$d%%</string>

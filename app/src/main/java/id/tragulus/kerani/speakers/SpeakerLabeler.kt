@@ -265,35 +265,33 @@ class SpeakerLabeler(
         private const val HEADER = 44L
         /** Notula 0.2.13: 10 → 3 menit, agar titik simpan lebih rapat (paling banyak ±3 menit audio diulang). */
         private const val WINDOW_SAMPLES = 3L * 60 * SAMPLE_RATE
-        /** Geser jendela segmentasi (×10 dtk). Notula 0.2.5: 0.25 (2,5 dtk), ±4× lebih sedikit potongan dari 0.1. */
-        const val WINDOW_SHIFT_RATIO = 0.25f
-        private const val LONG_SHIFT_RATIO = 0.5f
-        private const val LONG_AUDIO_SAMPLES = 20L * 60 * SAMPLE_RATE
-
-        /** Notula 0.2.9: geser jendela segmentasi menurut panjang rekaman (lihat SpeakerService). */
-        fun shiftFor(wav: File): Float = shiftFor((wav.length() - HEADER) / 2)
-
-        fun shiftFor(samples: Long): Float = if (samples > LONG_AUDIO_SAMPLES) LONG_SHIFT_RATIO else WINDOW_SHIFT_RATIO
+        /**
+         * Geser jendela segmentasi (×10 dtk). 1 = tanpa tumpang tindih: separuh kerja 0.5, dan dengan sidik suara CAM++
+         * tidak lebih sering salah orang (diukur di AMI, lihat ambang di bawah).
+         */
+        const val WINDOW_SHIFT_RATIO = 1.0f
 
         /** Satu jendela penuh sesudah [state] sudah tertulis di [wav] (dipakai saat WAV masih bertambah). */
         fun windowReady(wav: File, state: LabelerState?): Boolean =
             (wav.length() - HEADER) / 2 - (state?.offset ?: 0L) >= WINDOW_SAMPLES
         private const val MIN_SEGMENTATION_BYTES = 5_000_000L
-        private const val MIN_EMBEDDING_BYTES = 30_000_000L
+        private const val MIN_EMBEDDING_BYTES = 28_000_000L
         private const val MAX_EMBED_SAMPLES = 20 * SAMPLE_RATE
-        /**
-         * Ambang pengelompokan di dalam satu jendela. Makin besar makin sedikit pembicara. Notula 0.2.10: 0.5 (bawaan
-         * sherpa-onnx) memecah satu orang menjadi banyak label pada rapat panjang, dinaikkan ke 0.8.
+        /*
+         * Ambang di bawah disetel 2 Jan 2027 untuk WeSpeaker CAM++ pada 6 rapat AMI (4 orang, satu mikrofon jauh), lalu
+         * diuji pada 5 rapat lain: waktu bicara yang salah orang 34% → 7% dibanding ERes2Net dengan ambang lama, yang
+         * sering menyatukan beberapa orang. Ganti model berarti menyetel ulang semuanya.
          */
+        /** Ambang pengelompokan di dalam satu jendela. Makin besar makin sedikit pembicara. */
         private const val CLUSTER_THRESHOLD = 0.8f
         /** Kemiripan minimal untuk menyatukan pembicara antar jendela. */
-        private const val MERGE_THRESHOLD = 0.45f
-        /** Notula 0.2.10: kemiripan minimal untuk menyatukan pembicara global setelah semua jendela selesai. */
-        private const val REMERGE_THRESHOLD = 0.45f
-        /** Notula 0.2.10: pembicara dengan total bicara di bawah ini digabung ke pembicara utama terdekat. */
-        private const val MIN_SPEAKER_MS = 20_000L
+        private const val MERGE_THRESHOLD = 0.55f
+        /** Kemiripan minimal untuk menyatukan pembicara global setelah semua jendela selesai. */
+        private const val REMERGE_THRESHOLD = 0.65f
+        /** Pembicara dengan total bicara di bawah ini digabung ke pembicara utama terdekat. */
+        private const val MIN_SPEAKER_MS = 10_000L
         /** Kemiripan minimal untuk menamai pembicara dari profil suara. */
-        const val PROFILE_THRESHOLD = 0.6f
+        const val PROFILE_THRESHOLD = 0.65f
 
         /** Pembicara untuk rentang [startMs, endMs): yang paling banyak tumpang tindih, atau yang terdekat (≤1 dtk). */
         fun speakerFor(spans: List<SpeakerSpan>, startMs: Long, endMs: Long): Int? {

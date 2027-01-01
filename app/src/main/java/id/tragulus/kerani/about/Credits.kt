@@ -35,6 +35,13 @@ object Credits {
             licenseRaw = APACHE,
         ),
         Credit(
+            name = "WeSpeaker CAM++",
+            author = "WeSpeaker",
+            role = "Sidik suara untuk Kenali pembicara",
+            license = "Apache License 2.0",
+            licenseRaw = APACHE,
+        ),
+        Credit(
             name = "ONNX Runtime",
             author = "Microsoft",
             role = "Pustaka penjalan model di perangkat",
