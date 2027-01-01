@@ -555,6 +555,9 @@ class RefineService : Service() {
         val wall = SpeedMeter()
         var aborted = false
         var tiny: TinyAsrEngine? = null
+        // Potongan mentah file pass per kata/frasa; digabung jadi kalimat
+        // sebelum disimpan (lihat TinySentenceMerger).
+        val merger = TinySentenceMerger()
         try {
             tiny = withContext(Dispatchers.IO) { TinyAsrEngine(store, WorkPower.heavyThreads) }
             tiny.fileStart(rec.title, terms)
@@ -588,7 +591,7 @@ class RefineService : Service() {
                     if (got <= 0) break
                     withContext(whisperDispatcher) {
                         tiny.filePush(chunk, got)
-                        drainTinyPieces(tiny, id, fresh, resumeFromMs, fromMs, toMs)
+                        drainTinyPieces(tiny, id, fresh, merger, resumeFromMs, fromMs, toMs)
                     }
                     fedMs += got * 1000L / 16_000
                     lastProgressAt.set(SystemClock.uptimeMillis())
@@ -617,9 +620,11 @@ class RefineService : Service() {
             if (!aborted) {
                 withContext(whisperDispatcher) {
                     tiny.fileFinish()
-                    while (drainTinyPieces(tiny, id, fresh, resumeFromMs, fromMs, toMs) > 0) {
+                    while (drainTinyPieces(tiny, id, fresh, merger, resumeFromMs, fromMs, toMs) > 0) {
                         // kuras sampai tidak ada potongan lagi
                     }
+                    // Kalimat terakhir yang belum bertanda akhir tetap disimpan.
+                    merger.flush()?.let { fresh += it.toSegment(id, fromMs, toMs) }
                 }
                 lastProgressAt.set(SystemClock.uptimeMillis())
             }
@@ -658,9 +663,15 @@ class RefineService : Service() {
         return TinyOutcome(true, false, null)
     }
 
-    /** Kuras potongan jadi file pass ke [fresh]; mengembalikan jumlah potongan yang terlihat (termasuk duplikat). */
+    /**
+     * Kuras potongan jadi file pass, gabungkan jadi kalimat, simpan kalimat
+     * yang selesai ke [fresh]; mengembalikan jumlah potongan mentah yang
+     * terlihat (termasuk duplikat). Kalimat yang sedang digabung tinggal di
+     * [merger] dan tidak masuk titik simpan, jadi resume mengulang dari
+     * akhir kalimat terakhir tersimpan.
+     */
     private fun drainTinyPieces(
-        tiny: TinyAsrEngine, id: Long, fresh: MutableList<Segment>,
+        tiny: TinyAsrEngine, id: Long, fresh: MutableList<Segment>, merger: TinySentenceMerger,
         resumeFromMs: Long, fromMs: Long, toMs: Long,
     ): Int {
         var seen = 0
@@ -674,15 +685,19 @@ class RefineService : Service() {
                 if (TinyRefinePlan.isDuplicate(startMs, endMs, resumeFromMs) && resumeFromMs > fromMs) continue
                 val text = HallucinationFilter.clean(piece.text)
                 if (text.isBlank()) continue
-                fresh += Segment(
-                    recordingId = id,
-                    startMs = startMs.coerceIn(fromMs, toMs),
-                    endMs = endMs.coerceIn(fromMs, toMs),
-                    text = text,
-                )
+                for (sentence in merger.add(text, startMs, endMs)) {
+                    fresh += sentence.toSegment(id, fromMs, toMs)
+                }
             }
         }
     }
+
+    private fun TinySentence.toSegment(id: Long, fromMs: Long, toMs: Long) = Segment(
+        recordingId = id,
+        startMs = startMs.coerceIn(fromMs, toMs),
+        endMs = endMs.coerceIn(fromMs, toMs),
+        text = text,
+    )
 
     private fun saveTinyCheckpoint(id: Long, totalSec: Int, fromMs: Long, fresh: List<Segment>, key: String) {
         val nextSec = ((TinyRefinePlan.resumeFromMs(fresh.map { it.endMs }, fromMs) - fromMs) / 1000)

@@ -5,6 +5,7 @@ import com.nousfercorp.triferNoter.refine.RefineRange
 import com.nousfercorp.triferNoter.refine.SpeedMeter
 import com.nousfercorp.triferNoter.refine.ThreadTuner
 import com.nousfercorp.triferNoter.refine.TinyRefinePlan
+import com.nousfercorp.triferNoter.refine.TinySentenceMerger
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -126,5 +127,52 @@ class RefineTuningTest {
         // Kunci titik simpan TinyASR tidak tertukar dengan kunci Whisper lama.
         assertEquals("tinyasr|semua", TinyRefinePlan.checkpointKey("tinyasr", null))
         assertEquals("tinyasr|60000|300000", TinyRefinePlan.checkpointKey("tinyasr", RefineRange(60_000, 300_000)))
+    }
+
+    @Test
+    fun tinyPiecesMergeIntoSentences() {
+        // Bentuk nyata file pass: satu kata per potongan (789 potongan / 11 menit).
+        val m = TinySentenceMerger()
+        val done = ArrayList<com.nousfercorp.triferNoter.refine.TinySentence>()
+        done += m.add("People", 3_000, 3_300)
+        done += m.add("are", 3_300, 3_500)
+        done += m.add("wandering,", 3_500, 4_000)
+        done += m.add("could", 4_000, 4_300)
+        done += m.add("this", 4_300, 4_500)
+        done += m.add("work?", 4_500, 4_900)
+        assertEquals(1, done.size)
+        assertEquals("People are wandering, could this work?", done[0].text)
+        assertEquals(3_000L, done[0].startMs)
+        assertEquals(4_900L, done[0].endMs)
+        assertFalse(m.pending)
+    }
+
+    @Test
+    fun tinySentenceSplitsOnLongPauseAndKeepsAbbreviations() {
+        val m = TinySentenceMerger()
+        val done = ArrayList<com.nousfercorp.triferNoter.refine.TinySentence>()
+        done += m.add("Menurut", 0, 400)
+        done += m.add("Dr.", 400, 700)
+        done += m.add("Sari", 700, 1_100)
+        done += m.add("bagus", 1_100, 1_500)
+        // Jeda hening 3 detik: kalimat sebelumnya selesai walau tanpa titik.
+        done += m.add("Setuju.", 4_500, 5_000)
+        assertEquals(listOf("Menurut Dr. Sari bagus", "Setuju."), done.map { it.text })
+        assertEquals(1_500L, done[0].endMs)
+        assertEquals(4_500L, done[1].startMs)
+    }
+
+    @Test
+    fun tinySentenceCapsLongMonologueAndFlushesTail() {
+        val m = TinySentenceMerger()
+        val done = ArrayList<com.nousfercorp.triferNoter.refine.TinySentence>()
+        // Monolog 40 detik tanpa tanda akhir: terpotong di batas 30 detik.
+        for (i in 0 until 40) done += m.add("kata$i", i * 1_000L, i * 1_000L + 800)
+        assertEquals(1, done.size)
+        assertTrue(done[0].endMs - done[0].startMs <= TinySentenceMerger.MAX_MS)
+        val tail = m.flush()
+        assertNotNull(tail)
+        assertTrue(tail!!.text.startsWith("kata30"))
+        assertNull(m.flush())
     }
 }

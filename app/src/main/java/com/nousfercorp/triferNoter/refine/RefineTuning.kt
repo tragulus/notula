@@ -163,3 +163,87 @@ object TinyRefinePlan {
 
     private const val OVERLAP_TOLERANCE_MS = 500L
 }
+
+/** Satu kalimat hasil penggabungan potongan mentah file pass TinyASR. */
+data class TinySentence(val startMs: Long, val endMs: Long, val text: String)
+
+/**
+ * Penggabung potongan mentah file pass TinyASR menjadi kalimat.
+ *
+ * tinyasr_file_next mengembalikan potongan per kata/frasa sangat pendek
+ * (terukur 789 potongan untuk audio 11 menit), jadi tanpa penggabungan
+ * transkrip tampil dan diekspor satu kata per baris. Potongan digabung
+ * berurutan sampai salah satu batas tercapai:
+ * - tanda akhir kalimat (. ? ! …) pada potongan terakhir,
+ * - jeda hening antar-potongan >= [gapMs] (ganti pembicara/giliran biasanya
+ *   berjeda lebih lama dari jeda di dalam kalimat),
+ * - durasi kalimat mencapai [maxMs], supaya monolog tanpa tanda baca tetap
+ *   terpotong sebanding segmen Whisper.
+ *
+ * Hanya kalimat yang sudah selesai yang dikeluarkan [add]/[flush]; kalimat
+ * yang sedang digabung tidak pernah masuk titik simpan. Resume karena itu
+ * mengumpankan ulang dari akhir kalimat terakhir tersimpan dan kalimat
+ * perbatasan terdekode ulang utuh — tidak hilang, tidak terduplikasi.
+ * Murni Kotlin, diuji di JVM (RefineTuningTest).
+ */
+class TinySentenceMerger(
+    private val gapMs: Long = GAP_MS,
+    private val maxMs: Long = MAX_MS,
+) {
+    private var startMs = 0L
+    private var endMs = 0L
+    private val text = StringBuilder()
+
+    val pending: Boolean get() = text.isNotEmpty()
+
+    /** Umpankan satu potongan mentah; mengembalikan kalimat yang selesai karenanya (0..2). */
+    fun add(pieceText: String, pieceStartMs: Long, pieceEndMs: Long): List<TinySentence> {
+        val piece = pieceText.trim()
+        if (piece.isEmpty()) return emptyList()
+        val done = ArrayList<TinySentence>(2)
+        if (pending && (pieceStartMs - endMs >= gapMs || pieceEndMs - startMs > maxMs)) {
+            done += flush()!!
+        }
+        if (!pending) {
+            startMs = pieceStartMs
+        } else if (piece.first() !in ",.!?;:%)]}") {
+            text.append(' ')
+        }
+        text.append(piece)
+        endMs = maxOf(endMs, pieceEndMs)
+        if (endsSentence(piece)) done += flush()!!
+        return done
+    }
+
+    /** Keluarkan kalimat yang sedang digabung, atau null bila tidak ada. */
+    fun flush(): TinySentence? {
+        if (!pending) return null
+        val sentence = TinySentence(startMs, endMs, text.toString())
+        text.setLength(0)
+        startMs = 0
+        endMs = 0
+        return sentence
+    }
+
+    private fun endsSentence(piece: String): Boolean {
+        val tail = piece.trimEnd('"', '\'', ')', ']', '”', '’')
+        if (tail.isEmpty()) return false
+        val last = tail.last()
+        if (last == '?' || last == '!' || last == '…') return true
+        if (last != '.') return false
+        // Singkatan dan inisial ("Dr.", "Prof.", "A.") bukan akhir kalimat.
+        val word = tail.dropLast(1).takeLastWhile { it.isLetter() }.lowercase()
+        return word.length > 1 && word !in ABBREVIATIONS
+    }
+
+    companion object {
+        /** Jeda hening minimum yang dianggap batas kalimat/giliran. */
+        const val GAP_MS = 1_200L
+        /** Durasi maksimum satu segmen kalimat. */
+        const val MAX_MS = 30_000L
+        private val ABBREVIATIONS = setOf(
+            "dr", "prof", "ir", "drs", "dra", "hj", "no", "jl", "dkk", "dll", "dsb",
+            "etc", "mr", "mrs", "ms", "st", "vs", "fig", "al",
+        )
+    }
+}
