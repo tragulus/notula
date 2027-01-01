@@ -65,4 +65,41 @@ object AiPrompts {
         return raw.replace("{judul}", title).replace("{tanggal}", date).replace("{durasi}", duration)
     }
 
+
+    /**
+     * Kerani: tiga lapis aturan tambahan prompt Paket AI (1 Jan 2027), dari bukti rapat anoa/babirusa:
+     * istilah lokal salah dengar, label diarization menggabungkan banyak orang, angka/nama pernah salah.
+     * [glossary] entri kamus istilah pengguna (boleh memuat varian salah dengar), [names] nama peserta dari
+     * profil suara dan label pembicara yang sudah diganti nama. Bagian glosarium hilang bila keduanya kosong.
+     */
+    fun guidance(glossary: List<String>, names: List<String>): String = buildString {
+        val terms = glossary.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        val people = names.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+        if (terms.isNotEmpty() || people.isNotEmpty()) {
+            append("Istilah dan nama yang benar dalam rapat ini:\n")
+            terms.forEach { append("- ").append(it).append('\n') }
+            if (people.isNotEmpty()) append("- Nama peserta: ").append(people.joinToString(", ")).append('\n')
+            append(
+                "Bila transkrip memuat bunyi yang mirip istilah atau nama di daftar itu, gunakan istilah/nama yang " +
+                    "benar dan tandai koreksinya [koreksi: bunyi asli]; jangan mengganti diam-diam, dan jangan " +
+                    "memaksakan istilah daftar pada bunyi yang tidak mirip.\n\n",
+            )
+        }
+        append(
+            "Identifikasi pembicara dari bukti, bukan dari label semata: label pembicara hasil diarization bisa " +
+                "salah dan bisa menggabungkan beberapa orang dalam satu label. Kenali siapa bicara dari panggilan " +
+                "nama oleh pembicara lain, perkenalan diri, dan rujukan ke ucapan sebelumnya; satu label boleh " +
+                "dipecah menjadi beberapa orang berdasarkan bukti itu. Label yang sudah berupa nama peserta " +
+                "dipercaya sebagai nama itu. Setiap dugaan nama wajib disertai kutipan timestamp buktinya dan " +
+                "tingkat keyakinan (tinggi/sedang/rendah); tanpa bukti tulis \"tidak teridentifikasi\", " +
+                "jangan dipaksakan.\n\n",
+        )
+        append(
+            "Kejujuran transkrip: bagian yang hilang atau jeda panjang tanpa teks ditandai apa adanya, jangan " +
+                "diisi karangan. Nama dan angka yang tidak jelas ditulis \"tidak jelas\", jangan ditebak. " +
+                "Keputusan hanya yang dinyatakan eksplisit dalam transkrip. Action item tanpa penanggung jawab " +
+                "atau tenggat yang disebut ditulis \"tidak disebut\".",
+        )
+    }
+
 }

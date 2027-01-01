@@ -1,6 +1,7 @@
 package com.nousfercorp.triferNoter.export
 
 import com.nousfercorp.triferNoter.ai.AiExportBuilder
+import com.nousfercorp.triferNoter.ai.AiPrompts
 import com.nousfercorp.triferNoter.ai.AiTemplate
 import com.nousfercorp.triferNoter.util.formatClock
 import java.io.File
@@ -17,6 +18,7 @@ object AiPackage {
             val prompt = AiExportBuilder.promptFor(template, customPrompt, d.recording.title.trim(), d.dateText, d.durationText)
             if (prompt.isNotBlank()) {
                 append("# Tugas untuk AI\n\n").append(prompt.trim()).append("\n\n")
+                append(AiPrompts.guidance(d.glossaryTerms, d.participantNames)).append("\n\n")
                 append("Gunakan info rapat, catatan lapangan, dan transkrip di bawah ini.\n\n")
             }
             append("# Info rapat\n\n")

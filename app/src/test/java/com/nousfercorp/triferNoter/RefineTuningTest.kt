@@ -1,5 +1,6 @@
 package com.nousfercorp.triferNoter
 
+import com.nousfercorp.triferNoter.ai.AiPrompts
 import com.nousfercorp.triferNoter.importer.ImportEnginePlan
 import com.nousfercorp.triferNoter.refine.RefineExtra
 import com.nousfercorp.triferNoter.refine.RefineRange
@@ -233,5 +234,32 @@ class RefineTuningTest {
         assertEquals(30, hits.size)
         assertEquals(listOf(0, 5, 10), hits.take(3).map { it.start })
         assertEquals(900, hits.last().segmentIndex)
+    }
+
+    /** Prompt Paket AI: glosarium dari kamus + nama peserta, aturan pembicara dan kejujuran selalu ada. */
+    @Test
+    fun aiPackageGuidanceWithGlossary() {
+        val g = AiPrompts.guidance(
+            listOf("babirusa (salah dengar: Baby Rosa)", "anoa", "SRAK"),
+            listOf("Marcel", "James"),
+        )
+        assertTrue(g.contains("Istilah dan nama yang benar"))
+        assertTrue(g.contains("- babirusa (salah dengar: Baby Rosa)"))
+        assertTrue(g.contains("- Nama peserta: Marcel, James"))
+        assertTrue(g.contains("[koreksi: bunyi asli]"))
+        assertTrue(g.contains("menggabungkan beberapa orang dalam satu label"))
+        assertTrue(g.contains("tingkat keyakinan (tinggi/sedang/rendah)"))
+        assertTrue(g.contains("\"tidak teridentifikasi\""))
+        assertTrue(g.contains("\"tidak jelas\""))
+        assertTrue(g.contains("\"tidak disebut\""))
+    }
+
+    /** Kamus dan nama kosong: bagian glosarium hilang, aturan pembicara/kejujuran tetap. */
+    @Test
+    fun aiPackageGuidanceWithoutGlossary() {
+        val g = AiPrompts.guidance(emptyList(), listOf("  "))
+        assertFalse(g.contains("Istilah dan nama yang benar"))
+        assertTrue(g.contains("Identifikasi pembicara dari bukti"))
+        assertTrue(g.contains("Kejujuran transkrip"))
     }
 }
