@@ -18,16 +18,38 @@ enum class JobKind {
     SPEAKERS,
 }
 
+/** Tahap impor yang sedang berjalan; label dan ETA kartu mengikuti tahap ini, bukan persen total. */
+enum class JobStage {
+    /** Mendekode berkas sumber sambil mentranskrip (pipeline satu pass). */
+    DECODING,
+
+    /** Mentranskrip WAV yang sudah terdekode. */
+    TRANSCRIBING,
+}
+
 /**
  * [startedAt] = waktu mulai (elapsedRealtime) agar kartu bisa menampilkan lama berjalan.
  * Notula 0.2.13: [resumedFrom] > 0 berarti proses melanjutkan titik simpan dari persen itu.
+ * [stageStartedAt]/[stageStartFraction] = titik awal tahap berjalan, dasar ETA per tahap.
  */
 data class JobState(
     val kind: JobKind,
     val fraction: Float,
     val startedAt: Long = SystemClock.elapsedRealtime(),
     val resumedFrom: Float = 0f,
+    val stage: JobStage = JobStage.TRANSCRIBING,
+    val stageStartedAt: Long = startedAt,
+    val stageStartFraction: Float = fraction,
 )
+
+/** Perkiraan sisa (menit) dari laju tahap berjalan; null bila datanya belum cukup untuk dipercaya. */
+object JobEta {
+    fun leftMinutes(stageElapsedSec: Long, stageStartFraction: Float, fraction: Float): Int? {
+        val gained = fraction - stageStartFraction
+        if (stageElapsedSec < 60 || gained < 0.01f || fraction >= 1f) return null
+        return (stageElapsedSec / 60f * (1f - fraction) / gained).toInt().coerceAtLeast(1)
+    }
+}
 
 /**
  * Jembatan status antara layanan latar (impor, rapikan, pembicara) dan UI: kemajuan per rekaman.
@@ -64,14 +86,21 @@ object ImportController {
         }
     }
 
-    fun set(id: Long, fraction: Float, kind: JobKind = JobKind.TRANSCRIBE) {
+    fun set(id: Long, fraction: Float, kind: JobKind = JobKind.TRANSCRIBE, stage: JobStage? = null) {
         if (id in cancelledIds) return
         _progress.update { m ->
             val old = m[id]
             val started = old?.startedAt ?: SystemClock.elapsedRealtime()
             // Kemajuan tidak pernah mundur di bawah titik lanjut.
             val f = maxOf(fraction.coerceIn(0f, 1f), old?.resumedFrom ?: 0f)
-            m + (id to JobState(kind, f, started, old?.resumedFrom ?: 0f))
+            val newStage = stage ?: old?.stage ?: JobStage.TRANSCRIBING
+            // Ganti tahap: ETA dihitung ulang dari laju tahap baru, bukan ekstrapolasi tahap sebelumnya.
+            val stageChanged = old == null || newStage != old.stage
+            m + (id to JobState(
+                kind, f, started, old?.resumedFrom ?: 0f, newStage,
+                if (stageChanged) SystemClock.elapsedRealtime() else old.stageStartedAt,
+                if (stageChanged) f else old.stageStartFraction,
+            ))
         }
     }
 
