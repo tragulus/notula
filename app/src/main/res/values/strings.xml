@@ -92,6 +92,8 @@
     <string name="import_started">Impor dimulai. Transkrip muncul bertahap di catatan.</string>
     <string name="import_no_speech">Tidak ada ucapan yang terdeteksi pada audio ini.</string>
     <string name="import_error_no_model">Model transkripsi belum terpasang.</string>
+    <string name="import_tiny_downloading">Mengunduh model TinyASR untuk impor…</string>
+    <string name="import_error_tiny_model">Model TinyASR untuk impor tidak bisa disiapkan: %1$s</string>
     <string name="import_error_storage">Ruang penyimpanan tidak cukup untuk mengimpor berkas ini.</string>
     <string name="status_transcribing">Mentranskrip</string>
 
@@ -514,7 +516,7 @@
     <string name="settings_subtitle">Transkripsi, model, dan penyimpanan</string>
     <string name="settings_section_transcription">Transkripsi</string>
     <string name="settings_live_engine">Mesin transkrip live</string>
-    <string name="settings_live_engine_sub">TinyASR mesin utama (bawaan), model bahasa ±30 MB diunduh saat dipilih. Sherpa tambahan opsional ±340 MB, hanya diunduh bila dipilih.</string>
+    <string name="settings_live_engine_sub">TinyASR mesin utama (bawaan) untuk live dan impor, model bahasa ±30 MB diunduh saat dipilih. Sherpa tambahan opsional ±340 MB, hanya diunduh bila dipilih.</string>
     <string name="settings_live_engine_tinyasr">TinyASR · bawaan</string>
     <string name="settings_live_engine_sherpa">Sherpa · tambahan</string>
     <string name="settings_tiny_language">Bahasa</string>

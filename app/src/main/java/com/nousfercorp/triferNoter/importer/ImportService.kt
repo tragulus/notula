@@ -22,7 +22,16 @@ import com.nousfercorp.triferNoter.MainActivity
 import com.nousfercorp.triferNoter.NoterApp
 import com.nousfercorp.triferNoter.R
 import com.nousfercorp.triferNoter.asr.AsrEvent
+import com.nousfercorp.triferNoter.asr.HallucinationFilter
+import com.nousfercorp.triferNoter.asr.LiveModel
 import com.nousfercorp.triferNoter.asr.StreamingAsr
+import com.nousfercorp.triferNoter.asr.TinyAsrEngine
+import com.nousfercorp.triferNoter.asr.TinyCatalog
+import com.nousfercorp.triferNoter.asr.TinyLanguage
+import com.nousfercorp.triferNoter.asr.TinyLidEngine
+import com.nousfercorp.triferNoter.asr.TinyModelStore
+import com.nousfercorp.triferNoter.refine.TinyRefinePlan
+import com.nousfercorp.triferNoter.refine.TinySentenceMerger
 import com.nousfercorp.triferNoter.audio.AudioFileDecoder
 import com.nousfercorp.triferNoter.audio.UnsupportedAudioException
 import com.nousfercorp.triferNoter.audio.WavWriter
@@ -48,8 +57,9 @@ import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Mengimpor berkas audio: dekode ke 16 kHz mono sambil menulis WAV (untuk diputar ulang) dan mentranskrip
- * dengan mesin Sherpa yang sama, satu pass. Berjalan sebagai foreground service agar selamat bila aplikasi
- * ditutup. Beberapa berkas diproses berurutan.
+ * satu pass. Mesinnya mengikuti pilihan mesin di Pengaturan: TinyASR (bawaan, file pass) atau Sherpa
+ * (tambahan opsional, hanya bila dipilih eksplisit). Berjalan sebagai foreground service agar selamat
+ * bila aplikasi ditutup. Beberapa berkas diproses berurutan.
  */
 class ImportService : Service() {
 
@@ -185,6 +195,8 @@ class ImportService : Service() {
         val rec = dao.getById(id) ?: run { ImportController.clear(id); PendingJobs.discard(this, id, JobKind.TRANSCRIBE); return }
         val ctx = currentCoroutineContext()
         var asr: StreamingAsr? = null
+        var tiny: TinyAsrEngine? = null
+        var engineId = ImportEnginePlan.TINYASR
         var error: String? = null
         var success = false
         var newSegments = 0
@@ -194,7 +206,20 @@ class ImportService : Service() {
 
         try {
             val store = container.modelStore
-            if (!store.isInstalled()) throw IllegalStateException(getString(R.string.import_error_no_model))
+            // Mesin saat job diantrekan/dijalankan pertama kali ikut tersimpan di
+            // PendingJobs.extra, jadi resume tidak berganti mesin di tengah jalan
+            // hanya karena Pengaturan berubah. Belum tersimpan: ikuti pilihan
+            // mesin Pengaturan (TinyASR bawaan; Sherpa hanya bila dipilih).
+            val storedEngine = PendingJobs.all(this)
+                .firstOrNull { it.id == id && it.kind == JobKind.TRANSCRIBE }?.extra
+            engineId = ImportEnginePlan.resolve(storedEngine, container.settings.liveEngine.value)
+            PendingJobs.add(this, id, JobKind.TRANSCRIBE, engineId)
+            // Model Sherpa ±340 MB hanya disyaratkan bila Sherpa memang dipilih;
+            // impor TinyASR tidak memicu unduhan/preload Sherpa.
+            if (engineId == ImportEnginePlan.SHERPA && !store.isInstalled()) {
+                throw IllegalStateException(getString(R.string.import_error_no_model))
+            }
+            ProcessLog.log("impor", "id=$id mesin=$engineId")
 
             // Bergiliran dengan Rapikan/Kenali pembicara: ketiganya memakai semua inti cepat.
             heldHeavy = com.nousfercorp.triferNoter.util.WorkPower.acquireHeavy(
@@ -249,25 +274,30 @@ class ImportService : Service() {
             }
             val glossary = Glossary.load(db)
             val baseMs = resumeSample * 1000L / SAMPLE_RATE
-            asr = withContext(Dispatchers.IO) { StreamingAsr(store.dir) }
-            val engine = asr
+            val merger = TinySentenceMerger()
+            val tinySelection = container.settings.tinyLanguage.value
+            var tinyDecided = engineId != ImportEnginePlan.TINYASR || !TinyCatalog.isAuto(tinySelection)
+
+            suspend fun saveSentence(startMs: Long, endMs: Long, text: String) {
+                db.segmentDao().insert(
+                    Segment(recordingId = id, startMs = startMs, endMs = endMs, text = glossary.apply(text)),
+                )
+                newSegments++
+            }
 
             suspend fun save(events: List<AsrEvent>) {
                 for (e in events) {
-                    if (e is AsrEvent.Final) {
-                        db.segmentDao().insert(
-                            Segment(recordingId = id, startMs = baseMs + e.startMs, endMs = baseMs + e.endMs, text = glossary.apply(e.text)),
-                        )
-                        newSegments++
-                    }
+                    if (e is AsrEvent.Final) saveSentence(baseMs + e.startMs, baseMs + e.endMs, e.text)
                 }
             }
 
-            // Posisi audio yang sudah diumpankan ke ASR; persen kartu = posisi ini / total, tanpa bobot tahap.
+            // Posisi audio yang sudah diumpankan ke ASR dan yang sudah terproses ASR;
+            // persen kartu = terproses / total, tanpa bobot tahap.
             var fedPos = resumeSample
+            var processedPos = resumeSample
             fun report(stage: JobStage) {
                 if (totalSamples <= 0) return
-                val f = (fedPos.toFloat() / totalSamples).coerceIn(0f, 1f)
+                val f = (processedPos.toFloat() / totalSamples).coerceIn(0f, 1f)
                 ImportController.set(id, f, JobKind.TRANSCRIBE, stage)
                 val now = android.os.SystemClock.elapsedRealtime()
                 if (now - lastNotify >= 1_000) {
@@ -286,10 +316,132 @@ class ImportService : Service() {
                 ) { isCancelled(id) }
             }
 
-            // Umpankan ke ASR per 100 ms seperti sebelumnya, apa pun ukuran blok dekoder.
+            // ---- TinyASR file pass: potongan mentah digabung jadi kalimat sebelum disimpan
+            suspend fun drainTiny() {
+                val engine = tiny ?: return
+                while (true) {
+                    val pieces = engine.fileNext()
+                    if (pieces.isEmpty()) break
+                    for (piece in pieces) {
+                        val startMs = baseMs + piece.startMs
+                        val endMs = baseMs + piece.endMs
+                        // Umpan ulang saat resume: potongan yang sudah terwakili
+                        // segmen tersimpan adalah duplikat (toleransi 0,5 detik).
+                        if (resumeSample > 0 && TinyRefinePlan.isDuplicate(startMs, endMs, baseMs)) continue
+                        val text = HallucinationFilter.clean(piece.text)
+                        if (text.isBlank()) continue
+                        for (sentence in merger.add(text, startMs, endMs)) {
+                            saveSentence(sentence.startMs, sentence.endMs, sentence.text)
+                        }
+                    }
+                }
+                val pos = resumeSample + (engine.filePositionSec().coerceAtLeast(0f) * SAMPLE_RATE).toLong()
+                processedPos = maxOf(processedPos, minOf(pos, fedPos))
+            }
+
+            suspend fun startTiny(language: TinyLanguage) {
+                val terms = runCatching { db.termDao().getAll().joinToString(", ") { it.term } }.getOrDefault("")
+                val engine = TinyAsrEngine(container.tinyModelStore(language), com.nousfercorp.triferNoter.util.WorkPower.heavyThreads)
+                engine.fileStart(rec.title, terms)
+                tiny = engine
+                ProcessLog.log("impor", "id=$id TinyASR bahasa=${language.id} (pilihan $tinySelection)")
+            }
+
+            // Mode Otomatis: tahan umpan awal (maks 10 detik) untuk tinylid,
+            // lalu bahasa dikunci dan umpan ditahan diumpankan utuh.
+            val headBuf = ShortArray(TINY_HEAD_SAMPLES)
+            var headFill = 0
+            val tinyBuf = ShortArray(TINY_BLOCK_SAMPLES)
+            var tinyFill = 0
+
+            suspend fun pushTiny(buf: ShortArray, offset: Int, n: Int) {
+                var off = offset
+                var left = n
+                while (left > 0) {
+                    val take = minOf(left, TINY_BLOCK_SAMPLES - tinyFill)
+                    System.arraycopy(buf, off, tinyBuf, tinyFill, take)
+                    tinyFill += take
+                    off += take
+                    left -= take
+                    if (tinyFill == TINY_BLOCK_SAMPLES) {
+                        tiny?.filePush(tinyBuf, tinyFill)
+                        tinyFill = 0
+                        drainTiny()
+                    }
+                }
+            }
+
+            suspend fun decideTinyLanguage() {
+                if (tinyDecided) return
+                tinyDecided = true
+                val language = detectTinyLanguage(headBuf, headFill)
+                startTiny(language)
+                if (headFill > 0) pushTiny(headBuf, 0, headFill)
+                headFill = 0
+            }
+
+            suspend fun feedTiny(buf: ShortArray, offset: Int, n: Int) {
+                if (tinyDecided) {
+                    pushTiny(buf, offset, n)
+                    return
+                }
+                var off = offset
+                var left = n
+                while (left > 0 && !tinyDecided) {
+                    val take = minOf(left, TINY_HEAD_SAMPLES - headFill)
+                    System.arraycopy(buf, off, headBuf, headFill, take)
+                    headFill += take
+                    off += take
+                    left -= take
+                    if (headFill == TINY_HEAD_SAMPLES) decideTinyLanguage()
+                }
+                if (left > 0) pushTiny(buf, off, left)
+            }
+
+            if (engineId == ImportEnginePlan.TINYASR) {
+                // Bahasa mengikuti pilihan TinyASR di Pengaturan; model diunduh
+                // saat dipakai bila belum ada, dengan pemberitahuan yang jelas.
+                try {
+                    withContext(Dispatchers.IO) {
+                        val needsDownload = if (TinyCatalog.isAuto(tinySelection)) {
+                            !container.tinyLidStore.isInstalled() ||
+                                TinyCatalog.autoCandidates.any { !container.tinyModelStore(it).isInstalled() }
+                        } else {
+                            !container.tinyModelStore(TinyLanguage.fromId(tinySelection)).isInstalled()
+                        }
+                        if (needsDownload) {
+                            notify(buildNotification(getString(R.string.import_tiny_downloading), -1, id))
+                            ProcessLog.log("impor", "id=$id mengunduh model TinyASR untuk pilihan bahasa $tinySelection")
+                            container.downloadTinySelection(tinySelection)
+                        }
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (t: Throwable) {
+                    throw IllegalStateException(
+                        getString(R.string.import_error_tiny_model, t.message ?: t.javaClass.simpleName),
+                    )
+                }
+                // Beri tempat: model live Sherpa (±340 MB) tidak perlu ikut dimuat.
+                LiveModel.release("Impor TinyASR")
+                if (tinyDecided) {
+                    withContext(Dispatchers.IO) { startTiny(TinyLanguage.fromId(tinySelection)) }
+                }
+            } else {
+                asr = withContext(Dispatchers.IO) { StreamingAsr(store.dir) }
+            }
+            val engine = asr
+
+            // Umpankan ke ASR per 100 ms (Sherpa) / per 1 detik (TinyASR),
+            // apa pun ukuran blok dekoder.
             val asrBuf = ShortArray(ASR_BLOCK_SAMPLES)
             var asrFill = 0
             suspend fun feed(buf: ShortArray, offset: Int, n: Int) {
+                fedPos += n
+                if (engineId == ImportEnginePlan.TINYASR) {
+                    feedTiny(buf, offset, n)
+                    return
+                }
                 var off = offset
                 var left = n
                 while (left > 0) {
@@ -299,15 +451,24 @@ class ImportService : Service() {
                     off += take
                     left -= take
                     if (asrFill == ASR_BLOCK_SAMPLES) {
-                        save(engine.accept(asrBuf, asrFill))
+                        save(engine!!.accept(asrBuf, asrFill))
                         asrFill = 0
                     }
                 }
-                fedPos += n
+                processedPos = fedPos
             }
             suspend fun flushFeed() {
+                if (engineId == ImportEnginePlan.TINYASR) {
+                    decideTinyLanguage()
+                    if (tinyFill > 0) {
+                        tiny?.filePush(tinyBuf, tinyFill)
+                        tinyFill = 0
+                        drainTiny()
+                    }
+                    return
+                }
                 if (asrFill > 0) {
-                    save(engine.accept(asrBuf, asrFill))
+                    save(engine!!.accept(asrBuf, asrFill))
                     asrFill = 0
                 }
             }
@@ -370,7 +531,15 @@ class ImportService : Service() {
 
             flushFeed()
             if (ctx.isActive && !isCancelled(id)) {
-                save(engine.finish())
+                if (engineId == ImportEnginePlan.TINYASR) {
+                    tiny?.fileFinish()
+                    drainTiny()
+                    // Kalimat terakhir yang belum bertanda akhir tetap disimpan.
+                    merger.flush()?.let { saveSentence(it.startMs, it.endMs, it.text) }
+                    processedPos = fedPos
+                } else {
+                    save(engine!!.finish())
+                }
                 success = true
                 report(JobStage.TRANSCRIBING)
             }
@@ -390,8 +559,19 @@ class ImportService : Service() {
                 !end.autoResume -> PendingJobs.remove(this, id, JobKind.TRANSCRIBE)
             }
             ProcessLog.log("impor", "id=$id berakhir: $end, segmen baru=$newSegments, galat=${error ?: "-"}")
+            if (success && engineId == ImportEnginePlan.TINYASR) {
+                // Penanda sumber transkrip yang sama dengan Rapikan cepat:
+                // hasil impor TinyASR bisa dibedakan dari Whisper di Detail,
+                // dan Rapikan Whisper boleh menimpanya untuk hasil akhir.
+                getSharedPreferences(SOURCE_PREFS, MODE_PRIVATE).edit()
+                    .putString(id.toString(), ImportEnginePlan.TINYASR).apply()
+            }
             withContext(NonCancellable + Dispatchers.IO) {
                 runCatching { asr?.close() }
+                tiny?.let {
+                    runCatching { it.fileFree() }
+                    runCatching { it.close() }
+                }
                 val total = db.segmentDao().getAll(id).size
                 db.recordingDao().getById(id)?.let { r ->
                     val status = when {
@@ -410,6 +590,42 @@ class ImportService : Service() {
                 ImportController.clear(id)
             }
         }
+    }
+
+    /**
+     * Mode Otomatis untuk impor: tinylid mendengar umpan awal (percobaan
+     * 4/6/8/10 detik, ambang sama dengan live/Rapikan), lalu bahasa dikunci.
+     * Ragu/tidak ada ucapan = bahasa manual terakhir.
+     */
+    private fun detectTinyLanguage(head: ShortArray, n: Int): TinyLanguage {
+        val fallback = TinyLanguage.fromId(container.settings.tinyLastManualLanguage)
+        if (n < SAMPLE_RATE) return fallback
+        val vadPath = TinyCatalog.autoCandidates.firstOrNull()
+            ?.let { java.io.File(container.tinyModelStore(it).dir, TinyModelStore.VAD).path }
+            ?: return fallback
+        val lid = try {
+            TinyLidEngine(container.tinyLidStore, vadPath)
+        } catch (t: Throwable) {
+            ProcessLog.log("impor", "tinylid gagal dimuat (${t.message}), pakai ${fallback.id}")
+            return fallback
+        }
+        lid.use {
+            for (sec in intArrayOf(4, 6, 8, 10)) {
+                val take = minOf(sec * SAMPLE_RATE, n)
+                val hit = it.detect(head, take, TinyCatalog.autoCandidateIds)
+                ProcessLog.log(
+                    "impor",
+                    "tinylid ${take * 1000 / SAMPLE_RATE} ms -> " +
+                        (hit?.let { h -> "${h.first} p=${"%.2f".format(h.second)}" } ?: "tidak ada ucapan"),
+                )
+                if (hit != null && hit.second >= TINY_DETECT_MIN_PROBABILITY) {
+                    return TinyLanguage.fromId(hit.first)
+                }
+                if (take >= n) break
+            }
+        }
+        ProcessLog.log("impor", "tinylid ragu/tidak ada ucapan, pakai cadangan ${fallback.id}")
+        return fallback
     }
 
     // ---------------------------------------------------------------- notifikasi & wake lock
@@ -479,6 +695,10 @@ class ImportService : Service() {
         private const val PATCH_EVERY_SAMPLES = 16_000L * 30
         private const val WAV_HEADER = 44L
         private const val SAMPLE_RATE = 16_000
+        private const val TINY_BLOCK_SAMPLES = 16_000 // umpan file pass per 1 detik
+        private const val TINY_HEAD_SAMPLES = 10 * 16_000 // umpan awal ditahan untuk tinylid
+        private const val TINY_DETECT_MIN_PROBABILITY = 0.60f
+        private const val SOURCE_PREFS = "refine_source"
 
         const val ACTION_IMPORT = "com.nousfercorp.triferNoter.action.IMPORT"
         const val ACTION_CANCEL = "com.nousfercorp.triferNoter.action.IMPORT_CANCEL"
@@ -496,7 +716,11 @@ class ImportService : Service() {
 
         /** Notula 0.2.13: lanjutkan transkripsi pertama dari segmen terakhir yang tersimpan. */
         fun continueTranscript(context: Context, recordingId: Long) {
-            PendingJobs.add(context, recordingId, JobKind.TRANSCRIBE)
+            // Mesin yang tersimpan di extra dipertahankan supaya resume tidak
+            // berganti mesin; kosong berarti dipilih ulang dari Pengaturan.
+            val extra = PendingJobs.all(context)
+                .firstOrNull { it.id == recordingId && it.kind == JobKind.TRANSCRIBE }?.extra ?: ""
+            PendingJobs.add(context, recordingId, JobKind.TRANSCRIBE, extra)
             ContextCompat.startForegroundService(
                 context,
                 Intent(context, ImportService::class.java).setAction(ACTION_CONTINUE).putExtra(EXTRA_ID, recordingId),
@@ -508,5 +732,22 @@ class ImportService : Service() {
                 Intent(context, ImportService::class.java).setAction(ACTION_CANCEL).putExtra(EXTRA_ID, recordingId),
             )
         }
+    }
+}
+
+/**
+ * Pemilihan mesin impor: mesin yang tersimpan saat job diantrekan
+ * ([storedExtra] di PendingJobs) menang supaya resume tidak berganti mesin;
+ * belum tersimpan mengikuti pilihan mesin Pengaturan — TinyASR bawaan,
+ * Sherpa hanya bila dipilih eksplisit sebagai tambahan. Murni, diuji JVM.
+ */
+object ImportEnginePlan {
+    const val TINYASR = "tinyasr"
+    const val SHERPA = "sherpa"
+
+    fun resolve(storedExtra: String?, liveEngineSetting: String?): String = when {
+        storedExtra == TINYASR || storedExtra == SHERPA -> storedExtra
+        liveEngineSetting == SHERPA -> SHERPA
+        else -> TINYASR
     }
 }

@@ -87,6 +87,8 @@
     <string name="import_started">Import started. The transcript appears step by step in the note.</string>
     <string name="import_no_speech">No speech was detected in this audio.</string>
     <string name="import_error_no_model">The transcription model is not installed.</string>
+    <string name="import_tiny_downloading">Downloading the TinyASR model for import…</string>
+    <string name="import_error_tiny_model">The TinyASR model for import could not be prepared: %1$s</string>
     <string name="import_error_storage">Not enough storage to import this file.</string>
     <string name="status_transcribing">Transcribing</string>
     <string name="refine_title">Refine with Whisper</string>
@@ -479,7 +481,7 @@
     <string name="settings_subtitle">Transcription, models, and storage</string>
     <string name="settings_section_transcription">Transcription</string>
     <string name="settings_live_engine">Live transcription engine</string>
-    <string name="settings_live_engine_sub">TinyASR is the main (default) engine; its ±30 MB language model downloads when chosen. Sherpa is an optional ±340 MB add-on, downloaded only if chosen.</string>
+    <string name="settings_live_engine_sub">TinyASR is the main (default) engine for live and import; its ±30 MB language model downloads when chosen. Sherpa is an optional ±340 MB add-on, downloaded only if chosen.</string>
     <string name="settings_live_engine_tinyasr">TinyASR · default</string>
     <string name="settings_live_engine_sherpa">Sherpa · optional</string>
     <string name="settings_tiny_language">Language</string>
