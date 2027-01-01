@@ -7,8 +7,11 @@ import java.net.URL
 
 /** Unduhan HTTP yang dapat dilanjutkan (berkas `.part` + header Range). */
 object Downloader {
+    private const val HTTP_RANGE_NOT_SATISFIABLE = 416
+
     /**
      * Unduh [url] ke [part]. Bila [part] sudah ada, lanjutkan dari ukurannya. [onBytes] dipanggil tiap blok.
+     * Bila [part] ternyata sudah lengkap (aplikasi mati sebelum berkasnya sempat diolah), tidak ada yang diunduh.
      * Melempar [IllegalStateException] bila server gagal atau unduhan tidak lengkap.
      */
     fun download(url: String, part: File, label: String, onBytes: (Long) -> Unit) {
@@ -21,6 +24,14 @@ object Downloader {
         }
         try {
             val code = conn.responseCode
+            if (code == HTTP_RANGE_NOT_SATISFIABLE && existing > 0) {
+                // Server menolak karena tidak ada sisa setelah [existing]. "Content-Range: bytes */TOTAL" memberi
+                // ukuran sebenarnya: sama = sudah lengkap; beda/tidak diketahui = sisa lama tidak cocok, ulang dari awal.
+                val total = conn.getHeaderField("Content-Range")?.substringAfterLast('/')?.trim()?.toLongOrNull()
+                if (total == existing) return
+                check(part.delete()) { "Sisa unduhan $label tidak bisa dihapus" }
+                return download(url, part, label, onBytes)
+            }
             val resume = code == HttpURLConnection.HTTP_PARTIAL
             if (code != HttpURLConnection.HTTP_OK && !resume) error("Server menjawab HTTP $code untuk $label")
             val expected = conn.contentLengthLong.takeIf { it > 0 }?.let { if (resume) it + existing else it }

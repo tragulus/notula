@@ -20,10 +20,6 @@ class WavWriter(
     private var dataBytes = 0L
     private var scratch = ByteArray(0)
 
-    // Tulis terbuffer: blok kecil dari dekoder tidak langsung menyentuh disk satu per satu.
-    private val buffer = ByteArray(BUFFER_BYTES)
-    private var buffered = 0
-
     init {
         if (append && file.length() >= HEADER_SIZE) {
             // Byte ganjil terakhir (proses mati di tengah tulis) dibuang agar sampel tetap utuh.
@@ -40,30 +36,20 @@ class WavWriter(
     /** Durasi audio yang sudah ditulis. */
     val durationMs: Long get() = bytesToMs(dataBytes, sampleRate)
 
+    /**
+     * Langsung ditulis ke berkas, sengaja tanpa penampung di memori: kelas ini juga dipakai saat merekam, jadi
+     * audio yang masih ditampung akan hilang bila sistem mematikan aplikasi.
+     */
     fun write(samples: ShortArray, count: Int) {
         val need = count * 2
         if (scratch.size < need) scratch = ByteArray(need)
         ByteBuffer.wrap(scratch, 0, need).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().put(samples, 0, count)
-        var off = 0
-        while (off < need) {
-            val take = minOf(need - off, buffer.size - buffered)
-            System.arraycopy(scratch, off, buffer, buffered, take)
-            buffered += take
-            off += take
-            if (buffered == buffer.size) flushBuffer()
-        }
+        raf.write(scratch, 0, need)
         dataBytes += need
-    }
-
-    private fun flushBuffer() {
-        if (buffered == 0) return
-        raf.write(buffer, 0, buffered)
-        buffered = 0
     }
 
     /** Tulis ulang panjang data di header tanpa menggeser posisi tulis. */
     fun patchHeader() {
-        flushBuffer()
         val pos = raf.filePointer
         raf.seek(0)
         raf.write(header(sampleRate, dataBytes))
@@ -78,7 +64,6 @@ class WavWriter(
     companion object {
         const val SAMPLE_RATE = 16_000
         private const val HEADER_SIZE = 44
-        private const val BUFFER_BYTES = 256 * 1024
         private const val BYTES_PER_SAMPLE = 2
 
         fun bytesToMs(bytes: Long, sampleRate: Int = SAMPLE_RATE): Long =
