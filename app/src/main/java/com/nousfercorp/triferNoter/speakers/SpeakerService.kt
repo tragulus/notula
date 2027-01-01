@@ -24,7 +24,6 @@ import com.nousfercorp.triferNoter.importer.JobKind
 import com.nousfercorp.triferNoter.importer.PendingJobs
 import com.nousfercorp.triferNoter.util.WorkPower
 import com.nousfercorp.triferNoter.util.ProcessLog
-import com.nousfercorp.triferNoter.importer.Checkpoints
 import com.nousfercorp.triferNoter.importer.JobEnd
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
@@ -174,22 +173,24 @@ class SpeakerService : Service() {
                 com.nousfercorp.triferNoter.util.WorkPower.boostCurrentThread()
                 var labeler: SpeakerLabeler? = null
                 val r = runCatching {
+                    // Notula 0.2.11: lanjutkan dari jendela terakhir yang selesai bila proses sebelumnya terputus, atau dari
+                    // hasil yang sudah dikerjakan sambil transkripsi (SpeakerFollower).
+                    val saved = SpeakerCheckpoint.load(this@SpeakerService, id, audio)
+                    val shift = saved?.shift ?: SpeakerLabeler.shiftFor(audio)
+                    if (saved != null) ProcessLog.log("pembicara", "id=$id melanjutkan dari ${(saved.fraction * 100).toInt()}%")
                     labeler = SpeakerLabeler(
                         store.segmentationFile,
                         store.embeddingFile,
                         threads = WorkPower.heavyThreads,
                         // Notula 0.2.9: rekaman panjang memakai geser jendela 0,5 (separuh jumlah potongan dan sidik
                         // suara, ±2× lebih cepat); rekaman pendek tetap 0,25 yang lebih teliti di pergantian pembicara.
-                        windowShiftRatio = SpeakerLabeler.shiftFor(audio),
+                        windowShiftRatio = shift,
                     )
                     lastProgressAt.set(SystemClock.uptimeMillis())
-                    val shift = SpeakerLabeler.shiftFor(audio)
-                    // Notula 0.2.11: lanjutkan dari jendela terakhir yang selesai bila proses sebelumnya terputus.
-                    val resume = loadCheckpoint(id, audio, shift)
                     labeler!!.run(
                         audio,
-                        resume = resume,
-                        onWindow = { st -> if (!abandoned.get()) saveCheckpoint(id, audio, shift, st) },
+                        resume = saved?.state,
+                        onWindow = { st -> if (!abandoned.get()) SpeakerCheckpoint.save(this@SpeakerService, id, audio, shift, st) },
                     ) { p ->
                         if (abandoned.get() || id in cancelled || ImportController.isCancelled(id)) return@run false
                         // Notula 0.3.5: beri jalan untuk rekaman yang sedang berjalan.
@@ -300,25 +301,6 @@ class SpeakerService : Service() {
                 ImportController.clear(id)
             }
         }
-    }
-
-    /** Notula 0.2.11: titik simpan Kenali pembicara per jendela (0.2.13: jendela 3 menit). */
-    private fun saveCheckpoint(id: Long, audio: File, shift: Float, st: LabelerState) {
-        runCatching {
-            PendingJobs.writeCheckpoint(
-                this, id, JobKind.SPEAKERS, Checkpoints.encodeSpeakers(Checkpoints.Speakers(audio.length(), shift, st)),
-            )
-        }
-    }
-
-    private fun loadCheckpoint(id: Long, audio: File, shift: Float): LabelerState? {
-        val c = PendingJobs.readCheckpoint(this, id, JobKind.SPEAKERS)?.let(Checkpoints::decodeSpeakers) ?: return null
-        if (c.wavLength != audio.length() || c.shift != shift) {
-            ProcessLog.log("pembicara", "id=$id titik simpan tidak cocok dengan audio, mulai dari awal")
-            return null
-        }
-        ProcessLog.log("pembicara", "id=$id melanjutkan dari ${(c.fraction * 100).toInt()}% (${c.state.spans.size} rentang bicara)")
-        return c.state
     }
 
     private fun createChannel() {

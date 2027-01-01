@@ -71,13 +71,24 @@ class SpeakerLabeler(
         onProgress: (Float) -> Boolean,
     ): LabelResult? {
         val totalSamples = ((wav.length() - HEADER) / 2).coerceAtLeast(0L)
-        if (totalSamples < SAMPLE_RATE) return LabelResult(emptyList(), emptyList())
+        val last = process(wav, totalSamples, resume, onWindow, onProgress) ?: return null
+        return finish(last)
+    }
+
+    /** Satu jendela penuh berikutnya; lihat [windowReady]. */
+    fun advance(wav: File, state: LabelerState?): LabelerState =
+        process(wav, (state?.offset ?: 0L) + WINDOW_SAMPLES, state, null) { true }!!
+
+    private fun process(
+        wav: File, totalSamples: Long, resume: LabelerState?, onWindow: ((LabelerState) -> Unit)?, onProgress: (Float) -> Boolean,
+    ): LabelerState? {
+        if (totalSamples < SAMPLE_RATE) return LabelerState(0L, emptyList(), emptyList(), emptyList())
         val spans = ArrayList<SpeakerSpan>(resume?.spans.orEmpty())
         val centroids = ArrayList<FloatArray>(resume?.centroids.orEmpty())
         val weights = ArrayList<Int>(resume?.weights.orEmpty())
 
+        var offset = resume?.offset?.coerceIn(0L, totalSamples) ?: 0L
         RandomAccessFile(wav, "r").use { raf ->
-            var offset = resume?.offset?.coerceIn(0L, totalSamples) ?: 0L
             while (offset < totalSamples) {
                 if (!onProgress(offset.toFloat() / totalSamples)) return null
                 val n = minOf(WINDOW_SAMPLES, totalSamples - offset).toInt()
@@ -138,7 +149,12 @@ class SpeakerLabeler(
             }
         }
         onProgress(1f)
+        return LabelerState(offset, spans, centroids, weights)
+    }
 
+    private fun finish(state: LabelerState): LabelResult {
+        val spans = ArrayList(state.spans)
+        val centroids = ArrayList(state.centroids)
         // Notula 0.2.10: rapikan pembicara global agar satu orang tidak terpecah jadi banyak label.
         val target = consolidate(spans, centroids)
         for (i in spans.indices) spans[i] = spans[i].copy(speaker = target[spans[i].speaker])
@@ -255,8 +271,13 @@ class SpeakerLabeler(
         private const val LONG_AUDIO_SAMPLES = 20L * 60 * SAMPLE_RATE
 
         /** Notula 0.2.9: geser jendela segmentasi menurut panjang rekaman (lihat SpeakerService). */
-        fun shiftFor(wav: File): Float =
-            if ((wav.length() - HEADER) / 2 > LONG_AUDIO_SAMPLES) LONG_SHIFT_RATIO else WINDOW_SHIFT_RATIO
+        fun shiftFor(wav: File): Float = shiftFor((wav.length() - HEADER) / 2)
+
+        fun shiftFor(samples: Long): Float = if (samples > LONG_AUDIO_SAMPLES) LONG_SHIFT_RATIO else WINDOW_SHIFT_RATIO
+
+        /** Satu jendela penuh sesudah [state] sudah tertulis di [wav] (dipakai saat WAV masih bertambah). */
+        fun windowReady(wav: File, state: LabelerState?): Boolean =
+            (wav.length() - HEADER) / 2 - (state?.offset ?: 0L) >= WINDOW_SAMPLES
         private const val MIN_SEGMENTATION_BYTES = 5_000_000L
         private const val MIN_EMBEDDING_BYTES = 30_000_000L
         private const val MAX_EMBED_SAMPLES = 20 * SAMPLE_RATE

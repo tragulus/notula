@@ -299,12 +299,12 @@ class RecordingService : Service() {
                 }
                 val complete = live.finish()
                 transcriber = null
-                // 0.3.4: tidak dilanjutkan bila pengguna memilih Buang.
                 // Penanda sumber yang sama dengan impor, supaya kartu Rapikan tahu transkrip ini sudah dari TinyASR.
                 if (liveIsTiny && db.segmentDao().getAll(id).isNotEmpty()) {
                     getSharedPreferences(com.nousfercorp.triferNoter.refine.RefineService.SOURCE_PREFS, MODE_PRIVATE).edit()
                         .putString(id.toString(), com.nousfercorp.triferNoter.refine.RefineService.ENGINE_TINYASR).apply()
                 }
+                // 0.3.4: tidak dilanjutkan bila pengguna memilih Buang.
                 needContinue = !complete && duration > 0 && !db.trashDao().contains(id)
             }
             if (id > 0) {

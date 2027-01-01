@@ -68,6 +68,9 @@ object Checkpoints {
             val total = ((wavLength - WAV_HEADER) / 2).coerceAtLeast(1L)
             return (state.offset.toFloat() / total).coerceIn(0f, 1f)
         }
+
+        /** Berlaku untuk WAV sepanjang [length] bita: berkas yang sama, atau yang sama dan sudah bertambah panjang. */
+        fun fits(length: Long): Boolean = wavLength <= length && WAV_HEADER + state.offset * 2 <= length
     }
 
     fun encodeSpeakers(c: Speakers): ByteArray {

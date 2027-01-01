@@ -201,6 +201,7 @@ class ImportService : Service() {
         var success = false
         var newSegments = 0
         var heldHeavy = false
+        var follower: com.nousfercorp.triferNoter.speakers.SpeakerFollower? = null
         var lastNotify = 0L
         var lastLog = android.os.SystemClock.elapsedRealtime()
 
@@ -263,6 +264,9 @@ class ImportService : Service() {
                 decodedSamples,
             )
             if (isCancelled(id)) return
+
+            // Pembicara dikenali sambil transkripsi berjalan, jadi sesudahnya tinggal sisa sebentar.
+            follower = com.nousfercorp.triferNoter.speakers.SpeakerFollower.start(this, id, wavFile, totalSamples)
 
             val existing = db.segmentDao().getAll(id)
             val resumeSample = Checkpoints.transcriptResumeSample(existing.map { it.endMs }, totalSamples)
@@ -551,6 +555,7 @@ class ImportService : Service() {
         } catch (t: Throwable) {
             error = t.message ?: t.javaClass.simpleName
         } finally {
+            follower?.stop()
             if (heldHeavy) com.nousfercorp.triferNoter.util.WorkPower.releaseHeavy()
             val userCancelled = isCancelled(id)
             val end = JobEnd.of(success = success, userCancelled = userCancelled, discardRequested = false, failed = error != null)
@@ -588,6 +593,14 @@ class ImportService : Service() {
                 }
                 cancelled.remove(id)
                 ImportController.clear(id)
+                if (success && total > 0) {
+                    follower?.join()
+                    // Sudah pernah dilabeli: jangan timpa nama yang diberikan pengguna.
+                    val labeled = db.segmentDao().getAll(id).any { it.speaker != null }
+                    if (!labeled && !db.trashDao().contains(id)) {
+                        com.nousfercorp.triferNoter.speakers.SpeakerFollower.finishLabels(this@ImportService, id)
+                    }
+                }
             }
         }
     }
