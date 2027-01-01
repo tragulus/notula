@@ -89,6 +89,8 @@ fun HomeScreen(
     modelState: ModelState,
     onDownloadModel: () -> Unit,
     onImportClick: () -> Unit,
+    /** Mesin live terpilih; kartu model Sherpa hanya tampil bila Sherpa yang dipilih. */
+    liveEngine: String = "tinyasr",
     onOpenAbout: () -> Unit,
     onCancelImport: (Long) -> Unit,
     modifier: Modifier = Modifier,
@@ -110,6 +112,7 @@ fun HomeScreen(
         activeRecordingId = rec.recordingId.takeIf { isRecording },
         micDenied = micDenied,
         modelState = modelState,
+        liveEngine = liveEngine,
         onRecordClick = onRecordClick,
         onOpenSettings = onOpenSettings,
         onOpenRecording = onOpenRecording,
@@ -150,6 +153,7 @@ fun HomeContent(
     activeRecordingId: Long?,
     micDenied: Boolean,
     modelState: ModelState,
+    liveEngine: String = "tinyasr",
     onRecordClick: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenRecording: (Long) -> Unit,
@@ -219,7 +223,9 @@ fun HomeContent(
                     )
                 }
             }
-            if (modelState !is ModelState.Ready) {
+            // Sherpa tambahan opsional: kartunya hanya untuk yang memilih Sherpa.
+            // Pengguna TinyASR (bawaan) tidak disodori unduhan ±340 MB.
+            if (liveEngine == "sherpa" && modelState !is ModelState.Ready) {
                 item(key = "model") { ModelBanner(modelState, onDownloadModel) }
             }
             if (recordings.isEmpty()) {

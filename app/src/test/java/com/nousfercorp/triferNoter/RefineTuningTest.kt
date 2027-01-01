@@ -6,6 +6,7 @@ import com.nousfercorp.triferNoter.refine.SpeedMeter
 import com.nousfercorp.triferNoter.refine.ThreadTuner
 import com.nousfercorp.triferNoter.refine.TinyRefinePlan
 import com.nousfercorp.triferNoter.refine.TinySentenceMerger
+import com.nousfercorp.triferNoter.settings.resolveLiveEngine
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -174,5 +175,14 @@ class RefineTuningTest {
         assertNotNull(tail)
         assertTrue(tail!!.text.startsWith("kata30"))
         assertNull(m.flush())
+    }
+
+    /** TinyASR bawaan: belum memilih -> tinyasr; pilihan eksplisit dipertahankan. */
+    @Test
+    fun liveEngineDefaultIsTinyAsr() {
+        assertEquals("tinyasr", resolveLiveEngine(null))
+        assertEquals("tinyasr", resolveLiveEngine("tinyasr"))
+        assertEquals("sherpa", resolveLiveEngine("sherpa"))
+        assertEquals("tinyasr", resolveLiveEngine("asing"))
     }
 }

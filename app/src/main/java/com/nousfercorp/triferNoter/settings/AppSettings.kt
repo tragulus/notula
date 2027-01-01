@@ -19,6 +19,14 @@ enum class ThemeMode(val id: String) {
  * Berkas baru di Notula (bukan dari Trifer Noter): preferensi layar Pengaturan.
  * Disimpan di SharedPreferences dan diekspos sebagai StateFlow agar tampilan ikut berubah langsung.
  */
+/**
+ * Mesin live dari nilai tersimpan: pilihan eksplisit ("tinyasr"/"sherpa")
+ * dipertahankan apa adanya; belum pernah memilih (null) atau nilai asing
+ * jatuh ke TinyASR sebagai bawaan.
+ */
+internal fun resolveLiveEngine(stored: String?): String =
+    if (stored == "sherpa" || stored == "tinyasr") stored else "tinyasr"
+
 class AppSettings(context: Context) {
     private val prefs = context.getSharedPreferences("notula_settings", Context.MODE_PRIVATE)
 
@@ -32,8 +40,13 @@ class AppSettings(context: Context) {
     private val _refineModel = MutableStateFlow(prefs.getString(KEY_REFINE_MODEL, null) ?: "medium")
     val refineModel: StateFlow<String> = _refineModel.asStateFlow()
 
-    /** Prototipe TinyASR: mesin transkrip live ("sherpa" bawaan atau "tinyasr"). */
-    private val _liveEngine = MutableStateFlow(prefs.getString(KEY_LIVE_ENGINE, null) ?: "sherpa")
+    /**
+     * Mesin transkrip live: "tinyasr" bawaan, "sherpa" tambahan opsional.
+     * Kunci hanya ditulis saat pengguna memilih di Pengaturan, jadi pilihan
+     * Sherpa yang eksplisit tetap dihormati; yang belum pernah memilih
+     * (termasuk pemasangan baru) memakai TinyASR.
+     */
+    private val _liveEngine = MutableStateFlow(resolveLiveEngine(prefs.getString(KEY_LIVE_ENGINE, null)))
     val liveEngine: StateFlow<String> = _liveEngine.asStateFlow()
 
     /**
