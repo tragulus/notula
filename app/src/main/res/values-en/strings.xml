@@ -68,6 +68,7 @@
     <string name="model_retry">Try again</string>
     <string name="record_state_finalizing">FINISHING…</string>
     <string name="live_loading">Loading the transcription model… Audio is already being recorded, the text will catch up.</string>
+    <string name="live_detecting">Detecting language… Audio is already being recorded, the text will catch up.</string>
     <string name="live_waiting">Start speaking. Text will appear here.</string>
     <string name="live_catching_up">Catching up… (%1$d seconds behind)</string>
     <string name="live_no_model">The transcription model is not installed. The recording is still saved. Install the model on Home for live text.</string>

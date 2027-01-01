@@ -29,6 +29,13 @@ class LiveTranscriber(
     private val phoneState: () -> String = { "" },
     /** Prototipe TinyASR: bila tidak null, mesin live memakai TinyASR dari store ini. */
     private val tinyStore: TinyModelStore? = null,
+    /**
+     * Mode Otomatis: store kandidat deteksi (dari [TinyCatalog.autoCandidates])
+     * + store tinylid. Bila keduanya tidak null, bahasa dipilih tinylid dari
+     * ucapan pertama; [tinyStore] jadi cadangan bila deteksi ragu/gagal.
+     */
+    private val tinyAutoStores: List<TinyModelStore>? = null,
+    private val tinyLidStore: TinyLidStore? = null,
 ) {
     private val queue = Channel<ShortArray>(Channel.UNLIMITED)
     private val queuedSamples = AtomicLong(0)
@@ -74,8 +81,22 @@ class LiveTranscriber(
     private suspend fun run() {
         RecordingController.update { it.copy(liveStatus = LiveStatus.LOADING) }
         val startedAt = SystemClock.elapsedRealtime()
+        // Mode Otomatis: audio awal ditampung di sini selama deteksi bahasa,
+        // lalu diumpankan utuh ke mesin terpilih (tidak ada yang hilang).
+        val buffered = ArrayList<ShortArray>()
         val asr: LiveEngine = try {
-            if (tinyStore != null) {
+            if (tinyAutoStores != null && tinyLidStore != null) {
+                // Unduhan on-demand: tinylid + paket kandidat yang belum ada,
+                // baru diunduh sekarang karena mode Otomatis dipilih/dipakai.
+                if (!tinyLidStore.isInstalled()) tinyLidStore.download()
+                for (store in tinyAutoStores) if (!store.isInstalled()) store.download()
+                RecordingController.update { it.copy(liveStatus = LiveStatus.DETECTING, liveError = null) }
+                val chosen = detectLanguage(buffered)
+                val store = tinyAutoStores.firstOrNull { it.language == chosen } ?: tinyStore
+                    ?: tinyAutoStores.first()
+                if (!store.isInstalled()) store.download()
+                TinyAsrEngine(store).also { it.start() }.asLiveEngine()
+            } else if (tinyStore != null) {
                 if (!tinyStore.isInstalled()) tinyStore.download()
                 TinyAsrEngine(tinyStore).also { it.start() }.asLiveEngine()
             } else StreamingAsr(modelDir).asLiveEngine()
@@ -83,6 +104,7 @@ class LiveTranscriber(
             RecordingController.update {
                 it.copy(liveStatus = LiveStatus.ERROR, liveError = t.message ?: t.javaClass.simpleName)
             }
+            for (ignored in buffered) queuedSamples.addAndGet(-ignored.size.toLong())
             for (ignored in queue) queuedSamples.addAndGet(-ignored.size.toLong())
             return
         }
@@ -93,7 +115,7 @@ class LiveTranscriber(
             var lastLagUpdate = 0L
             var firstTextLogged = false
             var lagging = false
-            for (chunk in queue) {
+            suspend fun process(chunk: ShortArray) {
                 queuedSamples.addAndGet(-chunk.size.toLong())
                 val events = asr.accept(chunk, chunk.size)
                 if (!firstTextLogged && events.isNotEmpty()) {
@@ -114,6 +136,9 @@ class LiveTranscriber(
                     }
                 }
             }
+            // Audio yang ditampung selama deteksi bahasa diumpankan dulu, utuh.
+            for (chunk in buffered) process(chunk)
+            for (chunk in queue) process(chunk)
             handle(asr.finish())
             completed = true
         } catch (t: Throwable) {
@@ -126,6 +151,72 @@ class LiveTranscriber(
         }
     }
 
+    /**
+     * Mode Otomatis: tampung audio dari antrean ke [buffered] sambil menunggu
+     * cukup ucapan, lalu tinylid memilih bahasa dari kandidat katalog.
+     * Percobaan pertama sesudah 4 detik audio; bila belum ada ucapan atau
+     * probabilitasnya di bawah ambang, dengarkan 2 detik lagi, sampai batas
+     * 10 detik. Sesudah itu (atau bila tinylid gagal dimuat) pakai bahasa
+     * cadangan [tinyStore] (manual terakhir). Model tinylid dilepas begitu
+     * selesai. Rekaman tidak pernah menunggu: audio tetap masuk antrean dan
+     * seluruh buffer diumpankan ke mesin sesudah bahasa terpilih.
+     */
+    private suspend fun detectLanguage(buffered: MutableList<ShortArray>): TinyLanguage {
+        val fallback = tinyStore?.language ?: TinyLanguage.INDONESIA
+        val lidStore = tinyLidStore ?: return fallback
+        val vadPath = tinyAutoStores?.firstOrNull()?.let { File(it.dir, TinyModelStore.VAD).path }
+            ?: return fallback
+        val lid = try {
+            TinyLidEngine(lidStore, vadPath)
+        } catch (t: Throwable) {
+            ProcessLog.log("live", "id=$recordingId tinylid gagal dimuat (${t.message}), pakai ${fallback.id}")
+            return fallback
+        }
+        lid.use {
+            var samples = 0
+            var nextTry = DETECT_FIRST_SAMPLES
+            var lastTried = 0
+            while (true) {
+                val chunk = queue.receiveCatching().getOrNull() ?: break
+                buffered += chunk
+                samples += chunk.size
+                if (samples < nextTry) continue
+                lastTried = samples
+                val hit = lid.detect(concat(buffered, samples), samples, TinyCatalog.autoCandidateIds)
+                ProcessLog.log(
+                    "live",
+                    "id=$recordingId tinylid ${samples * 1000 / StreamingAsr.SAMPLE_RATE} ms -> " +
+                        (hit?.let { "${it.first} p=${"%.2f".format(it.second)}" } ?: "tidak ada ucapan"),
+                )
+                if (hit != null && hit.second >= DETECT_MIN_PROBABILITY) {
+                    return TinyLanguage.fromId(hit.first)
+                }
+                if (samples >= DETECT_MAX_SAMPLES) break
+                nextTry = samples + DETECT_STEP_SAMPLES
+            }
+            // Rekaman dihentikan sebelum batas deteksi: coba sekali pada sisa buffer.
+            if (samples >= StreamingAsr.SAMPLE_RATE && samples > lastTried) {
+                val hit = lid.detect(concat(buffered, samples), samples, TinyCatalog.autoCandidateIds)
+                if (hit != null && hit.second >= DETECT_MIN_PROBABILITY) {
+                    ProcessLog.log("live", "id=$recordingId tinylid akhir -> ${hit.first} p=${"%.2f".format(hit.second)}")
+                    return TinyLanguage.fromId(hit.first)
+                }
+            }
+        }
+        ProcessLog.log("live", "id=$recordingId tinylid ragu/tidak ada ucapan, pakai cadangan ${fallback.id}")
+        return fallback
+    }
+
+    private fun concat(chunks: List<ShortArray>, total: Int): ShortArray {
+        val out = ShortArray(total)
+        var pos = 0
+        for (c in chunks) {
+            c.copyInto(out, pos)
+            pos += c.size
+        }
+        return out
+    }
+
     private var glossary: Glossary? = null
 
     private companion object {
@@ -133,6 +224,18 @@ class LiveTranscriber(
         const val LAG_CLEAR_MS = 500L
         const val MIN_FINISH_MS = 120_000L
         const val MAX_FINISH_MS = 45 * 60_000L
+        // Deteksi bahasa mode Otomatis: coba pada 4 detik audio pertama,
+        // tambah 2 detik tiap percobaan ragu, berhenti pada 10 detik.
+        const val DETECT_FIRST_SAMPLES = 4 * StreamingAsr.SAMPLE_RATE
+        const val DETECT_STEP_SAMPLES = 2 * StreamingAsr.SAMPLE_RATE
+        const val DETECT_MAX_SAMPLES = 10 * StreamingAsr.SAMPLE_RATE
+        // Ambang yakin tinylid: probabilitas bahasa terpilih di antara kandidat.
+        // Di bawah ini dianggap ragu (ucapan mungkin bukan kandidat mana pun,
+        // atau terlalu pendek/berisik) dan bahasa cadangan yang dipakai.
+        // 0,60 dipilih supaya pilihan yang nyaris imbang tidak mengunci bahasa
+        // yang salah sepanjang rekaman; nilai p tiap deteksi dicatat ke log
+        // untuk dievaluasi dari uji HP.
+        const val DETECT_MIN_PROBABILITY = 0.60f
     }
 
     private suspend fun handle(events: List<AsrEvent>) {

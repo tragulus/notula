@@ -160,10 +160,21 @@ class RecordingService : Service() {
             val store = container.modelStore
             val useTiny = container.settings.liveEngine.value == "tinyasr"
             if (useTiny || store.isInstalled()) {
+                val selection = container.settings.tinyLanguage.value
+                val auto = useTiny && com.nousfercorp.triferNoter.asr.TinyCatalog.isAuto(selection)
                 transcriber = LiveTranscriber(
                     store.dir, recordingId, db, scope,
                     phoneState = { com.nousfercorp.triferNoter.util.ProcessLog.briefState(this) },
-                    tinyStore = if (useTiny) container.tinyModelStore(com.nousfercorp.triferNoter.asr.TinyLanguage.fromId(container.settings.tinyLanguage.value)) else null,
+                    // Manual: bahasa terpilih. Otomatis: bahasa manual terakhir
+                    // sebagai cadangan bila deteksi tinylid ragu.
+                    tinyStore = if (useTiny) container.tinyModelStore(
+                        com.nousfercorp.triferNoter.asr.TinyLanguage.fromId(
+                            if (auto) container.settings.tinyLastManualLanguage else selection,
+                        ),
+                    ) else null,
+                    tinyAutoStores = if (auto) com.nousfercorp.triferNoter.asr.TinyCatalog.autoCandidates
+                        .map { container.tinyModelStore(it) } else null,
+                    tinyLidStore = if (auto) container.tinyLidStore else null,
                 ).also { it.start() }
             } else {
                 RecordingController.update { it.copy(liveStatus = LiveStatus.OFF_NO_MODEL) }

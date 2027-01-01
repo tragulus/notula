@@ -36,12 +36,23 @@ class AppSettings(context: Context) {
     private val _liveEngine = MutableStateFlow(prefs.getString(KEY_LIVE_ENGINE, null) ?: "sherpa")
     val liveEngine: StateFlow<String> = _liveEngine.asStateFlow()
 
-    /** Bahasa TinyASR pilihan manual di Pengaturan ("id" bawaan atau "en"). */
+    /**
+     * Bahasa TinyASR di Pengaturan: "auto" (deteksi tinylid di awal rekaman)
+     * atau kode bahasa katalog ("id" bawaan, "ms", "en"). Bawaan tetap "id"
+     * seperti sebelumnya; "auto" hanya bila dipilih pengguna.
+     */
     private val _tinyLanguage = MutableStateFlow(prefs.getString(KEY_TINY_LANGUAGE, null) ?: "id")
     val tinyLanguage: StateFlow<String> = _tinyLanguage.asStateFlow()
 
+    /** Bahasa manual terakhir yang dipilih; cadangan mode Otomatis bila deteksi ragu. */
+    val tinyLastManualLanguage: String
+        get() = prefs.getString(KEY_TINY_LAST_MANUAL, null) ?: "id"
+
     fun setTinyLanguage(id: String) {
-        prefs.edit { putString(KEY_TINY_LANGUAGE, id) }
+        prefs.edit {
+            putString(KEY_TINY_LANGUAGE, id)
+            if (id != "auto") putString(KEY_TINY_LAST_MANUAL, id)
+        }
         _tinyLanguage.value = id
     }
 
@@ -71,5 +82,6 @@ class AppSettings(context: Context) {
         const val KEY_REFINE_MODEL = "refine_model"
         const val KEY_LIVE_ENGINE = "live_engine"
         const val KEY_TINY_LANGUAGE = "tiny_language"
+        const val KEY_TINY_LAST_MANUAL = "tiny_last_manual_language"
     }
 }

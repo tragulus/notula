@@ -49,3 +49,33 @@ Status: prototipe teruji di PC (31 Des 2026), belum masuk APK, belum di-push.
   berisik/jarak jauh. Angka ditulis digit ("80%") — beda gaya dari transkrip sekarang.
 - Streaming di PC uji 3,7x realtime (CPU bersama); klaim HP flagship ±39x realtime
   mode berkas. Perlu ukur di HP Tuan.
+
+## Mode bahasa Otomatis (tinylid) — branch feature/tinylid-auto, 1 Jan 2027
+
+- Pilihan bahasa di Pengaturan: **Otomatis / Indonesia / Melayu / Inggris**
+  (bawaan tetap Indonesia; Otomatis hanya bila dipilih). Katalog bahasa di
+  `TinyModelStore.kt` (`TinyLanguage` + `TinyCatalog`): tiap entri kode bahasa,
+  nama tampil, berkas paket, folder, ukuran. Indonesia dan Melayu berbagi
+  paket id-ms yang sama. Menambah bahasa = tambah satu entri katalog.
+- **Unduhan on-demand**: model bahasa baru diunduh dari server saat bahasa itu
+  dipilih di Pengaturan (atau pertama dipakai merekam bila unduhan saat memilih
+  gagal/belum sempat). Tidak ada bahasa yang diunduh di depan. Status
+  terunduh/belum tampil di Pengaturan.
+- Mode Otomatis memakai **tinylid** (pendeteksi bahasa ±3,9 MB unduhan, dari
+  pustaka TinyASR yang sama; simbol `tinylid_*` terverifikasi ikut terbangun
+  dengan `--features c-api` pada commit terkunci c2e03f2 — tidak perlu naik
+  commit). Kandidat deteksi dari katalog (`TinyCatalog.autoCandidates`,
+  sekarang Indonesia + Inggris; Melayu sengaja belum ikut karena id/ms mirip
+  bunyinya dan paketnya sama).
+- Alur rekaman mode Otomatis: audio awal ditampung (antrean yang sudah ada,
+  rekaman tidak pernah menunggu), status "Mendeteksi bahasa…", percobaan
+  deteksi pada 4 detik audio, tambah 2 detik tiap ragu sampai 10 detik.
+  Ambang yakin p ≥ 0,60; di bawah itu / tidak ada ucapan → bahasa manual
+  terakhir. Sesudah bahasa terpilih, seluruh buffer diumpankan utuh ke mesin
+  dan model tinylid dilepas. Nilai p tiap deteksi dicatat ke ProcessLog.
+- Belum terukur: akurasi tinylid id-vs-en pada audio rapat asli (Inggris
+  beraksen Indonesia, jarak jauh, berisik) — wajib uji HP sebelum Otomatis
+  dijadikan bawaan. Switch bahasa di tengah rekaman belum dikerjakan.
+- Langkah berikutnya (arahan Tuan 1 Jan 2027): daftar bahasa yang lebih
+  panjang dari katalog paket upstream (38 paket), tetap unduh saat dipilih;
+  kandidat Otomatis mengikuti bahasa yang dipilih pengguna/terunduh.

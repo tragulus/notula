@@ -71,6 +71,7 @@
     <string name="model_retry">Coba lagi</string>
     <string name="record_state_finalizing">MENYELESAIKAN…</string>
     <string name="live_loading">Memuat model transkripsi… Suara sudah direkam, teksnya akan menyusul.</string>
+    <string name="live_detecting">Mendeteksi bahasa… Suara sudah direkam, teksnya akan menyusul.</string>
     <string name="live_waiting">Mulai berbicara. Teks akan muncul di sini.</string>
     <string name="live_catching_up">Mengejar… (tertinggal %1$d detik)</string>
     <string name="live_no_model">Model transkripsi belum terpasang. Rekaman tetap tersimpan. Pasang model di Beranda untuk teks live.</string>

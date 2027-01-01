@@ -88,6 +88,43 @@ class TinyAsrEngine(private val store: TinyModelStore, threads: Int = 2) : AutoC
     private external fun nativeFree(ptr: Long)
 }
 
+/**
+ * Pendeteksi bahasa tinylid (model ±4 MB, bagian dari pustaka TinyASR yang
+ * sama) untuk mode Otomatis: mendengar beberapa detik ucapan pertama lalu
+ * memilih satu bahasa dari kandidat. Dipakai sekali di awal rekaman, lalu
+ * ditutup supaya RAM-nya (±31 MB) bebas lagi. Tidak thread-safe.
+ */
+class TinyLidEngine(lidStore: TinyLidStore, vadPath: String) : AutoCloseable {
+    private var ptr: Long
+
+    init {
+        System.loadLibrary("kerani_tinyasr")
+        ptr = nativeLidInit(lidStore.modelFile.path, vadPath)
+        check(ptr != 0L) { "Gagal memuat model tinylid" }
+    }
+
+    /**
+     * Deteksi bahasa dari PCM16 16 kHz; [candidates] mis. "id,en".
+     * Mengembalikan kode bahasa + probabilitasnya di antara kandidat,
+     * atau null bila tidak ada ucapan yang terdengar.
+     */
+    fun detect(samples: ShortArray, n: Int, candidates: String): Pair<String, Float>? {
+        val floats = FloatArray(n) { samples[it] / 32768f }
+        val out = nativeLidDetect(ptr, floats, n, candidates) ?: return null
+        val sep = out.lastIndexOf(':')
+        if (sep <= 0) return null
+        return out.substring(0, sep) to (out.substring(sep + 1).toFloatOrNull() ?: 0f)
+    }
+
+    override fun close() {
+        if (ptr != 0L) { nativeLidFree(ptr); ptr = 0 }
+    }
+
+    private external fun nativeLidInit(modelPath: String, vadPath: String): Long
+    private external fun nativeLidDetect(ptr: Long, samples: FloatArray, n: Int, candidates: String): String?
+    private external fun nativeLidFree(ptr: Long)
+}
+
 /** Antarmuka bersama mesin live (sherpa/TinyASR) untuk LiveTranscriber. */
 interface LiveEngine : AutoCloseable {
     fun accept(samples: ShortArray, n: Int): List<AsrEvent>

@@ -8,7 +8,7 @@ import kotlinx.coroutines.flow.update
 enum class Phase { IDLE, RECORDING, PAUSED, FINALIZING }
 
 /** Status mesin transkripsi live. */
-enum class LiveStatus { OFF_NO_MODEL, LOADING, ACTIVE, ERROR }
+enum class LiveStatus { OFF_NO_MODEL, LOADING, DETECTING, ACTIVE, ERROR }
 
 data class RecState(
     val phase: Phase = Phase.IDLE,

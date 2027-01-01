@@ -370,6 +370,7 @@ private fun LiveTranscriptCard(state: RecState, lines: List<String>, modifier: M
                 state.liveStatus == LiveStatus.ERROR && total == 0 ->
                     stringResource(R.string.live_error, state.liveError ?: "")
                 state.liveStatus == LiveStatus.LOADING && total == 0 -> stringResource(R.string.live_loading)
+                state.liveStatus == LiveStatus.DETECTING && total == 0 -> stringResource(R.string.live_detecting)
                 total == 0 -> stringResource(R.string.live_waiting)
                 else -> null
             }

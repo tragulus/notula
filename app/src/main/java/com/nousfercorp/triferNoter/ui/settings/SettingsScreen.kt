@@ -98,6 +98,10 @@ fun SettingsScreen(
     onLiveEngineChange: (String) -> Unit = {},
     tinyLanguage: String = "id",
     onTinyLanguageChange: (String) -> Unit = {},
+    /** Kode bahasa TinyASR yang paketnya sudah terunduh; sisanya diunduh saat dipilih. */
+    tinyInstalled: Set<String> = emptySet(),
+    /** Pilihan bahasa yang modelnya sedang diunduh, bila ada. */
+    tinyDownloading: String? = null,
     runningJobs: Int = 0,
     onStopAllJobs: () -> Unit = {},
     onSendLog: () -> Unit = {},
@@ -236,13 +240,20 @@ fun SettingsScreen(
                         Spacer(Modifier.height(12.dp))
                         Text("Bahasa TinyASR", style = MaterialTheme.typography.bodyLarge)
                         Text(
-                            "Indonesia: unduhan ±34 MB. Inggris: unduhan ±36 MB. " +
-                                "Model bahasa terpilih diunduh saat pertama dipakai, sesudahnya offline.",
+                            "Otomatis: bahasa dideteksi dari ucapan pertama (Indonesia/Inggris). " +
+                                "Model bahasa baru diunduh dari server saat bahasa itu dipilih " +
+                                "(Indonesia/Melayu ±34 MB satu paket, Inggris ±36 MB, " +
+                                "Otomatis menambah pendeteksi ±4 MB), sesudahnya offline.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                         Spacer(Modifier.height(8.dp))
-                        val languages = listOf("id" to "Indonesia", "en" to "Inggris")
+                        val languages = listOf(
+                            "auto" to "Otomatis",
+                            "id" to "Indonesia",
+                            "ms" to "Melayu",
+                            "en" to "Inggris",
+                        )
                         SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                             languages.forEachIndexed { i, (id, label) ->
                                 SegmentedButton(
@@ -258,6 +269,20 @@ fun SettingsScreen(
                                 ) { Text(label, maxLines = 1) }
                             }
                         }
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            when {
+                                tinyDownloading != null -> "Mengunduh model bahasa terpilih…"
+                                tinyLanguage == "auto" ->
+                                    if ("id" in tinyInstalled && "en" in tinyInstalled)
+                                        "Paket Indonesia dan Inggris sudah terunduh."
+                                    else "Paket yang belum ada diunduh saat Otomatis dipilih/dipakai."
+                                tinyLanguage in tinyInstalled -> "Model bahasa ini sudah terunduh."
+                                else -> "Model bahasa ini belum terunduh; diunduh saat dipilih/dipakai."
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                     // Notula 0.2.1: pilih model Rapikan. Memilih tidak langsung mengunduh; unduh lewat tombol di bawah.
                     Column {

@@ -142,6 +142,8 @@ class MainActivity : ComponentActivity() {
                 val refineModel by container.settings.refineModel.collectAsState()
                 val liveEngine by container.settings.liveEngine.collectAsState()
                 val tinyLanguage by container.settings.tinyLanguage.collectAsState()
+                var tinyInstalled by remember { mutableStateOf(container.tinyInstalledIds()) }
+                var tinyDownloading by remember { mutableStateOf<String?>(null) }
                 val activeWhisper = container.whisperFor(refineModel)
                 val whisperState by activeWhisper.state.collectAsState()
                 val mediumState by container.whisperMedium.state.collectAsState()
@@ -450,7 +452,27 @@ class MainActivity : ComponentActivity() {
                             liveEngine = liveEngine,
                             onLiveEngineChange = container.settings::setLiveEngine,
                             tinyLanguage = tinyLanguage,
-                            onTinyLanguageChange = container.settings::setTinyLanguage,
+                            onTinyLanguageChange = { id ->
+                                container.settings.setTinyLanguage(id)
+                                // Model bahasa baru diunduh dari server saat bahasa
+                                // itu dipilih, bukan semua bahasa di depan. Gagal
+                                // unduh tidak fatal: rekaman pertama mencoba lagi.
+                                if (tinyDownloading == null) {
+                                    tinyDownloading = id
+                                    container.appScope.launch {
+                                        runCatching { container.downloadTinySelection(id) }
+                                            .onFailure {
+                                                com.nousfercorp.triferNoter.util.ProcessLog.log(
+                                                    "tinyasr", "unduh model $id gagal: ${it.message}",
+                                                )
+                                            }
+                                        tinyInstalled = container.tinyInstalledIds()
+                                        tinyDownloading = null
+                                    }
+                                }
+                            },
+                            tinyInstalled = tinyInstalled,
+                            tinyDownloading = tinyDownloading,
                             onOpenGlossary = { navController.navigate(ROUTE_GLOSSARY) { launchSingleTop = true } },
                             onOpenVoiceProfiles = { navController.navigate(ROUTE_PROFILES) { launchSingleTop = true } },
                             onOpenTrash = { navController.navigate(ROUTE_TRASH) { launchSingleTop = true } },
