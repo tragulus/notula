@@ -1,6 +1,6 @@
 package id.tragulus.notula.desktop.engine
 
-import com.nousfercorp.triferNoter.asr.HallucinationFilter
+import id.tragulus.kerani.asr.HallucinationFilter
 import id.tragulus.notula.core.TranscriptSegment
 import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.math.sqrt

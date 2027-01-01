@@ -15,13 +15,13 @@ val keystoreProps = Properties().apply {
 }
 
 android {
-    namespace = "com.nousfercorp.triferNoter"
+    namespace = "id.tragulus.kerani"
     compileSdk {
         version = release(37)
     }
 
     defaultConfig {
-        // ID aplikasi sendiri agar terpasang terpisah dari Trifer Noter. Tetap "notula" setelah berganti nama jadi
+        // ID aplikasi yang terpasang di HP. Tetap "notula" setelah berganti nama jadi
         // Kerani (0.3.7): bila diubah, Android menganggapnya aplikasi lain dan rekaman lama tidak ikut.
         // Nama paket kode (namespace) tetap, supaya JNI mesin transkripsi tidak berubah.
         applicationId = "id.tragulus.notula"

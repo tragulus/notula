@@ -38,7 +38,7 @@ std::vector<uint8_t> readFile(const std::string& path) {
 extern "C" {
 
 JNIEXPORT jlong JNICALL
-Java_com_nousfercorp_triferNoter_asr_TinyAsrEngine_nativeInit(
+Java_id_tragulus_kerani_asr_TinyAsrEngine_nativeInit(
         JNIEnv* env, jobject, jstring modelPath, jstring vadPath, jstring paraPath, jint threads) {
     auto get = [&](jstring s) {
         if (!s) return std::string();
@@ -58,7 +58,7 @@ Java_com_nousfercorp_triferNoter_asr_TinyAsrEngine_nativeInit(
 }
 
 JNIEXPORT jboolean JNICALL
-Java_com_nousfercorp_triferNoter_asr_TinyAsrEngine_nativeStartSession(
+Java_id_tragulus_kerani_asr_TinyAsrEngine_nativeStartSession(
         JNIEnv* env, jobject, jlong ptr, jstring language, jstring contextTitle) {
     auto* e = reinterpret_cast<Engine*>(ptr);
     if (!e || !e->models) return JNI_FALSE;
@@ -77,7 +77,7 @@ Java_com_nousfercorp_triferNoter_asr_TinyAsrEngine_nativeStartSession(
 
 // Mengembalikan JSON peristiwa TinyASR apa adanya; diurai di Kotlin (org.json).
 JNIEXPORT jstring JNICALL
-Java_com_nousfercorp_triferNoter_asr_TinyAsrEngine_nativePush(
+Java_id_tragulus_kerani_asr_TinyAsrEngine_nativePush(
         JNIEnv* env, jobject, jlong ptr, jfloatArray samples, jint n) {
     auto* e = reinterpret_cast<Engine*>(ptr);
     if (!e || !e->session || n <= 0) return nullptr;
@@ -87,7 +87,7 @@ Java_com_nousfercorp_triferNoter_asr_TinyAsrEngine_nativePush(
 }
 
 JNIEXPORT jstring JNICALL
-Java_com_nousfercorp_triferNoter_asr_TinyAsrEngine_nativeFinish(JNIEnv* env, jobject, jlong ptr) {
+Java_id_tragulus_kerani_asr_TinyAsrEngine_nativeFinish(JNIEnv* env, jobject, jlong ptr) {
     auto* e = reinterpret_cast<Engine*>(ptr);
     if (!e || !e->session) return nullptr;
     jstring out = toJava(env, tinyasr_session_finish(e->session));
@@ -97,7 +97,7 @@ Java_com_nousfercorp_triferNoter_asr_TinyAsrEngine_nativeFinish(JNIEnv* env, job
 }
 
 JNIEXPORT void JNICALL
-Java_com_nousfercorp_triferNoter_asr_TinyAsrEngine_nativeFree(JNIEnv*, jobject, jlong ptr) {
+Java_id_tragulus_kerani_asr_TinyAsrEngine_nativeFree(JNIEnv*, jobject, jlong ptr) {
     auto* e = reinterpret_cast<Engine*>(ptr);
     if (!e) return;
     if (e->session) tinyasr_session_free(e->session);
@@ -112,7 +112,7 @@ Java_com_nousfercorp_triferNoter_asr_TinyAsrEngine_nativeFree(JNIEnv*, jobject, 
 // [{"text","start","end"}] (detik, relatif awal umpan sesi ini) atau null
 // bila butuh audio lagi.
 JNIEXPORT jboolean JNICALL
-Java_com_nousfercorp_triferNoter_asr_TinyAsrEngine_nativeFileStart(
+Java_id_tragulus_kerani_asr_TinyAsrEngine_nativeFileStart(
         JNIEnv* env, jobject, jlong ptr, jstring language, jstring contextTitle,
         jstring contextDescription) {
     auto* e = reinterpret_cast<Engine*>(ptr);
@@ -134,7 +134,7 @@ Java_com_nousfercorp_triferNoter_asr_TinyAsrEngine_nativeFileStart(
 }
 
 JNIEXPORT void JNICALL
-Java_com_nousfercorp_triferNoter_asr_TinyAsrEngine_nativeFilePush(
+Java_id_tragulus_kerani_asr_TinyAsrEngine_nativeFilePush(
         JNIEnv* env, jobject, jlong ptr, jfloatArray samples, jint n) {
     auto* e = reinterpret_cast<Engine*>(ptr);
     if (!e || !e->file || n <= 0) return;
@@ -144,32 +144,32 @@ Java_com_nousfercorp_triferNoter_asr_TinyAsrEngine_nativeFilePush(
 }
 
 JNIEXPORT jstring JNICALL
-Java_com_nousfercorp_triferNoter_asr_TinyAsrEngine_nativeFileNext(JNIEnv* env, jobject, jlong ptr) {
+Java_id_tragulus_kerani_asr_TinyAsrEngine_nativeFileNext(JNIEnv* env, jobject, jlong ptr) {
     auto* e = reinterpret_cast<Engine*>(ptr);
     if (!e || !e->file) return nullptr;
     return toJava(env, tinyasr_file_next(e->file));
 }
 
 JNIEXPORT void JNICALL
-Java_com_nousfercorp_triferNoter_asr_TinyAsrEngine_nativeFileFinish(JNIEnv*, jobject, jlong ptr) {
+Java_id_tragulus_kerani_asr_TinyAsrEngine_nativeFileFinish(JNIEnv*, jobject, jlong ptr) {
     auto* e = reinterpret_cast<Engine*>(ptr);
     if (e && e->file) tinyasr_file_finish(e->file);
 }
 
 JNIEXPORT jfloat JNICALL
-Java_com_nousfercorp_triferNoter_asr_TinyAsrEngine_nativeFileProgress(JNIEnv*, jobject, jlong ptr) {
+Java_id_tragulus_kerani_asr_TinyAsrEngine_nativeFileProgress(JNIEnv*, jobject, jlong ptr) {
     auto* e = reinterpret_cast<Engine*>(ptr);
     return (e && e->file) ? tinyasr_file_progress(e->file) : -1.f;
 }
 
 JNIEXPORT jfloat JNICALL
-Java_com_nousfercorp_triferNoter_asr_TinyAsrEngine_nativeFilePosition(JNIEnv*, jobject, jlong ptr) {
+Java_id_tragulus_kerani_asr_TinyAsrEngine_nativeFilePosition(JNIEnv*, jobject, jlong ptr) {
     auto* e = reinterpret_cast<Engine*>(ptr);
     return (e && e->file) ? tinyasr_file_position(e->file) : -1.f;
 }
 
 JNIEXPORT void JNICALL
-Java_com_nousfercorp_triferNoter_asr_TinyAsrEngine_nativeFileFree(JNIEnv*, jobject, jlong ptr) {
+Java_id_tragulus_kerani_asr_TinyAsrEngine_nativeFileFree(JNIEnv*, jobject, jlong ptr) {
     auto* e = reinterpret_cast<Engine*>(ptr);
     if (e && e->file) { tinyasr_file_free(e->file); e->file = nullptr; }
 }
@@ -179,7 +179,7 @@ Java_com_nousfercorp_triferNoter_asr_TinyAsrEngine_nativeFileFree(JNIEnv*, jobje
 // yang sama). Model dimuat dari berkas; VAD Silero yang sama dengan TinyASR
 // dipasang supaya deteksi hanya mendengar ucapan, bukan bunyi sekitar.
 JNIEXPORT jlong JNICALL
-Java_com_nousfercorp_triferNoter_asr_TinyLidEngine_nativeLidInit(
+Java_id_tragulus_kerani_asr_TinyLidEngine_nativeLidInit(
         JNIEnv* env, jobject, jstring modelPath, jstring vadPath) {
     std::vector<uint8_t> model = readFile(fromJava(env, modelPath));
     if (model.empty()) return 0;
@@ -193,7 +193,7 @@ Java_com_nousfercorp_triferNoter_asr_TinyLidEngine_nativeLidInit(
 // Mengembalikan "kode:probabilitas" (mis. "en:0.93"), atau null bila tidak
 // ada ucapan / kandidat tidak dikenal tinylid.
 JNIEXPORT jstring JNICALL
-Java_com_nousfercorp_triferNoter_asr_TinyLidEngine_nativeLidDetect(
+Java_id_tragulus_kerani_asr_TinyLidEngine_nativeLidDetect(
         JNIEnv* env, jobject, jlong ptr, jfloatArray samples, jint n, jstring candidates) {
     auto* lid = reinterpret_cast<TinylidModel*>(ptr);
     if (!lid || n <= 0) return nullptr;
@@ -212,7 +212,7 @@ Java_com_nousfercorp_triferNoter_asr_TinyLidEngine_nativeLidDetect(
 }
 
 JNIEXPORT void JNICALL
-Java_com_nousfercorp_triferNoter_asr_TinyLidEngine_nativeLidFree(JNIEnv*, jobject, jlong ptr) {
+Java_id_tragulus_kerani_asr_TinyLidEngine_nativeLidFree(JNIEnv*, jobject, jlong ptr) {
     tinylid_free(reinterpret_cast<TinylidModel*>(ptr));
 }
 

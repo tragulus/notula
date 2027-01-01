@@ -1,6 +1,7 @@
 package id.tragulus.notula.desktop.engine
 
-import com.nousfercorp.triferNoter.export.Block
+import id.tragulus.kerani.export.DocxWriter
+import id.tragulus.kerani.export.Block
 import id.tragulus.notula.core.ActionItem
 import id.tragulus.notula.core.MeetingNotes
 import id.tragulus.notula.core.NotulaDocument
@@ -91,7 +92,7 @@ class ExportTest {
         val dir = createTempDirFor("ekspor")
         val blocks = Export.blocks(doc, includeTranscript = true, draft = true)
         val docx = File(dir, "a.docx")
-        com.nousfercorp.triferNoter.export.DocxWriter.write(blocks, docx)
+        DocxWriter.write(blocks, docx)
         ZipFile(docx).use { z -> assertTrue(z.getEntry("word/document.xml") != null) }
         val pdf = File(dir, "a.pdf")
         PdfExport.write(blocks, pdf, footer = "Kerani")

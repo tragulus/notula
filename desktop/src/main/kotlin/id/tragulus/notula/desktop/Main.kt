@@ -72,7 +72,7 @@ import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberDialogState
 import androidx.compose.ui.window.rememberWindowState
-import com.nousfercorp.triferNoter.ui.theme.TriferNoterTheme
+import id.tragulus.kerani.ui.theme.KeraniAppTheme
 import id.tragulus.notula.core.ActionItem
 import id.tragulus.notula.core.NotesFormat
 import id.tragulus.notula.core.NotulaDocument
@@ -376,7 +376,7 @@ private fun notulaApp() = application {
         exitApplication()
     }
 
-    TriferNoterTheme(darkTheme = dark) {
+    KeraniAppTheme(darkTheme = dark) {
         val selectedId = (page as? Page.Rec)?.id
         val selected = recordings.firstOrNull { it.id == selectedId }
         var mainWindow by remember { mutableStateOf<ComposeWindow?>(null) }

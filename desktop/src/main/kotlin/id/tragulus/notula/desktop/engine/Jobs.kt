@@ -1,12 +1,13 @@
 package id.tragulus.notula.desktop.engine
 
+import id.tragulus.kerani.speakers.SpeakerSpan
 import id.tragulus.notula.desktop.tr
-import com.nousfercorp.triferNoter.asr.ChunkPlanner
-import com.nousfercorp.triferNoter.asr.HallucinationFilter
-import com.nousfercorp.triferNoter.importer.Checkpoints
-import com.nousfercorp.triferNoter.refine.LiveSpan
-import com.nousfercorp.triferNoter.refine.SegmentGate
-import com.nousfercorp.triferNoter.speakers.SpeakerLabeler
+import id.tragulus.kerani.asr.ChunkPlanner
+import id.tragulus.kerani.asr.HallucinationFilter
+import id.tragulus.kerani.importer.Checkpoints
+import id.tragulus.kerani.refine.LiveSpan
+import id.tragulus.kerani.refine.SegmentGate
+import id.tragulus.kerani.speakers.SpeakerLabeler
 import id.tragulus.notula.core.EditedSegments
 import id.tragulus.notula.core.Speaker
 import id.tragulus.notula.core.TranscriptSegment
@@ -259,7 +260,7 @@ object Jobs {
         val newSegs = fresh.sortedBy { it.startMs }.map { TranscriptSegment(it.startMs, it.endMs, it.text, speakerId = null, source = source) }
         rec.update { doc ->
             // Label pembicara lama dipertahankan menurut tumpang tindih waktu.
-            val spans = doc.segments.filter { it.speakerId != null }.map { com.nousfercorp.triferNoter.speakers.SpeakerSpan(it.startMs, it.endMs, it.speakerId!!) }
+            val spans = doc.segments.filter { it.speakerId != null }.map { SpeakerSpan(it.startMs, it.endMs, it.speakerId!!) }
             val labeled = newSegs.map { s -> if (spans.isEmpty()) s else s.copy(speakerId = SpeakerLabeler.speakerFor(spans, s.startMs, s.endMs)) }
             doc.copy(segments = EditedSegments.merge(doc.segments, labeled))
         }

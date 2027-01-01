@@ -163,7 +163,7 @@ Catatan: "selisih vs Whisper" memakai transkrip Whisper medium q8_0 sebagai pemb
 
 ## 6e. Rapikan dengan Whisper medium q8_0 (F3b, 2026-11-18)
 
-whisper.cpp dibangun di dalam aplikasi (NDK, `-march=armv8.6-a`, CPU saja, `libtrifer_whisper.so` 2,8 MB) dan dipakai untuk memproses ulang audio tersimpan. Audio dipotong ≤20 dtk di jeda, tiap potongan diproses Whisper (jendela encoder penuh, greedy), lalu transkrip diganti secara atomik.
+whisper.cpp dibangun di dalam aplikasi (NDK, `-march=armv8.6-a`, CPU saja, `libkerani_whisper.so` 2,8 MB) dan dipakai untuk memproses ulang audio tersimpan. Audio dipotong ≤20 dtk di jeda, tiap potongan diproses Whisper (jendela encoder penuh, greedy), lalu transkrip diganti secara atomik.
 
 **Hasil pada audio FLEURS 4 menit (acuan pasti):**
 

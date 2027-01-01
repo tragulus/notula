@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Benchmark STT on-device (whisper.cpp) untuk Trifer Noter, tahap M2a.
+"""Benchmark STT on-device (whisper.cpp) untuk Kerani, tahap M2a.
 
 Alur:
   prep   : ambil sampel FLEURS Indonesia (data uji publik, CC-BY) -> wav 16 kHz + referensi

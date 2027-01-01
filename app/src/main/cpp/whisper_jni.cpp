@@ -1,5 +1,5 @@
 // Jembatan JNI tipis ke whisper.cpp untuk fitur "Rapikan".
-// Kelas Kotlin: com.nousfercorp.triferNoter.asr.WhisperEngine
+// Kelas Kotlin: id.tragulus.kerani.asr.WhisperEngine
 #include <jni.h>
 #include <android/log.h>
 
@@ -12,8 +12,8 @@
 #include "whisper.h"
 #include "whisper_run.h"
 
-#define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "TriferWhisper", __VA_ARGS__)
-#define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "TriferWhisper", __VA_ARGS__)
+#define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "KeraniWhisper", __VA_ARGS__)
+#define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "KeraniWhisper", __VA_ARGS__)
 
 namespace {
 std::atomic<bool> g_abort{false};
@@ -32,7 +32,7 @@ std::string to_std(JNIEnv *env, jstring s) {
 extern "C" {
 
 JNIEXPORT jlong JNICALL
-Java_com_nousfercorp_triferNoter_asr_WhisperEngine_nativeInit(JNIEnv *env, jobject, jstring modelPath) {
+Java_id_tragulus_kerani_asr_WhisperEngine_nativeInit(JNIEnv *env, jobject, jstring modelPath) {
     const std::string path = to_std(env, modelPath);
     // Kernel SME (HP terbaru) belum pernah diuji di Notula; pakai jalur i8mm yang sudah diukur.
     setenv("GGML_KLEIDIAI_SME", "0", 1);
@@ -44,12 +44,12 @@ Java_com_nousfercorp_triferNoter_asr_WhisperEngine_nativeInit(JNIEnv *env, jobje
 }
 
 JNIEXPORT void JNICALL
-Java_com_nousfercorp_triferNoter_asr_WhisperEngine_nativeFree(JNIEnv *, jobject, jlong ptr) {
+Java_id_tragulus_kerani_asr_WhisperEngine_nativeFree(JNIEnv *, jobject, jlong ptr) {
     if (ptr != 0) whisper_free(reinterpret_cast<whisper_context *>(ptr));
 }
 
 JNIEXPORT void JNICALL
-Java_com_nousfercorp_triferNoter_asr_WhisperEngine_nativeAbort(JNIEnv *, jobject, jboolean abort) {
+Java_id_tragulus_kerani_asr_WhisperEngine_nativeAbort(JNIEnv *, jobject, jboolean abort) {
     g_abort.store(abort == JNI_TRUE);
 }
 
@@ -58,7 +58,7 @@ Java_com_nousfercorp_triferNoter_asr_WhisperEngine_nativeAbort(JNIEnv *, jobject
  * Mengembalikan larik string berformat "t0Ms|t1Ms|noSpeechProb|teks", atau null bila gagal/dibatalkan.
  */
 JNIEXPORT jobjectArray JNICALL
-Java_com_nousfercorp_triferNoter_asr_WhisperEngine_nativeTranscribe(
+Java_id_tragulus_kerani_asr_WhisperEngine_nativeTranscribe(
         JNIEnv *env, jobject, jlong ptr, jfloatArray samples, jint nSamples, jint threads,
         jint audioCtx, jstring prompt, jstring language) {
     auto *ctx = reinterpret_cast<whisper_context *>(ptr);
@@ -105,7 +105,7 @@ Java_com_nousfercorp_triferNoter_asr_WhisperEngine_nativeTranscribe(
 
 /** Peluang tiap bahasa di [ids] untuk satu potongan audio (<= 30 detik), urutannya sama. null bila gagal. */
 JNIEXPORT jfloatArray JNICALL
-Java_com_nousfercorp_triferNoter_asr_WhisperEngine_nativeLanguageProbs(
+Java_id_tragulus_kerani_asr_WhisperEngine_nativeLanguageProbs(
         JNIEnv *env, jobject, jlong ptr, jfloatArray samples, jint nSamples, jint threads, jobjectArray ids) {
     auto *ctx = reinterpret_cast<whisper_context *>(ptr);
     if (ctx == nullptr) return nullptr;
@@ -126,7 +126,7 @@ Java_com_nousfercorp_triferNoter_asr_WhisperEngine_nativeLanguageProbs(
 
 /** Buat ulang model dengan kuantisasi lain (lihat requant.h). [type] = nilai ggml_type. null bila berhasil. */
 JNIEXPORT jstring JNICALL
-Java_com_nousfercorp_triferNoter_asr_WhisperRequant_nativeRequant(
+Java_id_tragulus_kerani_asr_WhisperRequant_nativeRequant(
         JNIEnv *env, jobject self, jstring src, jstring dst, jint type, jint threads) {
     jclass cls = env->GetObjectClass(self);
     jmethodID onProgress = env->GetMethodID(cls, "onProgress", "(F)Z");

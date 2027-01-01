@@ -3,11 +3,11 @@
     <application>
         <!-- Alat uji internal (hanya build debug): jalankan mesin live pada berkas WAV dan hitung WER/RTF. -->
         <activity
-            android:name="com.nousfercorp.triferNoter.debug.DebugTranscribeActivity"
+            android:name="id.tragulus.kerani.debug.DebugTranscribeActivity"
             android:exported="true" />
         <!-- Galeri tampilan (hanya debug): merender layar dengan data contoh untuk tangkapan layar. -->
         <activity
-            android:name="com.nousfercorp.triferNoter.debug.UiGalleryActivity"
+            android:name="id.tragulus.kerani.debug.UiGalleryActivity"
             android:exported="true" />
     </application>
 </manifest>
