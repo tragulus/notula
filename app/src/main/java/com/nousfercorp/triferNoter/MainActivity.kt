@@ -105,8 +105,14 @@ class MainActivity : ComponentActivity() {
             repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
                 LiveModel.cancelLateRelease()
                 try {
-                    combine(container.modelStore.state, ImportController.progress) { m, jobs ->
-                        m is ModelState.Ready && jobs.isEmpty()
+                    // Preload Sherpa hanya bila Sherpa mesin live terpilih; pengguna
+                    // TinyASR tidak perlu model ±340 MB dimuat di latar.
+                    combine(
+                        container.modelStore.state,
+                        ImportController.progress,
+                        container.settings.liveEngine,
+                    ) { m, jobs, engine ->
+                        engine == "sherpa" && m is ModelState.Ready && jobs.isEmpty()
                     }.distinctUntilChanged().collect { ready ->
                         if (ready) LiveModel.preload(applicationContext, container.modelStore)
                     }
@@ -270,6 +276,7 @@ class MainActivity : ComponentActivity() {
                             micDenied = micDenied,
                             onOpenRecording = { id -> navController.navigate("$ROUTE_DETAIL/$id") },
                             modelState = modelState,
+                            liveEngine = liveEngine,
                             onImportClick = ::importClick,
                             onCancelImport = { id ->
                                 Jobs.cancel(this@MainActivity, id, ImportController.progress.value[id]?.kind ?: JobKind.TRANSCRIBE)
@@ -338,7 +345,7 @@ class MainActivity : ComponentActivity() {
                             whisperState = whisperState,
                             onDownloadWhisper = { container.appScope.launch { activeWhisper.download() } },
                             onRefine = {
-                                RefineService.enqueue(this@MainActivity, id)
+                                RefineService.enqueue(this@MainActivity, id, engine = refineModel)
                                 offerProcessMode = true
                             },
                             onSendToAi = { navController.navigate("$ROUTE_SEND/$id") },
@@ -355,7 +362,7 @@ class MainActivity : ComponentActivity() {
                             onRefineModelChange = container.settings::setRefineModel,
                             onContinueTranscript = { ImportService.continueTranscript(this@MainActivity, id) },
                             onRefineRange = { r ->
-                                RefineService.enqueue(this@MainActivity, id, range = r)
+                                RefineService.enqueue(this@MainActivity, id, range = r, engine = refineModel)
                                 offerProcessMode = true
                             },
                         )
@@ -450,7 +457,14 @@ class MainActivity : ComponentActivity() {
                             refineModel = refineModel,
                             onRefineModelChange = container.settings::setRefineModel,
                             liveEngine = liveEngine,
-                            onLiveEngineChange = container.settings::setLiveEngine,
+                            onLiveEngineChange = { id ->
+                                container.settings.setLiveEngine(id)
+                                // Sherpa tambahan: modelnya diunduh saat dipilih,
+                                // bukan disiapkan di muka untuk semua pengguna.
+                                if (id == "sherpa" && !container.modelStore.isInstalled()) {
+                                    container.appScope.launch { container.modelStore.download() }
+                                }
+                            },
                             tinyLanguage = tinyLanguage,
                             onTinyLanguageChange = { id ->
                                 container.settings.setTinyLanguage(id)

@@ -103,7 +103,7 @@ fun SettingsScreen(
     onOpenTrash: () -> Unit = {},
     refineModel: String = "medium",
     onRefineModelChange: (String) -> Unit = {},
-    liveEngine: String = "sherpa",
+    liveEngine: String = "tinyasr",
     onLiveEngineChange: (String) -> Unit = {},
     tinyLanguage: String = "id",
     onTinyLanguageChange: (String) -> Unit = {},
@@ -153,7 +153,7 @@ fun SettingsScreen(
         ) {
             item {
                 SettingsGroup(stringResource(R.string.settings_section_transcription), initiallyExpanded = true) {
-                    // Mesin transkrip live: TinyASR (bahasa bisa otomatis) atau Sherpa lama.
+                    // Mesin transkrip live: TinyASR bawaan; Sherpa tambahan opsional.
                     SetRow {
                         Text(stringResource(R.string.settings_live_engine), style = MaterialTheme.typography.titleMedium)
                         Text(
@@ -164,7 +164,10 @@ fun SettingsScreen(
                         )
                         Spacer(Modifier.height(11.dp))
                         SegOptions(
-                            options = listOf("sherpa" to "Sherpa", "tinyasr" to "TinyASR"),
+                            options = listOf(
+                                "tinyasr" to stringResource(R.string.settings_live_engine_tinyasr),
+                                "sherpa" to stringResource(R.string.settings_live_engine_sherpa),
+                            ),
                             selected = liveEngine,
                             onSelect = onLiveEngineChange,
                         )
@@ -243,6 +246,7 @@ fun SettingsScreen(
                         Spacer(Modifier.height(11.dp))
                         SegOptions(
                             options = listOf(
+                                "tinyasr" to stringResource(R.string.settings_refine_tinyasr),
                                 "medium" to stringResource(R.string.settings_refine_medium),
                                 "turbo" to stringResource(R.string.settings_refine_turbo),
                             ),

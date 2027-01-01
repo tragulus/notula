@@ -79,3 +79,15 @@ Status: prototipe teruji di PC (31 Des 2026), belum masuk APK, belum di-push.
 - Langkah berikutnya (arahan Tuan 1 Jan 2027): daftar bahasa yang lebih
   panjang dari katalog paket upstream (38 paket), tetap unduh saat dipilih;
   kandidat Otomatis mengikuti bahasa yang dipilih pengguna/terunduh.
+- Rapikan cepat TinyASR (1 Jan 2027, pilihan Tuan): opsi ketiga model Rapikan
+  "Sangat cepat" memakai file pass TinyASR (`tinyasr_file_*`, full-context
+  beam bawaan 4) atas WAV tersimpan, diumpankan per 5 detik. Bahasa mengikuti
+  pilihan TinyASR di Pengaturan (Otomatis = tinylid pada awal rentang audio,
+  ambang sama dengan live); model diunduh saat dipakai bila belum ada.
+  Context hint = judul rekaman + istilah kamus; kamus tetap diterapkan
+  sesudahnya. Titik simpan memakai format Rapikan yang sama dengan satuan
+  detik audio dan kunci khusus TinyASR; resume mengumpankan ulang dari akhir
+  segmen terakhir. Hasilnya hasil cepat/sementara: penanda sumber per rekaman
+  (`refine_source`) membedakannya di Detail, dan Rapikan Whisper
+  medium/turbo tetap tersedia menimpanya sebagai kualitas akhir. Kecepatan
+  dan akurasi Indonesia file pass belum terukur di HP Tuan.

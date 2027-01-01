@@ -241,6 +241,12 @@ fun DetailScreen(
                 .sortedBy { it.first }
                 .map { it.second }
         }
+        val transcriptSource = remember(current.id, segments.size) {
+            context.getSharedPreferences(
+                com.nousfercorp.triferNoter.refine.RefineService.SOURCE_PREFS,
+                android.content.Context.MODE_PRIVATE,
+            ).getString(current.id.toString(), null)
+        }
         val job = importProgress[current.id]
         val canContinue = job == null && current.audioPath != null &&
             (current.status == RecordingStatus.TERHENTI.name || current.status == RecordingStatus.GAGAL.name)
@@ -501,7 +507,7 @@ fun DetailScreen(
                                     else -> null
                                 },
                             )
-                            else -> if (canRefine && WhisperSupport.isSupported) {
+                            else -> if (canRefine) {
                                 RefineCard(
                                     state = whisperState,
                                     durationMs = current.durationMs,
@@ -540,7 +546,22 @@ fun DetailScreen(
                     }
                 }
 
-                if (timeline.isEmpty()) {
+                // Penanda sumber: hasil cepat TinyASR dibedakan dari hasil akhir Whisper.
+            if (segments.isNotEmpty() && transcriptSource != null) {
+                item {
+                    Text(
+                        stringResource(
+                            if (transcriptSource == "tinyasr") R.string.detail_transcript_source_tinyasr
+                            else R.string.detail_transcript_source_whisper,
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 4.dp),
+                    )
+                }
+            }
+
+            if (timeline.isEmpty()) {
                     item {
                         Text(
                             stringResource(R.string.detail_no_transcript),
@@ -938,6 +959,7 @@ private fun RefineCard(
             // mode gelap) dengan satu tanda centang; yang tidak dipilih polos. Status unduhan dibaca dari tombol di bawah.
             SegOptions(
                 options = listOf(
+                    "tinyasr" to stringResource(R.string.settings_refine_tinyasr),
                     "medium" to stringResource(R.string.settings_refine_medium),
                     "turbo" to stringResource(R.string.settings_refine_turbo),
                 ),
@@ -945,27 +967,43 @@ private fun RefineCard(
                 onSelect = onModelChange,
             )
             Text(
-                stringResource(if (model == "turbo") R.string.refine_model_hint_slow else R.string.refine_model_hint_fast),
+                stringResource(
+                    when (model) {
+                        "tinyasr" -> R.string.refine_model_hint_tinyasr
+                        "turbo" -> R.string.refine_model_hint_slow
+                        else -> R.string.refine_model_hint_fast
+                    },
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            when (state) {
-                is ModelState.Ready -> {
+            when {
+                model == "tinyasr" || state is ModelState.Ready -> {
                     // Notula 0.2.8: Medium dengan jendela encoder sebanding (RTF ±0,5) + pengisian celah; large-v3-turbo
                     // q8_0 hasil buat ulang dengan jendela penuh ±2x waktu Medium (docs/benchmark.md §9).
                     // Notula 0.2.14: kecepatan terukur di HP ini (bila sudah pernah Rapikan ≥5 menit audio) lebih jujur.
                     val ctx = LocalContext.current
                     val measured = remember(model) { RefineSpeed.get(ctx, model) }
+                    // TinyASR: kecepatan di HP ini belum terukur sampai Rapikan pertama selesai,
+                    // jadi tidak ada perkiraan menit yang dikarang; sesudah terukur baru tampil.
                     val factor = measured ?: if (model == "turbo") 1.0f else 0.5f
                     val minutes = ((durationMs / 60_000f) * factor).toInt().coerceAtLeast(1)
-                    Text(
-                        if (measured != null) stringResource(R.string.refine_estimate_measured, durationText(minutes))
-                        else stringResource(R.string.refine_estimate, minutes),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
+                    if (model != "tinyasr" || measured != null) {
+                        Text(
+                            if (measured != null) stringResource(R.string.refine_estimate_measured, durationText(minutes))
+                            else stringResource(R.string.refine_estimate, minutes),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    if (model != "tinyasr" && !WhisperSupport.isSupported) {
+                        Text(
+                            stringResource(R.string.sync_refine_here_unsupported),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
                     var pickPart by remember { mutableStateOf(false) }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (model == "tinyasr" || WhisperSupport.isSupported) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = onRefine, shape = RoundedCornerShape(50), contentPadding = PaddingValues(horizontal = 16.dp)) {
                             Text(stringResource(R.string.refine_start))
                         }
@@ -985,14 +1023,14 @@ private fun RefineCard(
                         )
                     }
                 }
-                is ModelState.Downloading -> {
+                state is ModelState.Downloading -> {
                     Text(
                         stringResource(R.string.refine_model_downloading, (state.fraction * 100).toInt()),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     AppProgress(state.fraction)
                 }
-                is ModelState.Failed -> {
+                state is ModelState.Failed -> {
                     Text(stringResource(R.string.model_failed, state.message), color = MaterialTheme.colorScheme.error)
                     Button(onClick = onDownload, shape = RoundedCornerShape(50)) {
                         Text(stringResource(R.string.model_retry))
