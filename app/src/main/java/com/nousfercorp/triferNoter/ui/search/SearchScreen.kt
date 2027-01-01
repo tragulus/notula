@@ -98,7 +98,7 @@ fun SearchScreen(
                     value = query,
                     onValueChange = { query = it },
                     singleLine = true,
-                    shape = RoundedCornerShape(22.dp),
+                    shape = RoundedCornerShape(50),
                     placeholder = { Text(stringResource(R.string.home_search_hint)) },
                     leadingIcon = { Icon(painterResource(R.drawable.ic_cari), contentDescription = null) },
                     modifier = Modifier.fillMaxWidth().focusRequester(focus),
@@ -120,8 +120,16 @@ fun SearchScreen(
                     SectionTitle(list.first().title, Modifier.padding(top = 14.dp))
                 }
                 items(list, key = { "h${it.segmentId}" }) { h ->
+                    androidx.compose.material3.Surface(
+                        shape = RoundedCornerShape(24.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        shadowElevation = 2.dp,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().clickable { onOpenHit(h.recordingId, h.startMs) }.padding(vertical = 8.dp),
+                        modifier = Modifier.fillMaxWidth().clickable { onOpenHit(h.recordingId, h.startMs) }
+                            .padding(horizontal = 16.dp, vertical = 13.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         Text(
@@ -134,7 +142,7 @@ fun SearchScreen(
                             Text(highlight(h.text, words), style = MaterialTheme.typography.bodyMedium)
                         }
                     }
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    }
                 }
             }
         }

@@ -161,7 +161,7 @@ fun SendToAiScreen(
         if (current == null || part == null) return@Scaffold
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(inner),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 32.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
@@ -255,7 +255,7 @@ fun SendToAiScreen(
             }
 
             item {
-                AppCard(container = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)) {
+                AppCard {
                     Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
                             stringResource(R.string.ai_preview, part.index, part.total, part.words),
@@ -468,8 +468,9 @@ private fun TemplateRow(title: String, subtitle: String, selected: Boolean, onCl
     Card(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
         shape = MaterialTheme.shapes.medium,
-        colors = CardDefaults.cardColors(containerColor = if (selected) cs.primaryContainer.copy(alpha = 0.55f) else cs.surface),
-        border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) cs.primary else cs.outlineVariant),
+        colors = CardDefaults.cardColors(containerColor = if (selected) cs.surfaceVariant else cs.surface),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
+        border = BorderStroke(if (selected) 1.5.dp else 1.dp, if (selected) cs.onBackground else cs.outlineVariant),
     ) {
         Row(Modifier.padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             RadioButton(selected = selected, onClick = onClick)
@@ -489,7 +490,18 @@ private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Un
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
         Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = onChange)
+        Switch(
+            checked = checked,
+            onCheckedChange = onChange,
+            colors = androidx.compose.material3.SwitchDefaults.colors(
+                checkedTrackColor = MaterialTheme.colorScheme.onBackground,
+                checkedThumbColor = MaterialTheme.colorScheme.background,
+                checkedBorderColor = MaterialTheme.colorScheme.onBackground,
+                uncheckedTrackColor = MaterialTheme.colorScheme.outlineVariant,
+                uncheckedThumbColor = MaterialTheme.colorScheme.surface,
+                uncheckedBorderColor = androidx.compose.ui.graphics.Color.Transparent,
+            ),
+        )
     }
 }
 

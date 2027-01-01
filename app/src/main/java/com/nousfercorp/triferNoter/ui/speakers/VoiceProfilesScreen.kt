@@ -85,8 +85,16 @@ fun VoiceProfilesScreen(repo: NotulaRepository, onBack: () -> Unit, modifier: Mo
                 }
             }
             items(profiles, key = { it.id }) { p ->
+                androidx.compose.material3.Surface(
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    shadowElevation = 2.dp,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth().clickable { renaming = p }.padding(vertical = 8.dp),
+                    modifier = Modifier.fillMaxWidth().clickable { renaming = p }
+                        .padding(start = 16.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(Modifier.weight(1f)) {
@@ -105,7 +113,7 @@ fun VoiceProfilesScreen(repo: NotulaRepository, onBack: () -> Unit, modifier: Mo
                         )
                     }
                 }
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                }
             }
         }
     }

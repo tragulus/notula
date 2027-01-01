@@ -3,6 +3,9 @@ package com.nousfercorp.triferNoter.ui.settings
 import android.content.Context
 import android.os.StatFs
 import android.text.format.Formatter
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -18,42 +21,47 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Surface
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nousfercorp.triferNoter.R
 import com.nousfercorp.triferNoter.ui.components.AppProgress
+import com.nousfercorp.triferNoter.ui.components.SegOptions
+import com.nousfercorp.triferNoter.ui.components.SmallOutlineButton
 import com.nousfercorp.triferNoter.asr.ModelState
 import com.nousfercorp.triferNoter.recording.BackgroundRun
 import com.nousfercorp.triferNoter.settings.ThemeMode
@@ -73,10 +81,11 @@ class ModelEntry(
 )
 
 /**
- * Berkas baru di Notula: layar Pengaturan (dibuka dari "Saya" di navigasi bawah).
- * Berisi tema, model suara, ruang simpan, privasi, serta tautan ke Tentang dan lisensi.
+ * Layar Pengaturan varian C "Kartu lembut": judul besar, kelompok-kelompok kartu
+ * putih membulat yang bisa dilipat (Transkripsi terbuka, sisanya tertutup
+ * supaya tidak terasa panjang), urutan mengikuti mockup. Isi dan perilaku
+ * pengaturannya sama seperti sebelumnya.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SettingsScreen(
     theme: ThemeMode,
@@ -118,78 +127,144 @@ fun SettingsScreen(
         modifier = modifier,
         containerColor = MaterialTheme.colorScheme.background,
         topBar = {
-            TopAppBar(
-                colors = com.nousfercorp.triferNoter.ui.components.plainTopBarColors(),
-                title = { Text(stringResource(R.string.settings_title)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(painterResource(R.drawable.ic_kembali), contentDescription = stringResource(R.string.detail_back))
-                    }
-                },
-            )
+            Column(
+                Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)
+                    .statusBarsPadding().padding(bottom = 6.dp),
+            ) {
+                IconButton(onClick = onBack, modifier = Modifier.padding(start = 8.dp)) {
+                    Icon(painterResource(R.drawable.ic_kembali), contentDescription = stringResource(R.string.detail_back))
+                }
+                Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 2.dp)) {
+                    Text(stringResource(R.string.settings_title), style = MaterialTheme.typography.headlineMedium)
+                    Text(
+                        stringResource(R.string.settings_subtitle),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 5.dp),
+                    )
+                }
+            }
         },
     ) { inner ->
         LazyColumn(
             modifier = Modifier.fillMaxSize().padding(inner),
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 32.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+            contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 32.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item {
-                SettingsGroup(stringResource(R.string.settings_section_display)) {
-                    Column {
-                        Text(stringResource(R.string.settings_theme), style = MaterialTheme.typography.bodyLarge)
-                        Spacer(Modifier.height(8.dp))
-                        val options = listOf(
-                            ThemeMode.SYSTEM to R.string.settings_theme_system,
-                            ThemeMode.LIGHT to R.string.settings_theme_light,
-                            ThemeMode.DARK to R.string.settings_theme_dark,
+                SettingsGroup(stringResource(R.string.settings_section_transcription), initiallyExpanded = true) {
+                    // Mesin transkrip live: TinyASR (bahasa bisa otomatis) atau Sherpa lama.
+                    SetRow {
+                        Text(stringResource(R.string.settings_live_engine), style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            stringResource(R.string.settings_live_engine_sub),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 3.dp),
                         )
-                        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                            options.forEachIndexed { i, (mode, label) ->
-                                SegmentedButton(
-                                    selected = theme == mode,
-                                    onClick = { onThemeChange(mode) },
-                                    shape = SegmentedButtonDefaults.itemShape(index = i, count = options.size),
-                                    icon = {},
-                                    colors = SegmentedButtonDefaults.colors(
-                                        activeContainerColor = MaterialTheme.colorScheme.onBackground,
-                                        activeContentColor = MaterialTheme.colorScheme.background,
-                                        inactiveContainerColor = MaterialTheme.colorScheme.surface,
-                                    ),
-                                ) { Text(stringResource(label), maxLines = 1) }
+                        Spacer(Modifier.height(11.dp))
+                        SegOptions(
+                            options = listOf("sherpa" to "Sherpa", "tinyasr" to "TinyASR"),
+                            selected = liveEngine,
+                            onSelect = onLiveEngineChange,
+                        )
+                    }
+                    if (liveEngine == "tinyasr") {
+                        GroupDivider()
+                        SetRow {
+                            Text(stringResource(R.string.settings_tiny_language), style = MaterialTheme.typography.titleMedium)
+                            Spacer(Modifier.height(11.dp))
+                            // Melayu dipilih dari daftar bahasa di bawah; seg hanya jalan pintas Otomatis/Indonesia/Inggris.
+                            SegOptions(
+                                options = listOf(
+                                    "auto" to stringResource(R.string.settings_tiny_auto),
+                                    "id" to stringResource(R.string.settings_lang_id),
+                                    "en" to stringResource(R.string.settings_lang_en),
+                                ),
+                                selected = tinyLanguage,
+                                onSelect = onTinyLanguageChange,
+                            )
+                            Text(
+                                stringResource(
+                                    if (tinyLanguage == "auto") R.string.settings_tiny_auto_sub
+                                    else R.string.settings_tiny_manual_sub,
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 10.dp),
+                            )
+                            // Daftar bahasa: status unduhan tiap paket; memilih yang belum
+                            // terunduh mengunduh modelnya dari server saat itu juga.
+                            val languages = listOf(
+                                Triple("id", R.string.settings_lang_id, "34 MB"),
+                                Triple("ms", R.string.settings_lang_ms, "34 MB"),
+                                Triple("en", R.string.settings_lang_en, "36 MB"),
+                            )
+                            languages.forEach { (id, labelRes, size) ->
+                                GroupDivider()
+                                LanguageRow(
+                                    name = stringResource(labelRes),
+                                    status = when {
+                                        tinyDownloading == id -> stringResource(R.string.settings_lang_downloading)
+                                        id == "ms" && "ms" in tinyInstalled -> stringResource(R.string.settings_lang_same_package)
+                                        id in tinyInstalled -> stringResource(R.string.settings_lang_downloaded, size)
+                                        else -> stringResource(R.string.settings_lang_not_downloaded, size)
+                                    },
+                                    installed = id in tinyInstalled,
+                                    selected = tinyLanguage == id,
+                                    onClick = { onTinyLanguageChange(id) },
+                                )
+                            }
+                            if (tinyDownloading != null || tinyLanguage == "auto") {
+                                Text(
+                                    when {
+                                        tinyDownloading != null -> stringResource(R.string.settings_lang_downloading)
+                                        "id" in tinyInstalled && "en" in tinyInstalled ->
+                                            stringResource(R.string.settings_lang_auto_ready)
+                                        else -> stringResource(R.string.settings_lang_auto_pending)
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(top = 10.dp),
+                                )
                             }
                         }
                     }
-                    // Notula 0.2.16: bahasa antarmuka (Indonesia/Inggris).
-                    Column {
-                        val context = androidx.compose.ui.platform.LocalContext.current
-                        val activity = context as? android.app.Activity
-                        var lang by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(com.nousfercorp.triferNoter.util.AppLanguage.current(context)) }
-                        Text(stringResource(R.string.settings_language), style = MaterialTheme.typography.bodyLarge)
-                        Spacer(Modifier.height(8.dp))
-                        val langs = listOf(
-                            "system" to R.string.settings_language_system,
-                            "id" to R.string.settings_language_id,
-                            "en" to R.string.settings_language_en,
+                    GroupDivider()
+                    // Model Rapikan: memilih tidak langsung mengunduh; unduh lewat Model suara di bawah.
+                    SetRow {
+                        Text(stringResource(R.string.settings_refine_model), style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            stringResource(R.string.settings_refine_model_sub),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 3.dp),
                         )
-                        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                            langs.forEachIndexed { i, (tag, label) ->
-                                SegmentedButton(
-                                    selected = lang == tag,
-                                    onClick = {
-                                        lang = tag
-                                        activity?.let { com.nousfercorp.triferNoter.util.AppLanguage.set(it, tag) }
-                                    },
-                                    shape = SegmentedButtonDefaults.itemShape(index = i, count = langs.size),
-                                    icon = {},
-                                    colors = SegmentedButtonDefaults.colors(
-                                        activeContainerColor = MaterialTheme.colorScheme.onBackground,
-                                        activeContentColor = MaterialTheme.colorScheme.background,
-                                        inactiveContainerColor = MaterialTheme.colorScheme.surface,
-                                    ),
-                                ) { Text(stringResource(label), maxLines = 1) }
-                            }
-                        }
+                        Spacer(Modifier.height(11.dp))
+                        SegOptions(
+                            options = listOf(
+                                "medium" to stringResource(R.string.settings_refine_medium),
+                                "turbo" to stringResource(R.string.settings_refine_turbo),
+                            ),
+                            selected = refineModel,
+                            onSelect = onRefineModelChange,
+                        )
+                    }
+                }
+            }
+            item {
+                SettingsGroup(stringResource(R.string.settings_section_models)) {
+                    models.forEachIndexed { i, m ->
+                        if (i > 0) GroupDivider()
+                        ModelRow(m, canDelete = canDeleteModels, onAskDelete = { pendingDelete = m })
+                    }
+                    if (!canDeleteModels) {
+                        Text(
+                            stringResource(R.string.settings_models_busy),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(vertical = 10.dp),
+                        )
                     }
                 }
             }
@@ -200,6 +275,7 @@ fun SettingsScreen(
                         subtitle = stringResource(R.string.settings_glossary_sub),
                         onClick = onOpenGlossary,
                     )
+                    GroupDivider()
                     LinkRow(
                         title = stringResource(R.string.profiles_title),
                         subtitle = stringResource(R.string.settings_profiles_sub),
@@ -208,131 +284,53 @@ fun SettingsScreen(
                 }
             }
             item {
-                SettingsGroup(stringResource(R.string.settings_section_models)) {
-                    // Prototipe TinyASR: pilih mesin transkrip live. Model TinyASR (±32 MB)
-                    // diunduh otomatis saat rekaman pertama dengan mesin itu.
-                    Column {
-                        Text("Mesin transkrip live (prototipe)", style = MaterialTheme.typography.bodyLarge)
-                        Text(
-                            "TinyASR: model diunduh saat bahasa terpilih pertama dipakai. Sherpa: bawaan sekarang.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        val engines = listOf("sherpa" to "Sherpa", "tinyasr" to "TinyASR")
-                        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                            engines.forEachIndexed { i, (id, label) ->
-                                SegmentedButton(
-                                    selected = liveEngine == id,
-                                    onClick = { onLiveEngineChange(id) },
-                                    shape = SegmentedButtonDefaults.itemShape(index = i, count = engines.size),
-                                    icon = {},
-                                    colors = SegmentedButtonDefaults.colors(
-                                        activeContainerColor = MaterialTheme.colorScheme.onBackground,
-                                        activeContentColor = MaterialTheme.colorScheme.background,
-                                        inactiveContainerColor = MaterialTheme.colorScheme.surface,
-                                    ),
-                                ) { Text(label, maxLines = 1) }
-                            }
-                        }
-                    }
-                    if (liveEngine == "tinyasr") {
-                        Spacer(Modifier.height(12.dp))
-                        Text("Bahasa TinyASR", style = MaterialTheme.typography.bodyLarge)
-                        Text(
-                            "Otomatis: bahasa dideteksi dari ucapan pertama (Indonesia/Inggris). " +
-                                "Model bahasa baru diunduh dari server saat bahasa itu dipilih " +
-                                "(Indonesia/Melayu ±34 MB satu paket, Inggris ±36 MB, " +
-                                "Otomatis menambah pendeteksi ±4 MB), sesudahnya offline.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        val languages = listOf(
-                            "auto" to "Otomatis",
-                            "id" to "Indonesia",
-                            "ms" to "Melayu",
-                            "en" to "Inggris",
-                        )
-                        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                            languages.forEachIndexed { i, (id, label) ->
-                                SegmentedButton(
-                                    selected = tinyLanguage == id,
-                                    onClick = { onTinyLanguageChange(id) },
-                                    shape = SegmentedButtonDefaults.itemShape(index = i, count = languages.size),
-                                    icon = {},
-                                    colors = SegmentedButtonDefaults.colors(
-                                        activeContainerColor = MaterialTheme.colorScheme.onBackground,
-                                        activeContentColor = MaterialTheme.colorScheme.background,
-                                        inactiveContainerColor = MaterialTheme.colorScheme.surface,
-                                    ),
-                                ) { Text(label, maxLines = 1) }
-                            }
-                        }
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            when {
-                                tinyDownloading != null -> "Mengunduh model bahasa terpilih…"
-                                tinyLanguage == "auto" ->
-                                    if ("id" in tinyInstalled && "en" in tinyInstalled)
-                                        "Paket Indonesia dan Inggris sudah terunduh."
-                                    else "Paket yang belum ada diunduh saat Otomatis dipilih/dipakai."
-                                tinyLanguage in tinyInstalled -> "Model bahasa ini sudah terunduh."
-                                else -> "Model bahasa ini belum terunduh; diunduh saat dipilih/dipakai."
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    // Notula 0.2.1: pilih model Rapikan. Memilih tidak langsung mengunduh; unduh lewat tombol di bawah.
-                    Column {
-                        Text(stringResource(R.string.settings_refine_model), style = MaterialTheme.typography.bodyLarge)
-                        Text(
-                            stringResource(R.string.settings_refine_model_sub),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Spacer(Modifier.height(8.dp))
-                        val choices = listOf(
-                            "medium" to R.string.settings_refine_medium,
-                            "turbo" to R.string.settings_refine_turbo,
-                        )
-                        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                            choices.forEachIndexed { i, (id, label) ->
-                                SegmentedButton(
-                                    selected = refineModel == id,
-                                    onClick = { onRefineModelChange(id) },
-                                    shape = SegmentedButtonDefaults.itemShape(index = i, count = choices.size),
-                                    icon = {},
-                                    colors = SegmentedButtonDefaults.colors(
-                                        activeContainerColor = MaterialTheme.colorScheme.onBackground,
-                                        activeContentColor = MaterialTheme.colorScheme.background,
-                                        inactiveContainerColor = MaterialTheme.colorScheme.surface,
-                                    ),
-                                ) { Text(stringResource(label), maxLines = 1) }
-                            }
-                        }
-                    }
-                    models.forEach { m ->
-                        ModelRow(m, canDelete = canDeleteModels, onAskDelete = { pendingDelete = m })
-                    }
-                    if (!canDeleteModels) {
-                        Text(
-                            stringResource(R.string.settings_models_busy),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
+                SettingsGroup(stringResource(R.string.sync_section)) {
+                    SetRow { com.nousfercorp.triferNoter.sync.PhoneSyncSettings() }
                 }
             }
             item {
-                SettingsGroup(stringResource(R.string.sync_section)) {
-                    com.nousfercorp.triferNoter.sync.PhoneSyncSettings()
+                SettingsGroup(stringResource(R.string.settings_section_display)) {
+                    SetRow {
+                        Text(stringResource(R.string.settings_theme), style = MaterialTheme.typography.titleMedium)
+                        Spacer(Modifier.height(11.dp))
+                        SegOptions(
+                            options = listOf(
+                                ThemeMode.SYSTEM.name to stringResource(R.string.settings_theme_system),
+                                ThemeMode.LIGHT.name to stringResource(R.string.settings_theme_light),
+                                ThemeMode.DARK.name to stringResource(R.string.settings_theme_dark),
+                            ),
+                            selected = theme.name,
+                            onSelect = { onThemeChange(ThemeMode.valueOf(it)) },
+                        )
+                    }
+                    GroupDivider()
+                    // Bahasa antarmuka (Indonesia/Inggris).
+                    SetRow {
+                        val activity = LocalContext.current as? android.app.Activity
+                        var lang by remember {
+                            mutableStateOf(com.nousfercorp.triferNoter.util.AppLanguage.current(context))
+                        }
+                        Text(stringResource(R.string.settings_language), style = MaterialTheme.typography.titleMedium)
+                        Spacer(Modifier.height(11.dp))
+                        SegOptions(
+                            options = listOf(
+                                "system" to stringResource(R.string.settings_language_system),
+                                "id" to stringResource(R.string.settings_language_id),
+                                "en" to stringResource(R.string.settings_language_en),
+                            ),
+                            selected = lang,
+                            onSelect = { tag ->
+                                lang = tag
+                                activity?.let { com.nousfercorp.triferNoter.util.AppLanguage.set(it, tag) }
+                            },
+                        )
+                    }
                 }
             }
             item {
                 SettingsGroup(stringResource(R.string.settings_section_storage)) {
-                    StorageBlock(storage)
+                    SetRow { StorageBlock(storage) }
+                    GroupDivider()
                     LinkRow(
                         title = stringResource(R.string.trash_title),
                         subtitle = stringResource(R.string.settings_trash_sub),
@@ -343,24 +341,38 @@ fun SettingsScreen(
             item {
                 SettingsGroup(stringResource(R.string.settings_section_privacy)) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().clickable { onConsentReminderChange(!consentReminder) },
+                        modifier = Modifier.fillMaxWidth().clickable { onConsentReminderChange(!consentReminder) }
+                            .padding(vertical = 13.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(stringResource(R.string.settings_consent), style = MaterialTheme.typography.bodyLarge)
+                            Text(stringResource(R.string.settings_consent), style = MaterialTheme.typography.titleMedium)
                             Text(
                                 stringResource(R.string.settings_consent_sub),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        Switch(checked = consentReminder, onCheckedChange = onConsentReminderChange)
+                        Switch(
+                            checked = consentReminder,
+                            onCheckedChange = onConsentReminderChange,
+                            colors = SwitchDefaults.colors(
+                                checkedTrackColor = MaterialTheme.colorScheme.onBackground,
+                                checkedThumbColor = MaterialTheme.colorScheme.background,
+                                checkedBorderColor = MaterialTheme.colorScheme.onBackground,
+                                uncheckedTrackColor = MaterialTheme.colorScheme.outlineVariant,
+                                uncheckedThumbColor = MaterialTheme.colorScheme.surface,
+                                uncheckedBorderColor = Color.Transparent,
+                            ),
+                        )
                     }
                     Text(
                         stringResource(R.string.settings_privacy_note),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 4.dp),
                     )
+                    GroupDivider()
                     LinkRow(
                         title = stringResource(R.string.settings_app_permissions),
                         subtitle = stringResource(R.string.settings_app_permissions_sub),
@@ -371,6 +383,7 @@ fun SettingsScreen(
             item {
                 SettingsGroup(stringResource(R.string.settings_section_background)) {
                     BackgroundRunRow()
+                    GroupDivider()
                     LinkRow(
                         title = stringResource(R.string.settings_battery_oem),
                         subtitle = stringResource(R.string.settings_battery_oem_sub),
@@ -381,44 +394,48 @@ fun SettingsScreen(
             item {
                 SettingsGroup(stringResource(R.string.settings_section_jobs)) {
                     Row(
-                        Modifier.fillMaxWidth(),
+                        Modifier.fillMaxWidth().padding(vertical = 13.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(stringResource(R.string.settings_stop_jobs), style = MaterialTheme.typography.bodyLarge)
+                            Text(stringResource(R.string.settings_stop_jobs), style = MaterialTheme.typography.titleMedium)
                             Text(
                                 if (runningJobs > 0) stringResource(R.string.settings_stop_jobs_sub_running, runningJobs)
                                 else stringResource(R.string.settings_stop_jobs_sub_idle),
-                                style = MaterialTheme.typography.bodyMedium,
+                                style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        OutlinedButton(onClick = onStopAllJobs, enabled = runningJobs > 0) {
-                            Text(stringResource(R.string.settings_stop_jobs_button))
-                        }
+                        SmallOutlineButton(
+                            text = stringResource(R.string.settings_stop_jobs_button),
+                            onClick = onStopAllJobs,
+                            enabled = runningJobs > 0,
+                        )
                     }
-                    // Notula 0.2.12: log proses untuk dikirim bila proses berhenti sendiri.
+                    GroupDivider()
+                    // Log proses untuk dikirim bila proses berhenti sendiri.
                     Row(
-                        Modifier.fillMaxWidth(),
+                        Modifier.fillMaxWidth().padding(vertical = 13.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(stringResource(R.string.settings_send_log), style = MaterialTheme.typography.bodyLarge)
+                            Text(stringResource(R.string.settings_send_log), style = MaterialTheme.typography.titleMedium)
                             Text(
                                 stringResource(R.string.settings_send_log_sub),
-                                style = MaterialTheme.typography.bodyMedium,
+                                style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        OutlinedButton(onClick = onSendLog) {
-                            Text(stringResource(R.string.settings_send_log_button))
-                        }
+                        SmallOutlineButton(
+                            text = stringResource(R.string.settings_send_log_button),
+                            onClick = onSendLog,
+                        )
                     }
                 }
             }
             item {
                 SettingsGroup(stringResource(R.string.settings_section_update)) {
-                    UpdateSection(version)
+                    SetRow { UpdateSection(version) }
                 }
             }
             item {
@@ -450,6 +467,105 @@ fun SettingsScreen(
     }
 }
 
+/**
+ * Satu kelompok Pengaturan varian C: kartu putih membulat 24 berbayang halus,
+ * kepala kelompok diketuk untuk melipat/membuka isinya.
+ */
+@Composable
+private fun SettingsGroup(
+    title: String,
+    initiallyExpanded: Boolean = false,
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    var expanded by rememberSaveable(title) { mutableStateOf(initiallyExpanded) }
+    val chevRotation by animateFloatAsState(if (expanded) 180f else 0f, label = "chev")
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        shadowElevation = 2.dp,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(Modifier.padding(horizontal = 18.dp)) {
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+                    .clickable { expanded = !expanded }
+                    .padding(vertical = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    title,
+                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.5.sp),
+                    modifier = Modifier.weight(1f),
+                )
+                ChevronIcon(
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.rotate(chevRotation),
+                )
+            }
+            AnimatedVisibility(visible = expanded) {
+                Column(Modifier.padding(bottom = 12.dp), content = content)
+            }
+        }
+    }
+}
+
+/** Baris isi kelompok dengan jarak vertikal mockup (13 dp). */
+@Composable
+private fun SetRow(content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(vertical = 13.dp), content = content)
+}
+
+/** Garis rambut antarbaris di dalam kartu kelompok. */
+@Composable
+private fun GroupDivider() {
+    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+}
+
+/** Chevron kecil penanda kelompok bisa dilipat (digambar, tidak ada ikonnya di drawable). */
+@Composable
+private fun ChevronIcon(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(20.dp)) {
+        val w = 2.dp.toPx()
+        drawLine(color, Offset(size.width * 0.28f, size.height * 0.38f), Offset(size.width * 0.5f, size.height * 0.62f), strokeWidth = w, cap = StrokeCap.Round)
+        drawLine(color, Offset(size.width * 0.5f, size.height * 0.62f), Offset(size.width * 0.72f, size.height * 0.38f), strokeWidth = w, cap = StrokeCap.Round)
+    }
+}
+
+/** Tanda centang bahasa manual yang sedang dipilih. */
+@Composable
+private fun CheckIcon(color: Color, modifier: Modifier = Modifier) {
+    Canvas(modifier.size(20.dp)) {
+        val w = 2.2.dp.toPx()
+        drawLine(color, Offset(size.width * 0.18f, size.height * 0.55f), Offset(size.width * 0.42f, size.height * 0.78f), strokeWidth = w, cap = StrokeCap.Round)
+        drawLine(color, Offset(size.width * 0.42f, size.height * 0.78f), Offset(size.width * 0.84f, size.height * 0.24f), strokeWidth = w, cap = StrokeCap.Round)
+    }
+}
+
+/** Satu baris daftar bahasa TinyASR: nama, status unduhan, centang bila dipilih, tombol Unduh bila belum. */
+@Composable
+private fun LanguageRow(
+    name: String,
+    status: String,
+    installed: Boolean,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(name, style = MaterialTheme.typography.titleMedium)
+            Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        when {
+            selected -> CheckIcon(MaterialTheme.colorScheme.onSurface)
+            !installed -> SmallOutlineButton(text = stringResource(R.string.settings_download), onClick = onClick)
+        }
+    }
+}
+
 /** Cek Pembaruan. Keadaannya ada di [UpdateSession], jadi unduhan tetap jalan saat bagian ini tidak tampil. */
 @Composable
 private fun UpdateSection(currentVersion: String) {
@@ -459,7 +575,7 @@ private fun UpdateSection(currentVersion: String) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(stringResource(R.string.settings_update), style = MaterialTheme.typography.bodyLarge)
+                Text(stringResource(R.string.settings_update), style = MaterialTheme.typography.titleMedium)
                 Text(
                     stringResource(R.string.settings_update_sub, currentVersion),
                     style = MaterialTheme.typography.bodySmall,
@@ -468,12 +584,14 @@ private fun UpdateSection(currentVersion: String) {
             }
             when (val s = state) {
                 UpdateSession.State.Checking, is UpdateSession.State.Downloading -> Unit
-                is UpdateSession.State.Available -> OutlinedButton(onClick = { UpdateSession.downloadAndInstall(context, s.release) }) {
-                    Text(stringResource(R.string.settings_update_install))
-                }
-                else -> OutlinedButton(onClick = { UpdateSession.check(context, currentVersion) }) {
-                    Text(stringResource(R.string.settings_update_check))
-                }
+                is UpdateSession.State.Available -> SmallOutlineButton(
+                    text = stringResource(R.string.settings_update_install),
+                    onClick = { UpdateSession.downloadAndInstall(context, s.release) },
+                )
+                else -> SmallOutlineButton(
+                    text = stringResource(R.string.settings_update_check),
+                    onClick = { UpdateSession.check(context, currentVersion) },
+                )
             }
         }
         when (val s = state) {
@@ -516,32 +634,14 @@ private fun UpdateSection(currentVersion: String) {
     }
 }
 
-/** Satu bagian Pengaturan: judul kecil dan satu kartu berisi pilihan-pilihannya. */
-@Composable
-private fun SettingsGroup(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(
-            title,
-            style = MaterialTheme.typography.titleSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 4.dp),
-        )
-        Surface(
-            shape = RoundedCornerShape(22.dp),
-            color = MaterialTheme.colorScheme.surfaceVariant,
-            contentColor = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp), content = content)
-        }
-    }
-}
-
 @Composable
 private fun ModelRow(m: ModelEntry, canDelete: Boolean, onAskDelete: () -> Unit) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Column(Modifier.weight(1f).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(m.title, style = MaterialTheme.typography.bodyLarge)
+            Text(m.title, style = MaterialTheme.typography.titleMedium)
             val status = when (val s = m.state) {
                 ModelState.Ready -> stringResource(R.string.settings_model_installed)
                 ModelState.Missing -> stringResource(R.string.settings_model_missing)
@@ -555,12 +655,15 @@ private fun ModelRow(m: ModelEntry, canDelete: Boolean, onAskDelete: () -> Unit)
             )
         }
         when (m.state) {
-            ModelState.Ready -> OutlinedButton(onClick = onAskDelete, enabled = canDelete) {
-                Text(stringResource(R.string.settings_delete))
-            }
-            ModelState.Missing, is ModelState.Failed -> OutlinedButton(onClick = m.onDownload) {
-                Text(stringResource(R.string.settings_download))
-            }
+            ModelState.Ready -> SmallOutlineButton(
+                text = stringResource(R.string.settings_delete),
+                onClick = onAskDelete,
+                enabled = canDelete,
+            )
+            ModelState.Missing, is ModelState.Failed -> SmallOutlineButton(
+                text = stringResource(R.string.settings_download),
+                onClick = m.onDownload,
+            )
             is ModelState.Downloading -> Unit
         }
     }
@@ -578,22 +681,23 @@ private fun BackgroundRunRow() {
         }
     }
     Row(
-        Modifier.fillMaxWidth(),
+        Modifier.fillMaxWidth().padding(vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(stringResource(R.string.settings_battery), style = MaterialTheme.typography.bodyLarge)
+            Text(stringResource(R.string.settings_battery), style = MaterialTheme.typography.titleMedium)
             Text(
                 stringResource(if (exempt) R.string.settings_battery_on else R.string.settings_battery_off),
-                style = MaterialTheme.typography.bodyMedium,
+                style = MaterialTheme.typography.bodySmall,
                 color = if (exempt) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error,
             )
         }
         if (!exempt) {
             Spacer(Modifier.width(12.dp))
-            OutlinedButton(onClick = { BackgroundRun.requestExemption(context) }) {
-                Text(stringResource(R.string.settings_battery_button))
-            }
+            SmallOutlineButton(
+                text = stringResource(R.string.settings_battery_button),
+                onClick = { BackgroundRun.requestExemption(context) },
+            )
         }
     }
 }
@@ -601,14 +705,14 @@ private fun BackgroundRunRow() {
 @Composable
 private fun LinkRow(title: String, subtitle: String, onClick: () -> Unit) {
     Row(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(title, style = MaterialTheme.typography.titleMedium)
             Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Text("›", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text("›", style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.outline)
     }
 }
 
@@ -630,28 +734,29 @@ private fun StorageBlock(info: StorageInfo?) {
         return
     }
     val total = (info.recBytes + info.modelBytes + info.freeBytes).coerceAtLeast(1L)
-    val recColor = TriferTheme.extra.recording
-    val modelColor = MaterialTheme.colorScheme.onBackground
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val recColor = MaterialTheme.colorScheme.onBackground
+    val modelColor = MaterialTheme.colorScheme.outline
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(
-            Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(4.dp))
-                .background(MaterialTheme.colorScheme.outline),
+            Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(50))
+                .background(MaterialTheme.colorScheme.surfaceVariant),
         ) {
             val recW = (info.recBytes.toFloat() / total).coerceAtLeast(if (info.recBytes > 0) 0.01f else 0f)
             val modelW = (info.modelBytes.toFloat() / total).coerceAtLeast(if (info.modelBytes > 0) 0.01f else 0f)
             if (recW > 0f) Box(Modifier.fillMaxHeight().fillMaxWidth(recW).background(recColor))
             if (modelW > 0f) Box(Modifier.fillMaxHeight().fillMaxWidth(modelW / (1f - recW).coerceAtLeast(0.01f)).background(modelColor))
         }
+        Spacer(Modifier.height(6.dp))
         StorageRow(recColor, stringResource(R.string.settings_storage_recordings, info.recCount), Formatter.formatShortFileSize(context, info.recBytes))
         StorageRow(modelColor, stringResource(R.string.settings_storage_models), Formatter.formatShortFileSize(context, info.modelBytes))
-        StorageRow(MaterialTheme.colorScheme.outline, stringResource(R.string.settings_storage_free), Formatter.formatShortFileSize(context, info.freeBytes))
+        StorageRow(MaterialTheme.colorScheme.outlineVariant, stringResource(R.string.settings_storage_free), Formatter.formatShortFileSize(context, info.freeBytes))
     }
 }
 
 @Composable
-private fun StorageRow(color: androidx.compose.ui.graphics.Color, label: String, value: String) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(8.dp).clip(CircleShape).background(color))
+private fun StorageRow(color: Color, label: String, value: String) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.size(9.dp).clip(CircleShape).background(color))
         Spacer(Modifier.width(10.dp))
         Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
         Text(value, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

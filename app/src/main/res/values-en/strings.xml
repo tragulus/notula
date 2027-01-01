@@ -469,4 +469,21 @@
     <string name="keep_save">Keep</string>
     <string name="keep_discard">Discard</string>
     <string name="keep_discarded">Moved to Trash</string>
+    <string name="settings_subtitle">Transcription, models, and storage</string>
+    <string name="settings_section_transcription">Transcription</string>
+    <string name="settings_live_engine">Live transcription engine</string>
+    <string name="settings_live_engine_sub">TinyASR is light and its language can be automatic. Sherpa is the older engine; its language follows the installed model.</string>
+    <string name="settings_tiny_language">Language</string>
+    <string name="settings_tiny_auto">Automatic</string>
+    <string name="settings_tiny_auto_sub">The language is detected from the first speech at the start of the recording, then locked while it runs.</string>
+    <string name="settings_tiny_manual_sub">A new language model is downloaded from the server when that language is chosen, then works offline.</string>
+    <string name="settings_lang_id">Indonesian</string>
+    <string name="settings_lang_ms">Malay</string>
+    <string name="settings_lang_en">English</string>
+    <string name="settings_lang_downloaded">Downloaded · ±%1$s</string>
+    <string name="settings_lang_same_package">Downloaded · same package as Indonesian</string>
+    <string name="settings_lang_not_downloaded">Not downloaded · ±%1$s, downloads when chosen</string>
+    <string name="settings_lang_downloading">Downloading the chosen language model…</string>
+    <string name="settings_lang_auto_ready">The Indonesian and English packages are downloaded.</string>
+    <string name="settings_lang_auto_pending">Missing packages download when Automatic is chosen/used.</string>
 </resources>

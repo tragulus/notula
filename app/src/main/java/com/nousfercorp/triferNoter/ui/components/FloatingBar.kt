@@ -7,7 +7,6 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -57,14 +56,18 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.nousfercorp.triferNoter.R
 import com.nousfercorp.triferNoter.ui.theme.TriferTheme
 
 /**
- * Bilah bawah melayang gaya Claude Duet: satu kapsul rekam (+ untuk impor, keterangan, tombol gelombang). Seluruh
- * kapsul bisa diketuk untuk merekam. [top] (mis. pemutar) tampil di atas baris itu dan [nav] di bawahnya. Bagian
- * belakang bilah ditutup warna latar supaya isi daftar tidak tembus di sela kapsul. Dengan [showRecord] false hanya
- * [top] yang tampil.
+ * Bilah bawah melayang varian C "Kartu lembut": pill rekam merah lebar (label
+ * putih rata kiri, lingkaran mikrofon tembus putih di kanan; tombol impor tetap
+ * ada sebagai lingkaran tembus putih di kiri supaya fungsinya tidak hilang).
+ * Seluruh pill bisa diketuk untuk merekam. [top] (pemutar Detail) tampil di
+ * atasnya sebagai kartu tinta membulat 28 dan [nav] di bawahnya. Bagian
+ * belakang bilah ditutup warna latar supaya isi daftar tidak tembus di sela
+ * kapsul. Dengan [showRecord] false hanya [top] yang tampil.
  */
 @Composable
 fun FloatingBar(
@@ -78,6 +81,7 @@ fun FloatingBar(
     nav: (@Composable () -> Unit)? = null,
 ) {
     val background = MaterialTheme.colorScheme.background
+    val extra = TriferTheme.extra
     Column(
         modifier.fillMaxWidth()
             .drawBehind {
@@ -85,26 +89,51 @@ fun FloatingBar(
                 drawRect(Brush.verticalGradient(listOf(background.copy(alpha = 0f), background), startY = 0f, endY = fade))
                 drawRect(background, topLeft = Offset(0f, fade), size = Size(size.width, (size.height - fade).coerceAtLeast(0f)))
             }
-            .navigationBarsPadding().padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+            .navigationBarsPadding().padding(start = 14.dp, end = 14.dp, top = 12.dp, bottom = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (top != null) {
-            Capsule { Column(Modifier.padding(horizontal = 8.dp, vertical = 6.dp), content = top) }
+            Surface(
+                shape = RoundedCornerShape(28.dp),
+                color = extra.player,
+                contentColor = extra.onPlayer,
+                shadowElevation = 12.dp,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Column(Modifier.padding(horizontal = 15.dp, vertical = 13.dp), content = top)
+            }
         }
         if (showRecord) {
-            Capsule(Modifier.clip(RoundedCornerShape(32.dp)).clickable(onClickLabel = stringResource(R.string.home_record), onClick = onRecord)) {
-                Row(Modifier.fillMaxWidth().padding(6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Surface(
+                shape = RoundedCornerShape(50),
+                color = extra.recording,
+                contentColor = extra.onRecording,
+                shadowElevation = 10.dp,
+                modifier = Modifier.fillMaxWidth()
+                    .clip(RoundedCornerShape(50))
+                    .clickable(onClickLabel = stringResource(R.string.home_record), onClick = onRecord),
+            ) {
+                Row(
+                    Modifier.fillMaxWidth().padding(start = if (onImport != null) 8.dp else 20.dp, end = 8.dp, top = 7.dp, bottom = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     if (onImport != null) {
-                        IconButton(onClick = onImport) {
-                            Icon(painterResource(R.drawable.ic_tambah), contentDescription = stringResource(R.string.import_action), tint = MaterialTheme.colorScheme.onSurface)
+                        Box(
+                            Modifier.size(44.dp).clip(CircleShape)
+                                .background(Color.White.copy(alpha = 0.22f))
+                                .clickable(onClickLabel = stringResource(R.string.import_action), onClick = onImport),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(painterResource(R.drawable.ic_tambah), contentDescription = stringResource(R.string.import_action), tint = Color.White)
                         }
+                        Spacer(Modifier.width(12.dp))
                     }
                     Text(
                         hint,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = if (isRecording) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,
+                        style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.sp),
+                        color = Color.White,
                         maxLines = 1, overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f).padding(start = if (onImport != null) 6.dp else 14.dp),
+                        modifier = Modifier.weight(1f),
                     )
                     WaveButton(isRecording)
                 }
@@ -114,19 +143,7 @@ fun FloatingBar(
     }
 }
 
-@Composable
-private fun Capsule(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
-    Surface(
-        shape = RoundedCornerShape(32.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        contentColor = MaterialTheme.colorScheme.onSurface,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = modifier.fillMaxWidth(),
-        content = content,
-    )
-}
-
-/** Lingkaran bergelombang suara di ujung kapsul rekam: merah dan berdenyut saat sedang merekam. */
+/** Lingkaran tembus putih bergelombang suara di ujung pill rekam; berdenyut saat sedang merekam. */
 @Composable
 private fun WaveButton(isRecording: Boolean) {
     val extra = TriferTheme.extra
@@ -137,10 +154,10 @@ private fun WaveButton(isRecording: Boolean) {
         ).value
     } else 1f
     Box(
-        Modifier.size(48.dp).clip(CircleShape).background(if (isRecording) extra.recording else MaterialTheme.colorScheme.onBackground),
+        Modifier.size(44.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.22f)),
         contentAlignment = Alignment.Center,
     ) {
-        val ink = if (isRecording) extra.onRecording else MaterialTheme.colorScheme.background
+        val ink = Color.White
         Canvas(Modifier.size(22.dp).alpha(alpha)) {
             val hs = listOf(0.3f, 0.65f, 1f, 0.65f, 0.3f)
             val step = size.width / hs.size
@@ -156,25 +173,25 @@ private fun WaveButton(isRecording: Boolean) {
 /** Satu tombol kapsul navigasi bawah. */
 data class NavItem(@DrawableRes val icon: Int, val label: String, val dot: Boolean = false, val onClick: () -> Unit)
 
-/** Kapsul navigasi bawah ala Claude Duet: ikon berlabel (yang terpilih berlatar) dan satu tombol bulat di kanan. */
+/** Kapsul navigasi bawah varian C: kartu putih membulat 28 berbayang, item terpilih berlatar abu hangat. */
 @Composable
 fun NavCapsule(items: List<NavItem>, selected: Int, side: NavItem) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Surface(
-            shape = RoundedCornerShape(32.dp),
-            color = MaterialTheme.colorScheme.surfaceVariant,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            shape = RoundedCornerShape(28.dp),
+            color = MaterialTheme.colorScheme.surface,
+            shadowElevation = 8.dp,
             modifier = Modifier.weight(1f),
         ) {
-            Row(Modifier.fillMaxWidth().padding(5.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 7.dp), verticalAlignment = Alignment.CenterVertically) {
                 items.forEachIndexed { i, item ->
                     val sel = i == selected
                     val tint = if (sel) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant
                     Column(
-                        Modifier.weight(1f).clip(RoundedCornerShape(27.dp))
-                            .background(if (sel) MaterialTheme.colorScheme.outlineVariant else Color.Transparent)
+                        Modifier.weight(1f).clip(RoundedCornerShape(20.dp))
+                            .background(if (sel) MaterialTheme.colorScheme.background else Color.Transparent)
                             .selectable(selected = sel, role = Role.Tab, onClick = item.onClick)
-                            .heightIn(min = 48.dp).padding(horizontal = 4.dp, vertical = 5.dp),
+                            .heightIn(min = 50.dp).padding(horizontal = 4.dp, vertical = 6.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center,
                     ) {
@@ -188,14 +205,19 @@ fun NavCapsule(items: List<NavItem>, selected: Int, side: NavItem) {
             }
         }
         Spacer(Modifier.width(8.dp))
-        CircleButton(side.icon, side.label, side.onClick, size = 58.dp)
+        CircleButton(side.icon, side.label, side.onClick, size = 64.dp)
     }
 }
 
-/** Tombol bulat melayang (menu, cari, kembali, Pengaturan). */
+/** Tombol bulat melayang varian C: putih berbayang halus (menu, cari, kembali, Pengaturan). */
 @Composable
 fun CircleButton(@DrawableRes icon: Int, label: String, onClick: () -> Unit, size: Dp = 52.dp, tint: Color = MaterialTheme.colorScheme.onSurface) {
-    Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.size(size).clip(CircleShape).clickable(onClick = onClick)) {
+    Surface(
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surface,
+        shadowElevation = 4.dp,
+        modifier = Modifier.size(size).clip(CircleShape).clickable(onClick = onClick),
+    ) {
         Box(contentAlignment = Alignment.Center) {
             Icon(painterResource(icon), contentDescription = label, tint = tint, modifier = Modifier.size(22.dp))
         }
@@ -205,7 +227,7 @@ fun CircleButton(@DrawableRes icon: Int, label: String, onClick: () -> Unit, siz
 /** Logo Notula dalam lingkaran (tengah bilah atas, kepala laci). Beranimasi kecil saat [animating]. */
 @Composable
 fun LogoCircle(size: Dp = 52.dp, animating: Boolean = false) {
-    Box(Modifier.size(size).clip(CircleShape).background(Color.White), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(size).clip(CircleShape).background(MaterialTheme.colorScheme.surface), contentAlignment = Alignment.Center) {
         LogoMark(size * 0.6f, animating)
     }
 }
@@ -243,12 +265,36 @@ fun LogoMark(size: Dp, animating: Boolean, modifier: Modifier = Modifier) {
     }
 }
 
-/** Bilah atas melayang: menu di kiri, logo di tengah, tombol bulat di kanan. */
+/**
+ * Bilah atas varian C: menu di kiri, wordmark "Kerani." (titik merah) di tengah,
+ * tombol di kanan. Saat [busy] titik merahnya berdenyut.
+ */
 @Composable
 fun FloatingTopBar(onMenu: () -> Unit, @DrawableRes rightIcon: Int, rightLabel: String, onRight: () -> Unit, modifier: Modifier = Modifier, busy: Boolean = false) {
-    Row(modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        CircleButton(R.drawable.ic_menu, stringResource(R.string.drawer_open), onMenu)
-        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) { LogoCircle(56.dp, animating = busy) }
-        CircleButton(rightIcon, rightLabel, onRight)
+    Row(modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        IconButton(onClick = onMenu) {
+            Icon(painterResource(R.drawable.ic_menu), contentDescription = stringResource(R.string.drawer_open), tint = MaterialTheme.colorScheme.onBackground)
+        }
+        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+            val dotAlpha = if (busy) {
+                rememberInfiniteTransition(label = "busy").animateFloat(
+                    initialValue = 1f, targetValue = 0.3f,
+                    animationSpec = infiniteRepeatable(tween(700), RepeatMode.Reverse), label = "busyAlpha",
+                ).value
+            } else 1f
+            Text(
+                androidx.compose.ui.text.buildAnnotatedString {
+                    append(stringResource(R.string.app_name))
+                    pushStyle(androidx.compose.ui.text.SpanStyle(color = TriferTheme.extra.recording.copy(alpha = dotAlpha)))
+                    append(".")
+                    pop()
+                },
+                style = MaterialTheme.typography.titleLarge.copy(fontSize = 19.sp),
+                color = MaterialTheme.colorScheme.onBackground,
+            )
+        }
+        IconButton(onClick = onRight) {
+            Icon(painterResource(rightIcon), contentDescription = rightLabel, tint = MaterialTheme.colorScheme.onBackground)
+        }
     }
 }

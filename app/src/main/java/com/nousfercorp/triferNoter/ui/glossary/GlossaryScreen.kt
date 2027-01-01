@@ -133,8 +133,16 @@ fun GlossaryScreen(repo: NotulaRepository, onBack: () -> Unit, modifier: Modifie
                 }
             } else {
                 items(terms, key = { it.id }) { t ->
+                    androidx.compose.material3.Surface(
+                        shape = androidx.compose.foundation.shape.RoundedCornerShape(24.dp),
+                        color = MaterialTheme.colorScheme.surface,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        shadowElevation = 2.dp,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth().clickable { editing = t }.padding(vertical = 8.dp),
+                        modifier = Modifier.fillMaxWidth().clickable { editing = t }
+                            .padding(start = 16.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f)) {
@@ -155,7 +163,7 @@ fun GlossaryScreen(repo: NotulaRepository, onBack: () -> Unit, modifier: Modifie
                             )
                         }
                     }
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    }
                 }
                 item {
                     TextButton(onClick = {
