@@ -5,6 +5,7 @@ import androidx.room.AutoMigration
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
+import com.nousfercorp.triferNoter.util.ProcessLog
 
 @Database(
     entities = [
@@ -40,7 +41,10 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun trashDao(): TrashDao
 
     companion object {
-        fun build(context: Context): AppDatabase =
-            Room.databaseBuilder(context, AppDatabase::class.java, "trifer_noter.db").build()
+        fun build(context: Context): AppDatabase {
+            val dir = checkNotNull(context.getDatabasePath(DatabaseRename.NEW_NAME).parentFile)
+            val name = DatabaseRename.migrate(dir, log = { ProcessLog.log("app", it) })
+            return Room.databaseBuilder(context, AppDatabase::class.java, name).build()
+        }
     }
 }
