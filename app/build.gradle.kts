@@ -1,3 +1,4 @@
+import java.util.Base64
 import java.util.Properties
 
 plugins {
@@ -51,6 +52,28 @@ android {
     }
 
     signingConfigs {
+        // Kunci debug BERSAMA (1 Jan 2027): tanpa ini tiap mesin/runner CI membuat kunci debug acak
+        // sendiri, sehingga APK uji antar-build tidak bisa saling menimpa dan harus uninstall dulu
+        // (data rekaman ikut terhapus). Keystore debug ini sengaja ikut repositori dalam base64
+        // (debug-keystore.p12.base64, kata sandi baku "android"): ini BUKAN kunci rilis dan tidak
+        // boleh dipakai menandatangani rilis — siapa pun bisa membuat APK bertanda tangan sama,
+        // jadi APK debug tidak pernah boleh dipercaya sebagai rilis resmi.
+        val debugKeystoreB64 = rootProject.file("debug-keystore.p12.base64")
+        if (debugKeystoreB64.exists()) {
+            val debugKeystore = rootProject.file(".gradle/debug-keystore.p12").apply {
+                parentFile.mkdirs()
+                writeBytes(Base64.getMimeDecoder().decode(debugKeystoreB64.readText()))
+            }
+            named("debug") {
+                storeFile = debugKeystore
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+                storeType = "PKCS12"
+                enableV1Signing = true
+                enableV2Signing = true
+            }
+        }
         if (keystoreProps.isNotEmpty()) {
             create("release") {
                 storeFile = rootProject.file(keystoreProps.getProperty("storeFile"))
@@ -66,6 +89,13 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Penanda build uji di versionName (mis. 0.3.9-uji.123 dari nomor run CI) supaya build
+            // yang terpasang bisa dibedakan di log/Tentang. versionCode TIDAK dinaikkan: tetap sama
+            // dengan rilis, supaya APK uji berikutnya (dan rilis berikutnya) bisa menimpa.
+            val runNumber = System.getenv("GITHUB_RUN_NUMBER")?.takeIf { it.isNotBlank() }
+            versionNameSuffix = if (runNumber != null) "-uji.$runNumber" else "-uji"
+        }
         release {
             if (keystoreProps.isNotEmpty()) signingConfig = signingConfigs.getByName("release")
             // Simbol pustaka native untuk laporan crash di Play Console.
