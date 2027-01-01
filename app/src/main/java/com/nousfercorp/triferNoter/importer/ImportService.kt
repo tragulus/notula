@@ -339,7 +339,7 @@ class ImportService : Service() {
                 processedPos = maxOf(processedPos, minOf(pos, fedPos))
             }
 
-            fun startTiny(language: TinyLanguage) {
+            suspend fun startTiny(language: TinyLanguage) {
                 val terms = runCatching { db.termDao().getAll().joinToString(", ") { it.term } }.getOrDefault("")
                 val engine = TinyAsrEngine(container.tinyModelStore(language), com.nousfercorp.triferNoter.util.WorkPower.heavyThreads)
                 engine.fileStart(rec.title, terms)

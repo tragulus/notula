@@ -1,5 +1,6 @@
 package com.nousfercorp.triferNoter
 
+import com.nousfercorp.triferNoter.importer.ImportEnginePlan
 import com.nousfercorp.triferNoter.refine.RefineExtra
 import com.nousfercorp.triferNoter.refine.RefineRange
 import com.nousfercorp.triferNoter.refine.SpeedMeter
@@ -175,6 +176,18 @@ class RefineTuningTest {
         assertNotNull(tail)
         assertTrue(tail!!.text.startsWith("kata30"))
         assertNull(m.flush())
+    }
+
+    /** Impor: TinyASR bawaan, Sherpa hanya bila dipilih; mesin tersimpan menang saat resume. */
+    @Test
+    fun importEngineDefaultIsTinyAsr() {
+        assertEquals("tinyasr", ImportEnginePlan.resolve(null, null))
+        assertEquals("tinyasr", ImportEnginePlan.resolve("", "tinyasr"))
+        assertEquals("tinyasr", ImportEnginePlan.resolve("asing", "asing"))
+        assertEquals("sherpa", ImportEnginePlan.resolve(null, "sherpa"))
+        assertEquals("sherpa", ImportEnginePlan.resolve("", "sherpa"))
+        assertEquals("tinyasr", ImportEnginePlan.resolve("tinyasr", "sherpa"))
+        assertEquals("sherpa", ImportEnginePlan.resolve("sherpa", "tinyasr"))
     }
 
     /** TinyASR bawaan: belum memilih -> tinyasr; pilihan eksplisit dipertahankan. */
