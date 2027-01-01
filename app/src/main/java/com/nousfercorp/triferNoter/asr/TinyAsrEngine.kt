@@ -94,7 +94,10 @@ class TinyAsrEngine(private val store: TinyModelStore, threads: Int = 2) : AutoC
         if (ptr != 0L) { nativeFree(ptr); ptr = 0 }
     }
 
-    /** JSON TinyASR: commit = final, partial.open+tail = sementara, replace = ganti semua. */
+    /**
+     * JSON TinyASR: commit = final, partial.open+tail = sementara. "replace" (saat finish) mengirim ulang seluruh teks
+     * sesi dalam bentuk paragraf; semua katanya sudah tersimpan lewat commit, jadi diabaikan agar tidak dobel.
+     */
     private fun parse(json: String?): List<AsrEvent> {
         if (json.isNullOrEmpty()) return emptyList()
         val events = ArrayList<AsrEvent>(2)
@@ -102,7 +105,7 @@ class TinyAsrEngine(private val store: TinyModelStore, threads: Int = 2) : AutoC
         for (i in 0 until arr.length()) {
             val ev = arr.getJSONObject(i)
             when (ev.optString("type")) {
-                "commit", "replace" -> words(ev.optJSONArray("words"))?.let { (text, start, end) ->
+                "commit" -> words(ev.optJSONArray("words"))?.let { (text, start, end) ->
                     if (text.isNotEmpty()) events += AsrEvent.Final(text, start, end)
                 }
                 "partial" -> {

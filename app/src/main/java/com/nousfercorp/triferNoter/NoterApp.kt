@@ -86,6 +86,15 @@ class NoterApp : Application() {
         // Pulihkan rekaman yang terputus bila proses sebelumnya dimatikan sistem.
         appScope.launch {
             RecordingRecovery.run(this@NoterApp, container.database)
+            // Sekali saja: transkrip rekaman langsung yang tersimpan dobel sampai uji.153.
+            val once = getSharedPreferences("perbaikan", MODE_PRIVATE)
+            if (!once.getBoolean("transkrip_dobel", false)) {
+                runCatching { container.recordings.removeLiveReplays() }
+                    .onSuccess {
+                        once.edit().putBoolean("transkrip_dobel", true).apply()
+                        com.nousfercorp.triferNoter.util.ProcessLog.log("app", "salinan transkrip dobel dibuang: $it")
+                    }
+            }
             // Notula 0.3.4: isi Sampah yang lewat 30 hari dihapus permanen.
             runCatching { container.recordings.purgeTrash() }
                 .onSuccess { n -> if (n > 0) com.nousfercorp.triferNoter.util.ProcessLog.log("app", "Sampah: $n rekaman dihapus permanen") }

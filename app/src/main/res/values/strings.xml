@@ -98,8 +98,7 @@
     <string name="status_transcribing">Mentranskrip</string>
 
     <!-- Rapikan (Whisper) -->
-    <string name="refine_title">Rapikan dengan Whisper</string>
-    <string name="refine_body">Memproses ulang audio dengan Whisper untuk hasil lebih akurat, lengkap dengan tanda baca dan huruf kapital. Transkrip live diganti dengan hasilnya. Audio tidak keluar dari HP.</string>
+    <string name="refine_title">Rapikan transkrip</string>
     <string name="refine_row_time">±%1$s</string>
     <string name="refine_row_medium">Disarankan untuk hasil akhir</string>
     <string name="refine_row_turbo">Lebih akurat, HP lebih panas</string>
@@ -118,7 +117,7 @@
     <string name="refine_error_unsupported">Perangkat ini belum mendukung Rapikan.</string>
     <string name="refine_error_no_model">Model Whisper belum terpasang.</string>
     <string name="refine_error_no_audio">Berkas audio tidak ditemukan.</string>
-    <string name="refine_error_empty">Whisper tidak menemukan ucapan. Transkrip lama dipertahankan.</string>
+    <string name="refine_error_empty">Tidak ada ucapan yang ditemukan. Transkrip lama dipertahankan.</string>
     <string name="status_refining_label">Merapikan</string>
 
     <!-- Detail & hapus -->

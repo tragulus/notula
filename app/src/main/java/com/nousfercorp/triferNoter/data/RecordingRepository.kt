@@ -46,6 +46,15 @@ class RecordingRepository(private val db: AppDatabase, private val onTrashed: (L
         dao.insertAll(fresh.filter { f -> edited.none { e -> f.startMs < e.endMs && f.endMs > e.startMs } })
     }
 
+    /** Buang salinan transkrip rekaman langsung yang tersimpan dobel (lihat LiveReplay). Mengembalikan jumlahnya. */
+    suspend fun removeLiveReplays(): Int = db.withTransaction {
+        val dao = db.segmentDao()
+        val extra = dao.getAllRecordings().groupBy { it.recordingId }.values
+            .flatMap { com.nousfercorp.triferNoter.asr.LiveReplay.find(it) }
+        extra.map { it.id }.chunked(500).forEach { dao.deleteIds(it) }
+        extra.size
+    }
+
     suspend fun editSegment(segmentId: Long, text: String) {
         val clean = text.trim()
         if (clean.isNotEmpty()) db.segmentDao().updateText(segmentId, clean)

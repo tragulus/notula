@@ -91,8 +91,7 @@
     <string name="import_error_tiny_model">The TinyASR model for import could not be prepared: %1$s</string>
     <string name="import_error_storage">Not enough storage to import this file.</string>
     <string name="status_transcribing">Transcribing</string>
-    <string name="refine_title">Refine with Whisper</string>
-    <string name="refine_body">Processes the audio again with Whisper for a more accurate result, with punctuation and capital letters. The live transcript is replaced with the result. Audio never leaves the phone.</string>
+    <string name="refine_title">Refine transcript</string>
     <string name="refine_row_time">±%1$s</string>
     <string name="refine_row_medium">Recommended for the final result</string>
     <string name="refine_row_turbo">More accurate, phone gets hotter</string>
@@ -111,7 +110,7 @@
     <string name="refine_error_unsupported">This device does not support Refine yet.</string>
     <string name="refine_error_no_model">The Whisper model is not installed.</string>
     <string name="refine_error_no_audio">Audio file not found.</string>
-    <string name="refine_error_empty">Whisper found no speech. The old transcript is kept.</string>
+    <string name="refine_error_empty">No speech was found. The old transcript is kept.</string>
     <string name="status_refining_label">Refining</string>
     <string name="detail_back">Back</string>
     <string name="detail_play">Play</string>
