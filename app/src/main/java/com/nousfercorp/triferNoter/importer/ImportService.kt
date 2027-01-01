@@ -47,13 +47,13 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * Mengimpor berkas audio: dekode ke 16 kHz mono, simpan sebagai WAV (untuk diputar ulang), lalu transkripsi
- * dengan mesin live yang sama. Berjalan sebagai foreground service (dataSync) agar selamat bila aplikasi ditutup.
- * Beberapa berkas diproses berurutan.
+ * Mengimpor berkas audio: dekode ke 16 kHz mono sambil menulis WAV (untuk diputar ulang) dan mentranskrip
+ * dengan mesin Sherpa yang sama, satu pass. Berjalan sebagai foreground service agar selamat bila aplikasi
+ * ditutup. Beberapa berkas diproses berurutan.
  */
 class ImportService : Service() {
 
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private val scope = CoroutineScope(SupervisorJob() + com.nousfercorp.triferNoter.util.WorkPower.heavyDispatcher("notula-impor"))
     private val jobs = Channel<Long>(Channel.UNLIMITED)
     private val queued = ConcurrentHashMap.newKeySet<Long>()
     private val pending = AtomicInteger(0)
@@ -170,9 +170,13 @@ class ImportService : Service() {
     private fun isCancelled(id: Long) = id in cancelled || ImportController.isCancelled(id)
 
     /**
-     * Notula 0.2.13: dua tahap. (1) Bila berkas impor belum selesai didekode, dekode utuh ke WAV (cepat).
-     * (2) Transkripsi dari WAV, mulai dari akhir segmen terakhir yang sudah tersimpan. Segmen disimpan satu per
-     * satu, jadi bila HP menghentikan Notula di tengah jalan, proses berikutnya melanjutkan dari situ, bukan dari 0.
+     * Pipeline satu pass: hasil dekode langsung ditulis ke WAV DAN diumpankan ke ASR pada putaran yang sama,
+     * bukan dekode utuh dulu baru transkripsi. Segmen disimpan satu per satu dan WAV parsial dipertahankan,
+     * jadi bila HP menghentikan Kerani di tengah jalan, proses berikutnya melanjutkan dekode dari akhir WAV
+     * yang sudah ada dan transkripsi dari akhir segmen terakhir — bukan dari nol. (Dulu dekode serial tanpa
+     * checkpoint: berkas 94 menit tidak pernah lolos tahap dekode di HP yang membunuh aplikasi latar.)
+     *
+     * Bila sumber impor sudah selesai didekode (WAV utuh, sumber dicabut), jalurnya transkripsi WAV saja.
      */
     private suspend fun process(id: Long) {
         val dao = db.recordingDao()
@@ -184,35 +188,67 @@ class ImportService : Service() {
         var error: String? = null
         var success = false
         var newSegments = 0
+        var heldHeavy = false
         var lastNotify = 0L
+        var lastLog = android.os.SystemClock.elapsedRealtime()
 
         try {
             val store = container.modelStore
             if (!store.isInstalled()) throw IllegalStateException(getString(R.string.import_error_no_model))
+
+            // Bergiliran dengan Rapikan/Kenali pembicara: ketiganya memakai semua inti cepat.
+            heldHeavy = com.nousfercorp.triferNoter.util.WorkPower.acquireHeavy(
+                onWaiting = { notify(buildNotification(getString(R.string.job_waiting_other), -1, id)) },
+                cancelled = { isCancelled(id) },
+            )
+            if (!heldHeavy) throw CancellationException("dibatalkan saat menunggu giliran")
             dao.update(rec.copy(status = RecordingStatus.MENTRANSKRIP.name, error = null))
 
-            // ---- tahap 1: dekode berkas impor ke WAV
             val source = PendingJobs.importSource(this, id)
-            var wav = rec.audioPath?.let(::File)
+            val wavFile = rec.audioPath?.let(::File)
+                ?: File(File(filesDir, "recordings").apply { mkdirs() }, "$id.wav")
+            val decodedSamples = if (wavFile.exists()) ((wavFile.length() - WAV_HEADER) / 2).coerceAtLeast(0L) else 0L
+
+            // Total sampel: dari metadata sumber bila masih mendekode, dari WAV bila sudah utuh.
+            var durationMs = rec.durationMs
+            var info: AudioFileDecoder.Info? = null
             if (source != null) {
-                wav = decodeToWav(id, Uri.parse(source), rec.title)
-                PendingJobs.setImportSource(this, id, null)
-                ProcessLog.log("impor", "id=$id dekode selesai")
+                info = AudioFileDecoder(this).probe(Uri.parse(source))
+                ProcessLog.log(
+                    "impor",
+                    "id=$id sumber mime=${info.mime} rate=${info.sampleRate} kanal=${info.channels} " +
+                        "durasi=${info.durationMs}ms terdekode=$decodedSamples sampel",
+                )
+                if (info.durationMs > 0) {
+                    durationMs = info.durationMs
+                    val need = (info.durationMs * BYTES_PER_MS - decodedSamples * 2).coerceAtLeast(0L) +
+                        RecordingLimits.MIN_FREE_BYTES
+                    if (StatFs(filesDir.absolutePath).availableBytes < need) {
+                        throw IllegalStateException(getString(R.string.import_error_storage))
+                    }
+                }
+                dao.getById(id)?.let {
+                    dao.update(it.copy(audioPath = wavFile.absolutePath, durationMs = if (durationMs > 0) durationMs else it.durationMs))
+                }
+            } else if (!wavFile.exists()) {
+                throw IllegalStateException(getString(R.string.refine_error_no_audio))
             }
-            val audio = wav?.takeIf { it.exists() } ?: throw IllegalStateException(getString(R.string.refine_error_no_audio))
+            val totalSamples = maxOf(
+                if (durationMs > 0) durationMs * SAMPLE_RATE / 1000 else 0L,
+                decodedSamples,
+            )
             if (isCancelled(id)) return
 
-            // ---- tahap 2: transkripsi dari WAV
-            val totalSamples = ((audio.length() - WAV_HEADER) / 2).coerceAtLeast(0L)
             val existing = db.segmentDao().getAll(id)
-            val startSample = Checkpoints.transcriptResumeSample(existing.map { it.endMs }, totalSamples)
-            if (startSample > 0) {
-                val f = startSample.toFloat() / totalSamples.coerceAtLeast(1L)
-                ImportController.resumed(id, JobKind.TRANSCRIBE, overall(f))
-                ProcessLog.log("impor", "id=$id melanjutkan transkripsi dari ${(f * 100).toInt()}% (${existing.size} segmen tersimpan)")
+            val resumeSample = Checkpoints.transcriptResumeSample(existing.map { it.endMs }, totalSamples)
+                .coerceAtMost(if (source != null) decodedSamples else totalSamples)
+            if (resumeSample > 0 && totalSamples > 0) {
+                val f = resumeSample.toFloat() / totalSamples
+                ImportController.resumed(id, JobKind.TRANSCRIBE, f)
+                ProcessLog.log("impor", "id=$id melanjutkan dari ${(f * 100).toInt()}% (${existing.size} segmen tersimpan)")
             }
             val glossary = Glossary.load(db)
-            val baseMs = startSample * 1000L / SAMPLE_RATE
+            val baseMs = resumeSample * 1000L / SAMPLE_RATE
             asr = withContext(Dispatchers.IO) { StreamingAsr(store.dir) }
             val engine = asr
 
@@ -227,39 +263,116 @@ class ImportService : Service() {
                 }
             }
 
-            var lastLog = android.os.SystemClock.elapsedRealtime()
-            java.io.RandomAccessFile(audio, "r").use { raf ->
-                val buf = ShortArray(ASR_BLOCK_SAMPLES)
-                val bytes = ByteArray(ASR_BLOCK_SAMPLES * 2)
-                var pos = startSample
-                raf.seek(WAV_HEADER + pos * 2)
-                while (pos < totalSamples) {
-                    // Notula 0.3.5: beri jalan untuk rekaman yang sedang berjalan.
-                    com.nousfercorp.triferNoter.util.WorkPower.yieldToRecording(
-                        onWaiting = { notify(buildNotification(getString(R.string.job_paused_recording), -1, id)) },
-                    ) { isCancelled(id) }
-                    if (!ctx.isActive || isCancelled(id)) break
-                    val n = minOf(ASR_BLOCK_SAMPLES.toLong(), totalSamples - pos).toInt()
-                    raf.readFully(bytes, 0, n * 2)
-                    java.nio.ByteBuffer.wrap(bytes, 0, n * 2).order(java.nio.ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(buf, 0, n)
-                    save(engine.accept(buf, n))
-                    pos += n
-                    val f = pos.toFloat() / totalSamples
-                    ImportController.set(id, overall(f), JobKind.TRANSCRIBE)
-                    val now = android.os.SystemClock.elapsedRealtime()
-                    if (now - lastNotify >= 1_000) {
-                        lastNotify = now
-                        notify(buildNotification(rec.title, (overall(f) * 100).toInt(), id))
-                    }
-                    if (now - lastLog >= 60_000) {
-                        lastLog = now
-                        ProcessLog.log("impor", "id=$id ${(f * 100).toInt()}%; ${ProcessLog.briefState(this)}")
+            // Posisi audio yang sudah diumpankan ke ASR; persen kartu = posisi ini / total, tanpa bobot tahap.
+            var fedPos = resumeSample
+            fun report(stage: JobStage) {
+                if (totalSamples <= 0) return
+                val f = (fedPos.toFloat() / totalSamples).coerceIn(0f, 1f)
+                ImportController.set(id, f, JobKind.TRANSCRIBE, stage)
+                val now = android.os.SystemClock.elapsedRealtime()
+                if (now - lastNotify >= 1_000) {
+                    lastNotify = now
+                    notify(buildNotification(rec.title, (f * 100).toInt(), id))
+                }
+                if (now - lastLog >= 60_000) {
+                    lastLog = now
+                    ProcessLog.log("impor", "id=$id tahap=$stage ${(f * 100).toInt()}%; ${ProcessLog.briefState(this)}")
+                }
+            }
+
+            suspend fun yieldIfRecording() {
+                com.nousfercorp.triferNoter.util.WorkPower.yieldToRecording(
+                    onWaiting = { notify(buildNotification(getString(R.string.job_paused_recording), -1, id)) },
+                ) { isCancelled(id) }
+            }
+
+            // Umpankan ke ASR per 100 ms seperti sebelumnya, apa pun ukuran blok dekoder.
+            val asrBuf = ShortArray(ASR_BLOCK_SAMPLES)
+            var asrFill = 0
+            suspend fun feed(buf: ShortArray, offset: Int, n: Int) {
+                var off = offset
+                var left = n
+                while (left > 0) {
+                    val take = minOf(left, ASR_BLOCK_SAMPLES - asrFill)
+                    System.arraycopy(buf, off, asrBuf, asrFill, take)
+                    asrFill += take
+                    off += take
+                    left -= take
+                    if (asrFill == ASR_BLOCK_SAMPLES) {
+                        save(engine.accept(asrBuf, asrFill))
+                        asrFill = 0
                     }
                 }
-                if (pos >= totalSamples && ctx.isActive && !isCancelled(id)) {
-                    save(engine.finish())
-                    success = true
+                fedPos += n
+            }
+            suspend fun flushFeed() {
+                if (asrFill > 0) {
+                    save(engine.accept(asrBuf, asrFill))
+                    asrFill = 0
                 }
+            }
+
+            // ---- bagian yang sudah terdekode di WAV: transkripsi saja, dari titik lanjut segmen
+            if (decodedSamples > resumeSample) {
+                report(JobStage.TRANSCRIBING)
+                java.io.RandomAccessFile(wavFile, "r").use { raf ->
+                    val buf = ShortArray(ASR_BLOCK_SAMPLES)
+                    val bytes = ByteArray(ASR_BLOCK_SAMPLES * 2)
+                    var pos = resumeSample
+                    raf.seek(WAV_HEADER + pos * 2)
+                    while (pos < decodedSamples) {
+                        yieldIfRecording()
+                        if (!ctx.isActive || isCancelled(id)) break
+                        val n = minOf(ASR_BLOCK_SAMPLES.toLong(), decodedSamples - pos).toInt()
+                        raf.readFully(bytes, 0, n * 2)
+                        java.nio.ByteBuffer.wrap(bytes, 0, n * 2).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+                            .asShortBuffer().get(buf, 0, n)
+                        feed(buf, 0, n)
+                        pos += n
+                        report(JobStage.TRANSCRIBING)
+                    }
+                }
+                if (!ctx.isActive || isCancelled(id)) throw CancellationException("dihentikan")
+            }
+
+            // ---- sisa sumber: dekode sambil menulis WAV (append) dan mentranskrip
+            if (source != null) {
+                report(JobStage.DECODING)
+                val w = WavWriter(wavFile, append = decodedSamples > 0)
+                var sincePatch = 0L
+                try {
+                    AudioFileDecoder(this).decode(
+                        uri = Uri.parse(source),
+                        startSample = decodedSamples,
+                        isActive = { ctx.isActive && !isCancelled(id) },
+                        onProgress = { /* persen kartu dari posisi ASR di report(), bukan persen dekode terpisah */ },
+                    ) { buf, n ->
+                        yieldIfRecording()
+                        w.write(buf, n)
+                        feed(buf, 0, n)
+                        sincePatch += n
+                        if (sincePatch >= PATCH_EVERY_SAMPLES) {
+                            w.patchHeader()
+                            sincePatch = 0
+                        }
+                        report(JobStage.DECODING)
+                    }
+                } finally {
+                    val d = w.durationMs
+                    runCatching { w.close() }
+                    if (d > 0) dao.getById(id)?.let { dao.update(it.copy(durationMs = d)) }
+                }
+                if (!ctx.isActive || isCancelled(id)) throw CancellationException("dekode dihentikan")
+                // Dekode utuh: sumber tidak diperlukan lagi; resume berikutnya cukup dari WAV.
+                PendingJobs.setImportSource(this, id, null)
+                ProcessLog.log("impor", "id=$id dekode selesai, terumpan=$fedPos sampel")
+            }
+
+            flushFeed()
+            if (ctx.isActive && !isCancelled(id)) {
+                save(engine.finish())
+                success = true
+                report(JobStage.TRANSCRIBING)
             }
             if (!success && !isCancelled(id)) throw CancellationException("dihentikan sistem")
         } catch (e: CancellationException) {
@@ -269,6 +382,7 @@ class ImportService : Service() {
         } catch (t: Throwable) {
             error = t.message ?: t.javaClass.simpleName
         } finally {
+            if (heldHeavy) com.nousfercorp.triferNoter.util.WorkPower.releaseHeavy()
             val userCancelled = isCancelled(id)
             val end = JobEnd.of(success = success, userCancelled = userCancelled, discardRequested = false, failed = error != null)
             when {
@@ -297,57 +411,6 @@ class ImportService : Service() {
             }
         }
     }
-
-    /** Dekode utuh berkas impor ke files/recordings/<id>.wav. Kemajuan dekode = 0..5% kartu. */
-    private suspend fun decodeToWav(id: Long, uri: Uri, title: String): File {
-        val ctx = currentCoroutineContext()
-        val dao = db.recordingDao()
-        val decoder = AudioFileDecoder(this)
-        val info = decoder.probe(uri)
-        if (info.durationMs > 0) {
-            val need = info.durationMs * BYTES_PER_MS + RecordingLimits.MIN_FREE_BYTES
-            if (StatFs(filesDir.absolutePath).availableBytes < need) {
-                throw IllegalStateException(getString(R.string.import_error_storage))
-            }
-            dao.getById(id)?.let { dao.update(it.copy(durationMs = info.durationMs)) }
-        }
-        val file = File(File(filesDir, "recordings").apply { mkdirs() }, "$id.wav")
-        // Dekode ulang selalu dari awal; audionya sama, jadi segmen yang sudah tersimpan tetap berlaku.
-        dao.getById(id)?.let { dao.update(it.copy(audioPath = file.absolutePath)) }
-        var lastNotify = 0L
-        var sincePatch = 0L
-        val w = WavWriter(file)
-        try {
-            decoder.decode(
-                uri = uri,
-                isActive = { ctx.isActive && !isCancelled(id) },
-                onProgress = { p ->
-                    ImportController.set(id, p * DECODE_SHARE, JobKind.TRANSCRIBE)
-                    val now = System.nanoTime() / 1_000_000
-                    if (now - lastNotify >= 1_000) {
-                        lastNotify = now
-                        notify(buildNotification(title, (p * DECODE_SHARE * 100).toInt(), id))
-                    }
-                },
-            ) { buf, n ->
-                w.write(buf, n)
-                sincePatch += n
-                if (sincePatch >= PATCH_EVERY_SAMPLES) {
-                    w.patchHeader()
-                    sincePatch = 0
-                }
-            }
-        } finally {
-            val d = w.durationMs
-            runCatching { w.close() }
-            dao.getById(id)?.let { dao.update(it.copy(durationMs = if (d > 0) d else it.durationMs)) }
-        }
-        if (!ctx.isActive || isCancelled(id)) throw CancellationException("dekode dihentikan")
-        return file
-    }
-
-    /** Kemajuan transkripsi (0..1) → kemajuan kartu (setelah 5% dekode). */
-    private fun overall(f: Float) = DECODE_SHARE + (1f - DECODE_SHARE) * f.coerceIn(0f, 1f)
 
     // ---------------------------------------------------------------- notifikasi & wake lock
 
@@ -416,7 +479,6 @@ class ImportService : Service() {
         private const val PATCH_EVERY_SAMPLES = 16_000L * 30
         private const val WAV_HEADER = 44L
         private const val SAMPLE_RATE = 16_000
-        private const val DECODE_SHARE = 0.05f
 
         const val ACTION_IMPORT = "com.nousfercorp.triferNoter.action.IMPORT"
         const val ACTION_CANCEL = "com.nousfercorp.triferNoter.action.IMPORT_CANCEL"

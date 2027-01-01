@@ -86,6 +86,7 @@
     <string name="import_notif_preparing">Menyiapkan…</string>
     <string name="import_cancel">Batal</string>
     <string name="import_progress">Mentranskrip… %1$d%%</string>
+    <string name="import_progress_decoding">Mendekode &amp; mentranskrip… %1$d%%</string>
     <string name="import_notula_done">Berkas .notula dibuka.</string>
     <string name="import_notula_failed">Berkas .notula tidak bisa dibuka: %1$s</string>
     <string name="import_started">Impor dimulai. Transkrip muncul bertahap di catatan.</string>

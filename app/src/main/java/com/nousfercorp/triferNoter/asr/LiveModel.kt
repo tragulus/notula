@@ -8,6 +8,8 @@ import com.k2fsa.sherpa.onnx.OnlineRecognizer
 import com.k2fsa.sherpa.onnx.OnlineRecognizerConfig
 import com.k2fsa.sherpa.onnx.OnlineTransducerModelConfig
 import com.nousfercorp.triferNoter.importer.ImportController
+import com.nousfercorp.triferNoter.importer.JobKind
+import com.nousfercorp.triferNoter.importer.PendingJobs
 import com.nousfercorp.triferNoter.recording.Phase
 import com.nousfercorp.triferNoter.recording.RecordingController
 import com.nousfercorp.triferNoter.util.ProcessLog
@@ -45,7 +47,11 @@ object LiveModel {
         val app = context.applicationContext
         worker.execute {
             synchronized(lock) {
-                val busy = inUse > 0 || ImportController.hasAny() || RecordingController.state.value.phase != Phase.IDLE
+                // Impor yang belum selesai (termasuk yang akan dilanjutkan otomatis) juga menahan preload:
+                // dulu preload kalah balap dengan resume impor, model ±340 MB dimuat lalu langsung dilepas.
+                val busy = inUse > 0 || ImportController.hasAny() ||
+                    PendingJobs.all(app).any { it.kind == JobKind.TRANSCRIBE } ||
+                    RecordingController.state.value.phase != Phase.IDLE
                 if (idle != null || !keepWarm || busy || !store.isInstalled() || !enoughMemory(app)) return@execute
                 runCatching { idle = load(store.dir, "disiapkan") }
                     .onFailure { ProcessLog.log("live", "gagal menyiapkan model: ${it.message}") }

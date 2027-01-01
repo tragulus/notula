@@ -37,11 +37,17 @@ class AudioFileDecoder(private val context: Context) {
     }
 
     /**
-     * Dekode seluruh berkas. [sink] menerima blok PCM16 mono 16 kHz. [onProgress] menerima 0..1 bila durasi
+     * Dekode berkas. [sink] menerima blok PCM16 mono 16 kHz. [onProgress] menerima 0..1 bila durasi
      * diketahui. Berhenti lebih awal bila [isActive] mengembalikan false.
+     *
+     * [startSample] > 0 melanjutkan dekode yang terputus: extractor dilompatkan ke dekat posisi itu
+     * (sampel 16 kHz) dan keluaran sebelum posisi itu dibuang berdasarkan timestamp buffer, jadi sink
+     * hanya menerima sampel mulai [startSample]. Selisih beberapa puluh milidetik di titik sambung
+     * mungkin terjadi pada format yang timestamp-nya kasar.
      */
     suspend fun decode(
         uri: Uri,
+        startSample: Long = 0L,
         isActive: () -> Boolean,
         onProgress: (Float) -> Unit,
         sink: suspend (ShortArray, Int) -> Unit,
@@ -54,6 +60,10 @@ class AudioFileDecoder(private val context: Context) {
             val format = extractor.getTrackFormat(trackIndex)
             val mime = format.getString(MediaFormat.KEY_MIME) ?: throw UnsupportedAudioException("Tipe audio tidak dikenal")
             val durationUs = if (format.containsKey(MediaFormat.KEY_DURATION)) format.getLong(MediaFormat.KEY_DURATION) else -1L
+            if (startSample > 0) {
+                val targetUs = startSample * 1_000_000L / TARGET_RATE
+                extractor.seekTo((targetUs - SEEK_BACK_US).coerceAtLeast(0L), MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
+            }
 
             codec = try {
                 MediaCodec.createDecoderByType(mime).also {
@@ -77,27 +87,14 @@ class AudioFileDecoder(private val context: Context) {
             var inputDone = false
             var outputDone = false
             var lastProgress = -1f
+            // Posisi sampel 16 kHz dari keluaran berikutnya; null sampai buffer pertama tiba.
+            var outPos: Long? = if (startSample > 0) null else 0L
+            val totalOut = if (durationUs > 0) durationUs * TARGET_RATE / 1_000_000L else -1L
 
-            while (!outputDone && isActive()) {
-                if (!inputDone) {
-                    val inIdx = codec.dequeueInputBuffer(TIMEOUT_US)
-                    if (inIdx >= 0) {
-                        val buf = codec.getInputBuffer(inIdx)!!
-                        val size = extractor.readSampleData(buf, 0)
-                        if (size < 0) {
-                            codec.queueInputBuffer(inIdx, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
-                            inputDone = true
-                        } else {
-                            codec.queueInputBuffer(inIdx, 0, size, extractor.sampleTime, 0)
-                            extractor.advance()
-                        }
-                    }
-                }
-
-                val outIdx = codec.dequeueOutputBuffer(info, TIMEOUT_US)
+            suspend fun handleOutput(outIdx: Int) {
                 when {
                     outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
-                        val f = codec.outputFormat
+                        val f = codec!!.outputFormat
                         val newRate = f.intOrDefault(MediaFormat.KEY_SAMPLE_RATE, srcRate)
                         channels = f.intOrDefault(MediaFormat.KEY_CHANNEL_COUNT, channels).coerceAtLeast(1)
                         pcmEncoding = f.intOrDefault(MediaFormat.KEY_PCM_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
@@ -108,7 +105,7 @@ class AudioFileDecoder(private val context: Context) {
                     }
                     outIdx >= 0 -> {
                         if (info.size > 0) {
-                            val buf = codec.getOutputBuffer(outIdx)!!
+                            val buf = codec!!.getOutputBuffer(outIdx)!!
                             buf.position(info.offset)
                             buf.limit(info.offset + info.size)
                             buf.order(ByteOrder.nativeOrder())
@@ -137,7 +134,16 @@ class AudioFileDecoder(private val context: Context) {
                             val need = resampler.maxOutputFor(frames)
                             if (resBuf.size < need) resBuf = FloatArray(need)
                             val produced = resampler.process(monoBuf, frames, resBuf)
-                            for (i in 0 until produced) {
+                            if (outPos == null) {
+                                outPos = if (info.presentationTimeUs >= 0) {
+                                    info.presentationTimeUs * TARGET_RATE / 1_000_000L
+                                } else {
+                                    startSample
+                                }
+                            }
+                            val pos = outPos!!
+                            val skip = trimCount(pos, produced, startSample)
+                            for (i in skip until produced) {
                                 val v = (resBuf[i] * 32768f).toInt().coerceIn(-32768, 32767)
                                 outChunk[outFill++] = v.toShort()
                                 if (outFill == outChunk.size) {
@@ -145,18 +151,50 @@ class AudioFileDecoder(private val context: Context) {
                                     outFill = 0
                                 }
                             }
-
-                            if (durationUs > 0) {
-                                val p = (info.presentationTimeUs.toFloat() / durationUs).coerceIn(0f, 1f)
+                            outPos = pos + produced
+                            if (totalOut > 0) {
+                                val p = (outPos!!.toFloat() / totalOut).coerceIn(0f, 1f)
                                 if (p - lastProgress >= 0.005f) {
                                     lastProgress = p
                                     onProgress(p)
                                 }
                             }
                         }
-                        codec.releaseOutputBuffer(outIdx, false)
+                        codec!!.releaseOutputBuffer(outIdx, false)
                         if (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM != 0) outputDone = true
                     }
+                }
+            }
+
+            while (!outputDone && isActive()) {
+                var progressed = false
+                // Umpankan semua buffer masukan yang tersedia, bukan satu per putaran.
+                while (!inputDone) {
+                    val inIdx = codec.dequeueInputBuffer(if (progressed) 0L else TIMEOUT_US)
+                    if (inIdx < 0) break
+                    progressed = true
+                    val buf = codec.getInputBuffer(inIdx)!!
+                    val size = extractor.readSampleData(buf, 0)
+                    if (size < 0) {
+                        codec.queueInputBuffer(inIdx, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                        inputDone = true
+                    } else {
+                        codec.queueInputBuffer(inIdx, 0, size, extractor.sampleTime, 0)
+                        extractor.advance()
+                    }
+                }
+                // Kuras semua buffer keluaran yang tersedia; timeout dequeue tidak mendominasi lagi.
+                var outputHandled = false
+                while (!outputDone) {
+                    val outIdx = codec.dequeueOutputBuffer(info, if (progressed || outputHandled) 0L else TIMEOUT_US)
+                    if (outIdx == MediaCodec.INFO_TRY_AGAIN_LATER) break
+                    outputHandled = true
+                    handleOutput(outIdx)
+                }
+                if (!outputHandled && !outputDone) {
+                    // Belum ada keluaran: tunggu sebentar, jangan berputar kosong.
+                    val outIdx = codec.dequeueOutputBuffer(info, TIMEOUT_US)
+                    if (outIdx != MediaCodec.INFO_TRY_AGAIN_LATER) handleOutput(outIdx)
                 }
             }
             if (outFill > 0 && isActive()) sink(outChunk, outFill)
@@ -191,7 +229,12 @@ class AudioFileDecoder(private val context: Context) {
 
     companion object {
         const val TARGET_RATE = 16_000
-        private const val CHUNK_SAMPLES = 4_096 // ±256 ms
+        private const val CHUNK_SAMPLES = 16_384 // ±1 detik
         private const val TIMEOUT_US = 10_000L
+        private const val SEEK_BACK_US = 1_500_000L
+
+        /** Berapa sampel awal dari blok [produced] pada posisi [outPos] yang dibuang agar mulai tepat di [startSample]. */
+        fun trimCount(outPos: Long, produced: Int, startSample: Long): Int =
+            (startSample - outPos).coerceIn(0L, produced.toLong()).toInt()
     }
 }

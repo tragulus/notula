@@ -83,7 +83,9 @@ import com.nousfercorp.triferNoter.data.db.RecordingStatus
 import com.nousfercorp.triferNoter.data.db.Segment
 import com.nousfercorp.triferNoter.importer.ImportController
 import com.nousfercorp.triferNoter.importer.ImportService
+import com.nousfercorp.triferNoter.importer.JobEta
 import com.nousfercorp.triferNoter.importer.JobKind
+import com.nousfercorp.triferNoter.importer.JobStage
 import com.nousfercorp.triferNoter.recording.Phase
 import com.nousfercorp.triferNoter.recording.RecordingController
 import com.nousfercorp.triferNoter.refine.RefineService
@@ -332,7 +334,12 @@ fun DetailScreen(
                                     when (job.kind) {
                                         JobKind.REFINE -> R.string.refine_progress
                                         JobKind.SPEAKERS -> R.string.speakers_progress
-                                        else -> R.string.import_progress
+                                        // Pipeline satu pass: label mengikuti tahap yang benar-benar berjalan.
+                                        else -> if (job.stage == JobStage.DECODING) {
+                                            R.string.import_progress_decoding
+                                        } else {
+                                            R.string.import_progress
+                                        }
                                     },
                                     (p * 100).toInt(),
                                 ),
@@ -359,10 +366,11 @@ fun DetailScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            // Notula 0.2.14: perkiraan sisa dari kecepatan sesi ini (setelah ≥2 menit dan ≥1% maju).
-                            val gained = p - job.resumedFrom
-                            if (elapsed >= 120 && gained >= 0.01f) {
-                                val leftMin = (elapsed / 60f * (1f - p) / gained).toInt().coerceAtLeast(1)
+                            // ETA per tahap: laju tahap berjalan saja. Dulu persen tahap dekode (bobot 5%)
+                            // diekstrapolasi seolah persen total, menghasilkan perkiraan berjam-jam yang palsu.
+                            val stageElapsed = (SystemClock.elapsedRealtime() - job.stageStartedAt) / 1000
+                            val leftMin = JobEta.leftMinutes(stageElapsed, job.stageStartFraction, p)
+                            if (leftMin != null) {
                                 Text(
                                     stringResource(R.string.job_eta, durationText(leftMin)),
                                     style = MaterialTheme.typography.bodySmall,
