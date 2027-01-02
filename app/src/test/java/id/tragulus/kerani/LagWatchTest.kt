@@ -1,5 +1,6 @@
 package id.tragulus.kerani
 
+import id.tragulus.kerani.asr.HallucinationFilter
 import id.tragulus.kerani.asr.LagWatch
 import id.tragulus.kerani.speakers.SpeakerNames
 import org.junit.Assert.assertEquals
@@ -28,5 +29,11 @@ class LagWatchTest {
     @Test
     fun hanyaNamaOrangYangJadiPeserta() {
         assertEquals(listOf("Shirley", "Fitra"), SpeakerNames.known(listOf("Speaker 1", "Shirley", " Fitra ", "Pembicara 3", "Shirley", "")))
+    }
+
+    @Test
+    fun hanyaUcapanTerimaKasih() {
+        for (t in listOf("Terima kasih.", "Terima kasih. Terima kasih. Terima kasih.", "Thank you.")) assertEquals(true, HallucinationFilter.isOnlyThanks(t))
+        for (t in listOf("Terima kasih, Mas.", "Baik, terima kasih.", "", "Ya.")) assertEquals(false, HallucinationFilter.isOnlyThanks(t))
     }
 }

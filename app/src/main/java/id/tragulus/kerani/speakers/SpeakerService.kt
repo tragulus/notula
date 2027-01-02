@@ -1,5 +1,6 @@
 package id.tragulus.kerani.speakers
 
+import id.tragulus.kerani.asr.HallucinationFilter
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -272,8 +273,15 @@ class SpeakerService : Service() {
                 SpeakerName(id, i, match ?: getString(R.string.speaker_default, i + 1), Embeddings.toBytes(c))
             }
 
+            // "Terima kasih." di bagian tanpa suara orang adalah karangan mesin; suntingan pengguna tidak disentuh.
+            val invented = segs.zip(raw)
+                .filter { (s, r) -> res.spans.isNotEmpty() && r.second == null && !s.edited && HallucinationFilter.isOnlyThanks(s.text) }
+                .map { it.first.id }
+            if (invented.isNotEmpty()) ProcessLog.log("pembicara", "id=$id ${invented.size} teks karangan di bagian tanpa suara orang dibuang")
+
             db.withTransaction {
                 val dao = db.segmentDao()
+                invented.chunked(500).forEach { dao.deleteIds(it) }
                 for ((segId, sp) in raw) dao.setSpeaker(segId, sp?.let { renum[it] })
                 db.speakerDao().clearNames(id)
                 names.forEach { db.speakerDao().upsertName(it) }
