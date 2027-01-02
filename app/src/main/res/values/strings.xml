@@ -63,6 +63,16 @@
     <string name="home_open_settings">Pengaturan</string>
 
     <!-- Model & transkrip live -->
+    <string name="starter_title">Menyiapkan Kerani</string>
+    <string name="starter_body">Mengunduh model bahasa Indonesia, Inggris, dan pengenal pembicara. Cukup sekali, sesudahnya bekerja tanpa internet.</string>
+    <string name="starter_progress">%1$d dari %2$d MB</string>
+    <string name="starter_failed">Unduhan terputus. Periksa internet, lalu coba lagi. Yang sudah terunduh tidak diulang.</string>
+    <string name="starter_waiting">Model bahasa Indonesia, Inggris, dan pengenal pembicara belum diunduh (±107 MB). Sebaiknya pakai Wi-Fi.</string>
+    <string name="starter_ask_title">Siapkan Kerani</string>
+    <string name="starter_ask_body">Supaya bisa dipakai, Kerani perlu mengunduh ±%1$d MB, cukup sekali:\n\n• Bahasa Indonesia ±34 MB\n• Bahasa Inggris ±36 MB\n• Pengenal pembicara ±35 MB\n\nSesudah itu transkrip bekerja tanpa internet.</string>
+    <string name="starter_ask_metered">HP kamu sedang memakai paket data. Kalau ingin hemat kuota, pilih Nanti dan lanjutkan saat ada Wi-Fi.</string>
+    <string name="starter_ask_wifi">HP kamu sedang memakai Wi-Fi, jadi paket data tidak terpakai.</string>
+    <string name="starter_ask_yes">Lanjutkan</string>
     <string name="model_banner_title">Pasang model tambahan Sherpa</string>
     <string name="model_banner_body">Sherpa mesin live tambahan opsional (±340 MB, butuh internet), diunduh karena kamu memilihnya. Mesin bawaan TinyASR tidak membutuhkannya.</string>
     <string name="model_download">Unduh model Sherpa</string>
@@ -89,6 +99,9 @@
     <string name="import_progress_decoding">Mendekode &amp; mentranskrip… %1$d%%</string>
     <string name="import_notula_done">Berkas .notula dibuka.</string>
     <string name="import_notula_failed">Berkas .notula tidak bisa dibuka: %1$s</string>
+    <string name="share_unsupported">Kerani hanya menerima audio, video, dan berkas .notula.</string>
+    <string name="share_unreadable">berkas tidak bisa dibaca</string>
+    <string name="share_failed">Berkas kiriman tidak bisa diimpor: %1$s</string>
     <string name="import_started">Impor dimulai. Transkrip muncul bertahap di catatan.</string>
     <string name="import_no_speech">Tidak ada ucapan yang terdeteksi pada audio ini.</string>
     <string name="import_error_no_model">Model transkripsi belum terpasang.</string>
@@ -348,6 +361,19 @@
     <string name="glossary_delete_title">Hapus \"%1$s\"?</string>
     <string name="glossary_apply_all">Terapkan ke semua transkrip lama</string>
     <string name="glossary_applied">%1$d baris transkrip dibetulkan</string>
+    <string name="doubt_count">Perlu dicek: %1$d kata</string>
+    <string name="doubt_position">Perlu dicek %1$d dari %2$d</string>
+    <string name="doubt_prev">Kata meragukan sebelumnya</string>
+    <string name="doubt_next">Kata meragukan berikutnya</string>
+    <string name="doubt_close">Tutup baris perlu dicek</string>
+    <string name="doubt_title">Mesin kurang yakin</string>
+    <string name="doubt_body">Terdengar sebagai \"%1$s\". Dengarkan, lalu betulkan bila salah.</string>
+    <string name="doubt_field">Seharusnya</string>
+    <string name="doubt_remember">Ingat di kamus istilah</string>
+    <string name="doubt_listen">Dengarkan</string>
+    <string name="doubt_correct">Sudah benar</string>
+    <string name="settings_refine_toggle">Rapikan dengan model lain</string>
+    <string name="settings_refine_toggle_sub">Menampilkan tombol Rapikan di rekaman. Hasil Whisper belum tentu lebih tepat daripada TinyASR, prosesnya lama, dan modelnya ±820 MB ke atas.</string>
     <string name="glossary_offer_title">Simpan ke kamus?</string>
     <string name="glossary_offer_body">Betulkan \"%1$s\" menjadi \"%2$s\" otomatis di transkrip berikutnya?</string>
     <string name="glossary_offer_yes">Simpan</string>

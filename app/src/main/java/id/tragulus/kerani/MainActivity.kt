@@ -56,6 +56,7 @@ import id.tragulus.kerani.asr.ModelState
 import id.tragulus.kerani.ui.send.SendToAiScreen
 import id.tragulus.kerani.importer.ImportController
 import id.tragulus.kerani.importer.ImportService
+import id.tragulus.kerani.importer.PendingJobs
 import id.tragulus.kerani.importer.JobKind
 import id.tragulus.kerani.importer.NotulaImport
 import id.tragulus.kerani.refine.RefineService
@@ -92,6 +93,13 @@ class MainActivity : ComponentActivity() {
         // Notula 0.2.11: lanjutkan Rapikan/Kenali pembicara yang terputus karena aplikasi dimatikan sistem.
         // Ditunda sebentar agar pemulihan status saat aplikasi mulai (RecordingRecovery) selesai lebih dulu.
         window.decorView.postDelayed({ Jobs.resumePending(this) }, 1_500)
+        // Pemasangan baru: tawarkan unduhan model Indonesia, pembicara, dan Inggris; dilanjutkan di sini bila terputus.
+        container.appScope.launch { container.openStarterModels() }
+        container.appScope.launch {
+            runCatching {
+                PendingJobs.sweepImportSources(applicationContext) { container.database.recordingDao().allIds().toSet() }
+            }
+        }
         // Notula 0.3.0: sinkron Wi-Fi dengan komputer saat app tampil, lalu tiap 5 menit selama tetap tampil.
         lifecycleScope.launch {
             repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.STARTED) {
@@ -148,11 +156,14 @@ class MainActivity : ComponentActivity() {
                 var askBattery by remember { mutableStateOf(false) }
                 val consentReminder by container.settings.consentReminder.collectAsState()
                 val modelState by container.modelStore.state.collectAsState()
+                val refineEnabled by container.settings.refineEnabled.collectAsState()
                 val refineModel by container.settings.refineModel.collectAsState()
                 val liveEngine by container.settings.liveEngine.collectAsState()
                 val tinyLanguage by container.settings.tinyLanguage.collectAsState()
                 var tinyInstalled by remember { mutableStateOf(container.tinyInstalledIds()) }
                 var tinyDownloading by remember { mutableStateOf<String?>(null) }
+                val starterState by container.starterModels.state.collectAsState()
+                androidx.compose.runtime.LaunchedEffect(starterState::class) { tinyInstalled = container.tinyInstalledIds() }
                 val activeWhisper = container.whisperFor(refineModel)
                 val whisperState by activeWhisper.state.collectAsState()
                 val mediumState by container.whisperMedium.state.collectAsState()
@@ -282,6 +293,8 @@ class MainActivity : ComponentActivity() {
                             onOpenRecording = { id -> navController.navigate("$ROUTE_DETAIL/$id") },
                             modelState = modelState,
                             liveEngine = liveEngine,
+                            starterState = starterState,
+                            onRetryStarter = { container.appScope.launch { container.starterModels.start() } },
                             onImportClick = ::importClick,
                             onCancelImport = { id ->
                                 Jobs.cancel(this@MainActivity, id, ImportController.progress.value[id]?.kind ?: JobKind.TRANSCRIBE)
@@ -363,6 +376,7 @@ class MainActivity : ComponentActivity() {
                                 SpeakerService.enqueue(this@MainActivity, id)
                                 offerProcessMode = true
                             },
+                            refineEnabled = refineEnabled,
                             refineModel = refineModel,
                             onRefineModelChange = container.settings::setRefineModel,
                             onContinueTranscript = { ImportService.continueTranscript(this@MainActivity, id) },
@@ -403,7 +417,7 @@ class MainActivity : ComponentActivity() {
                             },
                             theme = themeMode,
                             onThemeChange = container.settings::setTheme,
-                            models = listOf(
+                            models = listOfNotNull(
                                 ModelEntry(
                                     title = stringResource(R.string.settings_model_live),
                                     approxSize = "±340 MB",
@@ -427,7 +441,7 @@ class MainActivity : ComponentActivity() {
                                             container.whisperMedium.refresh()
                                         }
                                     },
-                                ),
+                                ).takeIf { refineEnabled || mediumState != ModelState.Missing },
                                 ModelEntry(
                                     title = stringResource(R.string.settings_model_whisper_turbo),
                                     approxSize = "±870 MB",
@@ -439,7 +453,7 @@ class MainActivity : ComponentActivity() {
                                             container.whisperTurbo.refresh()
                                         }
                                     },
-                                ),
+                                ).takeIf { refineEnabled || turboState != ModelState.Missing },
                                 ModelEntry(
                                     title = stringResource(R.string.settings_model_speakers),
                                     approxSize = "±35 MB",
@@ -460,6 +474,8 @@ class MainActivity : ComponentActivity() {
                             onOpenAppPermissions = { openAppPermissions() },
                             onBack = { navController.popBackStack() },
                             modifier = Modifier.fillMaxSize(),
+                            refineEnabled = refineEnabled,
+                            onRefineEnabledChange = container.settings::setRefineEnabled,
                             refineModel = refineModel,
                             onRefineModelChange = container.settings::setRefineModel,
                             liveEngine = liveEngine,
@@ -551,6 +567,30 @@ class MainActivity : ComponentActivity() {
                                 container.appScope.launch { container.recordings.trash(id) }
                                 Toast.makeText(this@MainActivity, R.string.keep_discarded, Toast.LENGTH_LONG).show()
                             }) { Text(stringResource(R.string.keep_discard), color = MaterialTheme.colorScheme.error) }
+                        },
+                    )
+                }
+
+                val askStarter by container.starterModels.ask.collectAsState()
+                if (askStarter) {
+                    val metered = remember { container.onMeteredNetwork() }
+                    AlertDialog(
+                        // Tidak tertutup oleh ketukan di luar: ini harus dijawab.
+                        onDismissRequest = {},
+                        title = { Text(stringResource(R.string.starter_ask_title)) },
+                        text = {
+                            Text(
+                                stringResource(R.string.starter_ask_body, container.starterModels.totalBytes / 1_000_000) +
+                                    "\n\n" + stringResource(if (metered) R.string.starter_ask_metered else R.string.starter_ask_wifi),
+                            )
+                        },
+                        confirmButton = {
+                            TextButton(onClick = { container.appScope.launch { container.starterModels.start() } }) {
+                                Text(stringResource(R.string.starter_ask_yes))
+                            }
+                        },
+                        dismissButton = {
+                            TextButton(onClick = { container.starterModels.later() }) { Text(stringResource(R.string.battery_later)) }
                         },
                     )
                 }

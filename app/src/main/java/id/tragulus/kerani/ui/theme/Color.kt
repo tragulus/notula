@@ -94,3 +94,9 @@ val KeraniOnProcessingContainerDark = Color(0xFFE8E4DA)
 val KeraniPlayerDark = Color(0xFF2B2823)
 val KeraniOnPlayerDark = Color(0xFFF2F0EB)
 val KeraniOnPlayerVariantDark = Color(0xFFA8A29A)
+
+// Kata meragukan: kuning kecokelatan dari mockup penanda kata, beda dari merah rekaman dan sorotan Cari.
+val KeraniDoubtLight = Color(0xFFA8650A)
+val KeraniDoubtContainerLight = Color(0xFFFBF0DC)
+val KeraniDoubtDark = Color(0xFFE3B15C)
+val KeraniDoubtContainerDark = Color(0xFF3A2E18)

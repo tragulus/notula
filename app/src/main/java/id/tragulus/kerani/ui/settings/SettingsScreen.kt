@@ -103,6 +103,8 @@ fun SettingsScreen(
     onOpenGlossary: () -> Unit = {},
     onOpenVoiceProfiles: () -> Unit = {},
     onOpenTrash: () -> Unit = {},
+    refineEnabled: Boolean = false,
+    onRefineEnabledChange: (Boolean) -> Unit = {},
     refineModel: String = "medium",
     onRefineModelChange: (String) -> Unit = {},
     liveEngine: String = "tinyasr",
@@ -216,31 +218,59 @@ fun SettingsScreen(
                         }
                         GroupDivider()
                     }
-                    // Model Rapikan: memilih tidak langsung mengunduh; unduh lewat Model dan ruang simpan.
-                    SetRow {
-                        Text(stringResource(R.string.settings_refine_model), style = MaterialTheme.typography.titleMedium)
-                        Spacer(Modifier.height(11.dp))
-                        SegOptions(
-                            options = listOf(
-                                "tinyasr" to stringResource(R.string.settings_refine_tinyasr),
-                                "medium" to stringResource(R.string.settings_refine_medium),
-                                "turbo" to stringResource(R.string.settings_refine_turbo),
+                    Row(
+                        modifier = Modifier.fillMaxWidth().clickable { onRefineEnabledChange(!refineEnabled) }
+                            .padding(vertical = 13.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(stringResource(R.string.settings_refine_toggle), style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                stringResource(R.string.settings_refine_toggle_sub),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Switch(
+                            checked = refineEnabled,
+                            onCheckedChange = onRefineEnabledChange,
+                            colors = SwitchDefaults.colors(
+                                checkedTrackColor = MaterialTheme.colorScheme.onBackground,
+                                checkedThumbColor = MaterialTheme.colorScheme.background,
+                                checkedBorderColor = MaterialTheme.colorScheme.onBackground,
+                                uncheckedTrackColor = MaterialTheme.colorScheme.outlineVariant,
+                                uncheckedThumbColor = MaterialTheme.colorScheme.surface,
+                                uncheckedBorderColor = Color.Transparent,
                             ),
-                            selected = refineModel,
-                            onSelect = onRefineModelChange,
                         )
-                        Text(
-                            stringResource(
-                                when (refineModel) {
-                                    "tinyasr" -> R.string.settings_refine_tinyasr_sub
-                                    "turbo" -> R.string.settings_refine_turbo_sub
-                                    else -> R.string.settings_refine_medium_sub
-                                },
-                            ),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 10.dp),
-                        )
+                    }
+                    if (refineEnabled) {
+                        // Model Rapikan: memilih tidak langsung mengunduh; unduh lewat Model dan ruang simpan.
+                        SetRow {
+                            Text(stringResource(R.string.settings_refine_model), style = MaterialTheme.typography.titleMedium)
+                            Spacer(Modifier.height(11.dp))
+                            SegOptions(
+                                options = listOf(
+                                    "tinyasr" to stringResource(R.string.settings_refine_tinyasr),
+                                    "medium" to stringResource(R.string.settings_refine_medium),
+                                    "turbo" to stringResource(R.string.settings_refine_turbo),
+                                ),
+                                selected = refineModel,
+                                onSelect = onRefineModelChange,
+                            )
+                            Text(
+                                stringResource(
+                                    when (refineModel) {
+                                        "tinyasr" -> R.string.settings_refine_tinyasr_sub
+                                        "turbo" -> R.string.settings_refine_turbo_sub
+                                        else -> R.string.settings_refine_medium_sub
+                                    },
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 10.dp),
+                            )
+                        }
                     }
                     GroupDivider()
                     // Mesin transkrip live: TinyASR bawaan; Sherpa tambahan opsional.

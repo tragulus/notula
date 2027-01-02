@@ -32,7 +32,7 @@ class SpeakerModelStore(context: Context) {
         }
     }
 
-    suspend fun download() = withContext(Dispatchers.IO) {
+    suspend fun download(onBytes: (Long) -> Unit = {}) = withContext(Dispatchers.IO) {
         if (!mutex.tryLock()) return@withContext
         try {
             dir.mkdirs()
@@ -45,6 +45,7 @@ class SpeakerModelStore(context: Context) {
                 val part = File(dir, item.name + ".part")
                 Downloader.download(item.url, part, item.name) { delta ->
                     done += delta
+                    onBytes(delta)
                     _state.value = ModelState.Downloading(done.coerceAtMost(total), total)
                 }
                 if (!part.renameTo(target)) error("Gagal menyimpan ${item.name}")
@@ -61,6 +62,7 @@ class SpeakerModelStore(context: Context) {
     private data class Item(val name: String, val url: String, val approxBytes: Long)
 
     companion object {
+        const val APPROX_BYTES = 35_200_000L
         const val SEGMENTATION = "pyannote-segmentation-3-0.onnx"
         const val EMBEDDING = "wespeaker-campplus-lm.onnx"
         /** Model lama, dihapus setelah penggantinya terpasang. */

@@ -132,7 +132,8 @@ void tinyasr_set_parallel_for(tinyasr_models *m, tinyasr_parallel_for parallel_f
  * reason in err (may be NULL). To choose among several, see tinylid_detect; to change the language, start a new session.
  * clock: monotonic seconds, or NULL. beam: beam width of the full-context passes (0: the default, 4; 1: greedy,
  * fastest; streaming text is always greedy). push / finish return a JSON array of events:
- *   {"type":"commit","words":[{"text":"Hello,","start":0.52,"end":0.9}, ...]}   final words, appended
+ *   {"type":"commit","words":[{"text":"Hello,","start":0.52,"end":0.9,"p":0.97}, ...]}   final words, appended
+ *                                                  p: confidence of the word, 0..1 (least sure token, blank excluded)
  *   {"type":"replace","words":[...]}   at finish when tinypar is set: replaces all committed words of the session with full-context paragraphs
  *   {"type":"partial","open":[...],"tail":[...]}   words not final yet (replace the previous partial); in a pause the
  *                                                  end-of-turn head says the speaker goes on after, the last ends "..."

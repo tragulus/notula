@@ -30,6 +30,9 @@ data class ExtraColors(
     val player: Color,
     val onPlayer: Color,
     val onPlayerVariant: Color,
+    /** Kata yang mesin kurang yakin: garis titik-titik dan latarnya saat dipilih. */
+    val doubt: Color,
+    val doubtContainer: Color,
 )
 
 private val LightExtra = ExtraColors(
@@ -46,6 +49,8 @@ private val LightExtra = ExtraColors(
     player = KeraniPlayerLight,
     onPlayer = KeraniOnPlayerLight,
     onPlayerVariant = KeraniOnPlayerVariantLight,
+    doubt = KeraniDoubtLight,
+    doubtContainer = KeraniDoubtContainerLight,
 )
 
 private val DarkExtra = ExtraColors(
@@ -62,6 +67,8 @@ private val DarkExtra = ExtraColors(
     player = KeraniPlayerDark,
     onPlayer = KeraniOnPlayerDark,
     onPlayerVariant = KeraniOnPlayerVariantDark,
+    doubt = KeraniDoubtDark,
+    doubtContainer = KeraniDoubtContainerDark,
 )
 
 private val LightColorScheme = lightColorScheme(

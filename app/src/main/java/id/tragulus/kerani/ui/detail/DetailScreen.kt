@@ -124,6 +124,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -161,6 +162,8 @@ fun DetailScreen(
     speakerModelState: ModelState = ModelState.Missing,
     onDownloadSpeakerModel: () -> Unit = {},
     onLabelSpeakers: () -> Unit = {},
+    /** Rapikan dinyalakan di Pengaturan. */
+    refineEnabled: Boolean = false,
     refineModel: String = "medium",
     onRefineModelChange: (String) -> Unit = {},
     onContinueTranscript: () -> Unit = {},
@@ -187,6 +190,10 @@ fun DetailScreen(
     var searchOpen by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     var activeHit by remember { mutableIntStateOf(0) }
+    // Kata yang mesin kurang yakin: baris "Perlu dicek" melompat antarkata, ketuk kata membuka lembar pembetulan.
+    var doubtBarOpen by rememberSaveable { mutableStateOf(true) }
+    var doubtAt by remember { mutableStateOf<Pair<Long, Int>?>(null) }
+    var fixing by remember { mutableStateOf<Pair<TranscriptParagraph, TranscriptParagraph.Doubt>?>(null) }
     val current = rec
     val importProgress by ImportController.progress.collectAsState()
     val context = LocalContext.current
@@ -289,20 +296,24 @@ fun DetailScreen(
             (current.status == RecordingStatus.TERHENTI.name || current.status == RecordingStatus.GAGAL.name)
         val sync by PhoneSync.state.collectAsState()
         // Alat transkrip yang sedang dibuka. Tertutup saat layar dibuka, kecuali tepat setelah merekam: kartu Komputer
-        // (Rapikan di HP atau di komputer) bila dipasangkan, kalau tidak kartu Rapikan.
+        // bila dipasangkan, kalau tidak kartu Rapikan bila dinyalakan di Pengaturan.
         var openTool by rememberSaveable { mutableStateOf<DetailTool?>(null) }
         var toolOffered by rememberSaveable { mutableStateOf(false) }
         LaunchedEffect(Unit) {
             PhoneSync.refresh(context)
             if (justRecorded && !toolOffered) {
                 toolOffered = true
-                openTool = if (PhoneSync.state.value.paired) DetailTool.COMPUTER else DetailTool.REFINE
+                openTool = when {
+                    PhoneSync.state.value.paired -> DetailTool.COMPUTER
+                    refineEnabled -> DetailTool.REFINE
+                    else -> null
+                }
             }
         }
         val showTool = when (openTool) {
             DetailTool.SPEAKERS -> segments.isNotEmpty() && current.audioPath != null
             DetailTool.COMPUTER -> sync.paired
-            DetailTool.REFINE -> true
+            DetailTool.REFINE -> refineEnabled
             null -> false
         }
 
@@ -341,6 +352,25 @@ fun DetailScreen(
             if (searchHits.isEmpty()) return
             activeHit = (activeHit + delta).mod(searchHits.size)
             scrollToHit(activeHit)
+        }
+        // Dicatat sebagai segmen dan posisi, bukan nomor urut: kata yang selesai dicek hilang dan nomor lainnya bergeser.
+        val doubts = remember(paragraphs) { paragraphs.flatMap { p -> p.doubts.map { p to it } } }
+        fun isAt(d: TranscriptParagraph.Doubt) = doubtAt == (d.part.id to d.start)
+        val doubtIndex = doubts.indexOfFirst { isAt(it.second) }
+        fun stepDoubt(delta: Int) {
+            if (doubts.isEmpty()) return
+            val next = if (doubtIndex >= 0) {
+                (doubtIndex + delta).mod(doubts.size)
+            } else {
+                // Belum memilih, atau kata tadi baru dibetulkan: lanjut dari tempat itu.
+                val from = doubtAt?.let { at -> segments.firstOrNull { it.id == at.first }?.startMs } ?: 0L
+                val after = doubts.indexOfFirst { it.second.part.startMs >= from }.let { if (it < 0) 0 else it }
+                if (delta > 0) after else (after - 1).mod(doubts.size)
+            }
+            val (para, d) = doubts[next]
+            doubtAt = d.part.id to d.start
+            val idx = timeline.indexOf(para)
+            if (idx >= 0) scope.launch { listState.animateScrollToItem(headerItems + idx, -(stickyHeight + hitGap)) }
         }
         // Mengetik langsung menandai dan melompat ke hasil pertama; daftar tidak disaring, konteks tetap utuh.
         LaunchedEffect(searchQuery, searchOpen) {
@@ -540,6 +570,14 @@ fun DetailScreen(
                             onNext = { stepHit(1) },
                             onClose = { searchOpen = false; searchQuery = "" },
                         )
+                    } else if (tab == 0 && doubtBarOpen && doubts.isNotEmpty()) {
+                        DoubtBar(
+                            count = doubts.size,
+                            active = doubtIndex,
+                            onPrev = { stepDoubt(-1) },
+                            onNext = { stepDoubt(1) },
+                            onClose = { doubtBarOpen = false; doubtAt = null },
+                        )
                     }
                 }
             }
@@ -559,6 +597,7 @@ fun DetailScreen(
                     DetailToolRow(
                         open = openTool.takeIf { showTool },
                         onOpen = { openTool = if (openTool == it) null else it },
+                        refine = refineEnabled,
                         speakers = segments.isNotEmpty() && current.audioPath != null,
                         computer = sync.paired,
                         onPhoto = field.takePhoto,
@@ -584,9 +623,10 @@ fun DetailScreen(
                                 hasTranscript = segments.isNotEmpty(),
                                 // Notula 0.3.2: Rapikan juga bisa dipilih di HP dari kartu ini, tidak selalu ke komputer.
                                 onRefineHere = startRefine.takeIf {
-                                    canRefine && (refineWith == RefineChoice.TINYASR || WhisperSupport.isSupported && whisperState is ModelState.Ready)
+                                    refineEnabled && canRefine && (refineWith == RefineChoice.TINYASR || WhisperSupport.isSupported && whisperState is ModelState.Ready)
                                 },
                                 refineHereHint = when {
+                                    !refineEnabled -> null
                                     refineWith != RefineChoice.TINYASR && !WhisperSupport.isSupported -> stringResource(R.string.sync_refine_here_unsupported)
                                     !canRefine -> stringResource(R.string.sync_refine_here_busy)
                                     refineWith == RefineChoice.TINYASR -> null
@@ -670,6 +710,11 @@ fun DetailScreen(
                                 onSeek = { player.playFrom(it) },
                                 searchHits = hitsBySegment[entry.merged.id].orEmpty(),
                                 activeHit = searchHits.getOrNull(activeHit)?.takeIf { paragraphs.getOrNull(it.segmentIndex) === entry },
+                                activeDoubt = entry.doubts.firstOrNull { isAt(it) },
+                                onDoubt = { d ->
+                                    doubtAt = d.part.id to d.start
+                                    fixing = entry to d
+                                },
                                 onEdit = { editing = entry },
                                 onSpeaker = { entry.merged.speaker?.let { renaming = it } },
                             )
@@ -733,6 +778,17 @@ fun DetailScreen(
                 ) { Text(stringResource(R.string.action_save)) }
             },
             dismissButton = { TextButton(onClick = { editing = null }) { Text(stringResource(R.string.action_cancel)) } },
+        )
+    }
+
+    fixing?.let { (para, d) ->
+        DoubtSheet(
+            heard = para.merged.text.substring(d.start, d.end),
+            canListen = current?.audioPath != null && !player.error,
+            onListen = { player.playFrom(d.part.startMs) },
+            onCorrect = { viewModel.confirmDoubt(para, d); fixing = null },
+            onSave = { text, remember -> viewModel.fixDoubt(para, d, text, remember); fixing = null },
+            onDismiss = { fixing = null },
         )
     }
 
@@ -1083,6 +1139,8 @@ private fun SegmentRow(
     onSeek: (Long) -> Unit,
     searchHits: List<TranscriptSearch.Hit> = emptyList(),
     activeHit: TranscriptSearch.Hit? = null,
+    activeDoubt: TranscriptParagraph.Doubt? = null,
+    onDoubt: (TranscriptParagraph.Doubt) -> Unit = {},
     onEdit: () -> Unit,
     onSpeaker: () -> Unit,
 ) {
@@ -1126,7 +1184,7 @@ private fun SegmentRow(
             }
             val extra = KeraniTheme.extra
             val dim = LocalContentColor.current.copy(alpha = 0.6f)
-            val annotated = remember(p, searchHits, activeHit, playingId, dim) {
+            val annotated = remember(p, searchHits, activeHit, activeDoubt, playingId, dim, extra) {
                 buildAnnotatedString {
                     append(s.text)
                     if (playingId != null && p.parts.size > 1) {
@@ -1135,6 +1193,7 @@ private fun SegmentRow(
                             if (part.id != playingId) addStyle(SpanStyle(color = dim), p.offsets[i], end)
                         }
                     }
+                    activeDoubt?.let { addStyle(SpanStyle(background = extra.doubtContainer), it.start, it.end) }
                     for (hit in searchHits) {
                         val isActive = hit == activeHit
                         addStyle(
@@ -1152,12 +1211,19 @@ private fun SegmentRow(
             // Ketuk kalimat di tengah paragraf memutar dari kalimat itu, bukan dari awal paragraf.
             var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
             val seek by rememberUpdatedState(onSeek)
+            val doubt by rememberUpdatedState(onDoubt)
             Text(
                 annotated,
                 style = MaterialTheme.typography.bodyLarge,
                 onTextLayout = { layout = it },
-                modifier = Modifier.padding(end = 10.dp).pointerInput(p) {
-                    detectTapGestures { pos -> seek(layout?.let { p.partAt(it.getOffsetForPosition(pos)).startMs } ?: s.startMs) }
+                modifier = Modifier.padding(end = 10.dp).drawBehind {
+                    layout?.let { l -> p.doubts.forEach { dottedUnderline(l, it.start, it.end, extra.doubt) } }
+                }.pointerInput(p) {
+                    detectTapGestures { pos ->
+                        val at = layout?.getOffsetForPosition(pos)
+                        val d = at?.let { o -> p.doubts.firstOrNull { o >= it.start && o <= it.end } }
+                        if (d != null) doubt(d) else seek(at?.let { p.partAt(it).startMs } ?: s.startMs)
+                    }
                 },
             )
         }

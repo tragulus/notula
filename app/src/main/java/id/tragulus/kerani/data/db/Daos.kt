@@ -10,6 +10,9 @@ import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface RecordingDao {
+    @Query("SELECT id FROM recording")
+    suspend fun allIds(): List<Long>
+
     /** Tanpa yang ada di Sampah (0.3.4), begitu juga [observeById]. */
     @Query("SELECT * FROM recording WHERE id NOT IN (SELECT recordingId FROM trash) ORDER BY createdAt DESC")
     fun observeAll(): Flow<List<Recording>>
@@ -106,6 +109,9 @@ interface SegmentDao {
     /** Ganti teks tanpa menandai segmen sebagai suntingan pengguna (mis. koreksi kamus). */
     @Query("UPDATE segment SET text = :text WHERE id = :id")
     suspend fun setTextQuiet(id: Long, text: String)
+
+    @Query("UPDATE segment SET doubts = :doubts WHERE id = :id")
+    suspend fun setDoubts(id: Long, doubts: String)
 
     @Query("SELECT * FROM segment ORDER BY recordingId, startMs")
     suspend fun getAllRecordings(): List<Segment>

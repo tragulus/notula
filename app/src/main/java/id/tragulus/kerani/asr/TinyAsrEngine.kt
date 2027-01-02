@@ -85,6 +85,7 @@ class TinyAsrEngine(private val store: TinyModelStore, threads: Int = 2) : AutoC
                 text = text,
                 startMs = (o.optDouble("start") * 1000).toLong().coerceAtLeast(0),
                 endMs = (o.optDouble("end") * 1000).toLong().coerceAtLeast(0),
+                sure = sure(o),
             )
         }
         return out
@@ -117,8 +118,11 @@ class TinyAsrEngine(private val store: TinyModelStore, threads: Int = 2) : AutoC
 
     private fun list(arr: JSONArray?): List<TinyWord> = (0 until (arr?.length() ?: 0)).map {
         val w = arr!!.getJSONObject(it)
-        TinyWord(w.optString("text"), (w.optDouble("start") * 1000).toLong(), (w.optDouble("end") * 1000).toLong())
+        TinyWord(w.optString("text"), (w.optDouble("start") * 1000).toLong(), (w.optDouble("end") * 1000).toLong(), sure(w))
     }
+
+    /** Keyakinan mesin atas satu kata, 0..1 (tambalan keyakinan-kata.patch). */
+    private fun sure(o: org.json.JSONObject) = o.optDouble("p", 1.0).toFloat()
 
     private external fun nativeInit(modelPath: String, vadPath: String, paraPath: String?, threads: Int): Long
     private external fun nativeStartSession(ptr: Long, language: String, contextTitle: String): Boolean
@@ -135,7 +139,7 @@ class TinyAsrEngine(private val store: TinyModelStore, threads: Int = 2) : AutoC
 }
 
 /** Satu kata hasil live TinyASR dengan waktunya. */
-data class TinyWord(val text: String, val startMs: Long, val endMs: Long) {
+data class TinyWord(val text: String, val startMs: Long, val endMs: Long, val sure: Float = 1f) {
     companion object {
         private val SENTENCE_END = Regex("[.?!…][\"”»’')\\]]*$")
 
@@ -148,7 +152,7 @@ data class TinyWord(val text: String, val startMs: Long, val endMs: Long) {
             var cur = ArrayList<TinyWord>()
             fun flush() {
                 val text = cur.joinToString(" ") { it.text }.trim()
-                if (text.isNotEmpty() && !HallucinationFilter.isVideoClosing(text)) out += AsrEvent.Final(text, cur.minOf { it.startMs }, cur.maxOf { it.endMs })
+                if (text.isNotEmpty() && !HallucinationFilter.isVideoClosing(text)) out += AsrEvent.Final(text, cur.minOf { it.startMs }, cur.maxOf { it.endMs }, Doubts.of(cur.map { it.text to it.sure }))
                 cur = ArrayList()
             }
             for (w in words) {
@@ -162,7 +166,7 @@ data class TinyWord(val text: String, val startMs: Long, val endMs: Long) {
 }
 
 /** Satu potongan jadi file pass TinyASR; waktu relatif awal umpan sesi file. */
-data class TinyPiece(val text: String, val startMs: Long, val endMs: Long)
+data class TinyPiece(val text: String, val startMs: Long, val endMs: Long, val sure: Float = 1f)
 
 /**
  * Pendeteksi bahasa tinylid (model ±4 MB, bagian dari pustaka TinyASR yang

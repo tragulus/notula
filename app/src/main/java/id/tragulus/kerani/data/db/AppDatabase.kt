@@ -21,11 +21,12 @@ import androidx.room.RoomDatabase
         VoiceProfile::class,
         Trashed::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
     // Notula 0.2.0: kamus, catatan rapat, tindak lanjut, mode lapangan, pembicara, profil suara.
     // Notula 0.3.4: Sampah.
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
+    // 4: kata meragukan per segmen.
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)],
 )
 abstract class AppDatabase : RoomDatabase() {
     abstract fun recordingDao(): RecordingDao

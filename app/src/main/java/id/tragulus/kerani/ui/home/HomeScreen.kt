@@ -91,6 +91,9 @@ fun HomeScreen(
     onImportClick: () -> Unit,
     /** Mesin live terpilih; kartu model Sherpa hanya tampil bila Sherpa yang dipilih. */
     liveEngine: String = "tinyasr",
+    /** Penyiapan model pada pemasangan baru; kartunya hilang begitu siap. */
+    starterState: ModelState = ModelState.Ready,
+    onRetryStarter: () -> Unit = {},
     onOpenAbout: () -> Unit,
     onCancelImport: (Long) -> Unit,
     modifier: Modifier = Modifier,
@@ -113,6 +116,8 @@ fun HomeScreen(
         micDenied = micDenied,
         modelState = modelState,
         liveEngine = liveEngine,
+        starterState = starterState,
+        onRetryStarter = onRetryStarter,
         onRecordClick = onRecordClick,
         onOpenSettings = onOpenSettings,
         onOpenRecording = onOpenRecording,
@@ -154,6 +159,8 @@ fun HomeContent(
     micDenied: Boolean,
     modelState: ModelState,
     liveEngine: String = "tinyasr",
+    starterState: ModelState = ModelState.Ready,
+    onRetryStarter: () -> Unit = {},
     onRecordClick: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenRecording: (Long) -> Unit,
@@ -180,7 +187,7 @@ fun HomeContent(
                 rightLabel = stringResource(R.string.search_title),
                 onRight = onOpenSearch,
                 modifier = Modifier.statusBarsPadding(),
-                busy = jobs.isNotEmpty() || modelState is ModelState.Downloading,
+                busy = jobs.isNotEmpty() || modelState is ModelState.Downloading || starterState is ModelState.Downloading,
             )
         },
         // Notula 0.2.18: kapsul input (+, keterangan, mikrofon, tombol gelombang putih) dan kapsul navigasi bawah.
@@ -222,6 +229,9 @@ fun HomeContent(
                         onAction = onOpenSettings,
                     )
                 }
+            }
+            if (starterState !is ModelState.Ready) {
+                item(key = "starter") { StarterBanner(starterState, onRetryStarter) }
             }
             // Sherpa tambahan opsional: kartunya hanya untuk yang memilih Sherpa.
             // Pengguna TinyASR (bawaan) tidak disodori unduhan ±340 MB.
@@ -337,6 +347,46 @@ private fun NoticeBanner(text: String, actionLabel: String, onAction: () -> Unit
                 color = MaterialTheme.colorScheme.onErrorContainer,
             )
             TextButton(onClick = onAction, contentPadding = PaddingValues(0.dp)) { Text(actionLabel) }
+        }
+    }
+}
+
+/** Penyiapan pertama: kemajuan unduhan, atau tombol coba lagi bila internet terputus. */
+@Composable
+private fun StarterBanner(state: ModelState, onRetry: () -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surface,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        shadowElevation = 2.dp,
+    ) {
+        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.starter_title), style = MaterialTheme.typography.titleSmall)
+            Text(
+                stringResource(
+                    when (state) {
+                        is ModelState.Failed -> R.string.starter_failed
+                        ModelState.Missing -> R.string.starter_waiting
+                        else -> R.string.starter_body
+                    },
+                ),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            if (state is ModelState.Downloading) {
+                AppProgress(state.fraction)
+                Text(
+                    stringResource(R.string.starter_progress, state.doneBytes / 1_000_000, state.totalBytes / 1_000_000),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            if (state is ModelState.Failed || state == ModelState.Missing) {
+                Button(onClick = onRetry, shape = RoundedCornerShape(50)) {
+                    Text(stringResource(if (state == ModelState.Missing) R.string.settings_download else R.string.model_retry))
+                }
+            }
         }
     }
 }

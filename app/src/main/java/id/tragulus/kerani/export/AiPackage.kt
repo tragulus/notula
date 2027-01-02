@@ -1,5 +1,6 @@
 package id.tragulus.kerani.export
 
+import id.tragulus.kerani.asr.Doubts
 import id.tragulus.kerani.ai.AiExportBuilder
 import id.tragulus.kerani.ai.AiPrompts
 import id.tragulus.kerani.ai.AiTemplate
@@ -60,7 +61,9 @@ object AiPackage {
 
             append("# Transkrip\n\n")
             append("Transkrip dibuat otomatis; nama orang dan istilah bisa salah dengar.\n\n")
-            for (s in TranscriptParagraphs.merge(d.segments)) {
+            val marked = d.segments.map { it.copy(text = Doubts.annotate(it.text, it.doubts)) }
+            if (marked != d.segments) append(Doubts.AI_NOTE).append("\n\n")
+            for (s in TranscriptParagraphs.merge(marked)) {
                 append('[').append(formatClock(s.startMs)).append("] ")
                 d.speakerName(s.speaker)?.let { append(it).append(": ") }
                 append(s.text.trim()).append('\n')

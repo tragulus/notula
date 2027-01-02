@@ -293,7 +293,7 @@ class LiveTranscriber(
                     val g = glossary ?: Glossary.load(db).also { glossary = it }
                     val text = g.apply(e.text)
                     db.segmentDao().insert(
-                        Segment(recordingId = recordingId, startMs = e.startMs, endMs = e.endMs, text = text),
+                        Segment(recordingId = recordingId, startMs = e.startMs, endMs = e.endMs, text = text, doubts = e.doubts),
                     )
                     RecordingController.addLiveLine(text)
                 }
