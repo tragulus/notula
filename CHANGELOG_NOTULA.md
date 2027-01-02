@@ -5,6 +5,16 @@ Nousfercorp (rilis 1.3, lisensi Apache-2.0). Lisensi dan atribusi asli dipertaha
 lihat `LICENSE`, `NOTICE`, dan layar Tentang/kredit di dalam aplikasi. Berkas ini mencatat
 perubahan yang dibuat di fork ini, sesuai ketentuan Apache License 2.0.
 
+## 0.4.1 — Kerani bisa dibuka lagi di pemasangan baru (HP, 2 Januari 2027)
+
+Versi HP 0.4.1 (versionCode 35). Versi komputer tidak berubah.
+
+- Di pemasangan baru, 0.4.0 langsung tertutup saat dibuka. Penyebabnya izin untuk membedakan Wi-Fi dan paket data
+  belum dicantumkan. Kalau 0.4.0 tidak bisa dibuka, pasang 0.4.1 di atasnya; tidak perlu menghapus aplikasi.
+- Cek Pembaruan memakai alamat baru, tragulus/kerani. Berkas unduhan kini berawalan kerani.
+
+Memperbarui dari 0.3.9 atau lebih lama: cadangkan dulu, seperti dijelaskan di catatan 0.4.0.
+
 ## 0.4.0 — Tampilan baru, pemisahan pembicara, dan impor lebih cepat (HP, 2 Januari 2027)
 
 **Sebelum memperbarui, cadangkan rekaman dan transkrip yang penting.** Basis datanya berubah, dan perpindahan data dari
