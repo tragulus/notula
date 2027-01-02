@@ -12,13 +12,13 @@ Transkripsi langsung (live) berjalan **di HP-mu sendiri, tanpa internet**.<br>
 
 <p><i>Suaramu diolah di HP. Rekaman hanya berpindah kalau kamu sendiri yang mengirim, membagikan, atau memasangkan komputermu.</i></p>
 
-[![Rilis](https://img.shields.io/github/v/release/tragulus/notula?filter=android-v*&label=rilis&color=147E82)](https://github.com/tragulus/notula/releases)
+[![Rilis](https://img.shields.io/github/v/release/tragulus/kerani?filter=android-v*&label=rilis&color=147E82)](https://github.com/tragulus/kerani/releases)
 ![Android](https://img.shields.io/badge/Android-10%2B-3DDC84?logo=android&logoColor=white)
 ![Arsitektur](https://img.shields.io/badge/arm64--v8a-24292F)
 ![Offline](https://img.shields.io/badge/transkripsi-offline-147E82)
 [![Lisensi](https://img.shields.io/badge/lisensi-Apache--2.0-147E82)](LICENSE)
 
-[![Unduh APK](https://img.shields.io/badge/Unduh%20APK-147E82?style=for-the-badge&logo=android&logoColor=white)](https://github.com/tragulus/notula/releases)
+[![Unduh APK](https://img.shields.io/badge/Unduh%20APK-147E82?style=for-the-badge&logo=android&logoColor=white)](https://github.com/tragulus/kerani/releases)
 
 **[Bahasa Indonesia](#bahasa-indonesia)** · **[English](#english)** · **[Spesifikasi](#spesifikasi)** · **[Kredit](#kredit-dan-lisensi)**
 
@@ -63,7 +63,7 @@ Untuk rapat kantor, kuliah dosen, dan presentasi yang terlalu cepat untuk dicata
 
 ## Pasang
 
-1. Unduh berkas `.apk` rilis **Kerani Android** terbaru dari [halaman rilis](https://github.com/tragulus/notula/releases).
+1. Unduh berkas `.apk` rilis **Kerani Android** terbaru dari [halaman rilis](https://github.com/tragulus/kerani/releases).
 2. Buka berkasnya. Android akan meminta izin **memasang dari sumber ini**, izinkan sekali untuk aplikasi yang kamu pakai membukanya.
 3. Buka **Kerani**, beri izin **mikrofon** dan **notifikasi**.
 4. Saat pertama dibuka, setujui unduhan model bahasa (Indonesia dan Inggris) dan model pembicara (±107 MB, sekali saja, sebaiknya lewat Wi-Fi). Sesudah itu semuanya berjalan offline.
@@ -190,7 +190,7 @@ Dokumen lain: [`docs/benchmark.md`](docs/benchmark.md) (pemilihan mesin suara).
 
 **Requirements:** Android 10+, 64-bit ARM, and about 160 MB of storage for the app and its language and speaker models, plus recordings. The optional Whisper model adds about 820 MB. Verified only on the Huawei Pura 80 Pro.
 
-**Install:** download the APK from the [latest release](https://github.com/tragulus/notula/releases), allow installing from this source, and accept the language and speaker model download on first launch (about 107 MB).
+**Install:** download the APK from the [latest release](https://github.com/tragulus/kerani/releases), allow installing from this source, and accept the language and speaker model download on first launch (about 107 MB).
 
 **License:** Kerani is a fork of [Trifer Noter](https://github.com/ICR-1/trifer-noter), copyright © 2026 Nousfercorp, open source under the Apache License 2.0. Third-party components remain under their own licenses (see the tables above). Kerani is made and developed by Tragulus Workshop.
 
