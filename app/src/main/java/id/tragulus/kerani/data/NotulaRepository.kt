@@ -1,5 +1,6 @@
 package id.tragulus.kerani.data
 
+import id.tragulus.kerani.speakers.SpeakerNames
 import androidx.room.withTransaction
 import id.tragulus.kerani.data.db.ActionItem
 import id.tragulus.kerani.data.db.AppDatabase
@@ -134,8 +135,8 @@ class NotulaRepository(private val db: AppDatabase) {
                 val variants = t.variants.lines().map { it.trim() }.filter { it.isNotEmpty() }
                 if (variants.isEmpty()) t.term else "${t.term} (salah dengar: ${variants.joinToString(", ")})"
             },
-            participantNames = (db.speakerDao().getProfiles().map { it.name } +
-                db.speakerDao().getNames(id).map { it.name }).distinct(),
+            // Hanya orang di rekaman ini; profil suara dari rapat lain tidak ikut terkirim.
+            participantNames = SpeakerNames.known(db.speakerDao().getNames(id).map { it.name }),
         )
     }
 

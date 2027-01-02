@@ -100,7 +100,7 @@
     <!-- Rapikan (Whisper) -->
     <string name="refine_title">Rapikan transkrip</string>
     <string name="refine_row_time">±%1$s</string>
-    <string name="refine_row_medium">Disarankan untuk hasil akhir</string>
+    <string name="refine_row_medium">Hasil bisa berbeda, belum tentu lebih baik</string>
     <string name="refine_row_turbo">Lebih akurat, HP lebih panas</string>
     <string name="refine_row_tinyasr">Hasil cepat untuk dibaca dulu</string>
     <string name="refine_row_tinyasr_used">Sudah dipakai untuk transkrip ini</string>
@@ -398,7 +398,7 @@
     <!-- Notula 0.2.1 -->
     <string name="settings_model_whisper_turbo">Rapikan Paling teliti: Whisper large-v3-turbo</string>
     <string name="settings_refine_model">Model Rapikan</string>
-    <string name="settings_refine_model_sub">Sangat cepat (TinyASR) memberi hasil cepat yang boleh ditimpa Whisper sesudahnya. Cepat (Whisper medium) disarankan untuk hasil akhir. Paling teliti (Whisper large-v3-turbo) lebih akurat, tetapi sekitar 2 kali lebih lama. Unduh model Whisper yang dipilih di bawah. Semua model mengikuti pilihan bahasa di atas; pada Otomatis, Whisper mengenali Indonesia atau Inggris dari beberapa bagian rekaman.</string>
+    <string name="settings_refine_model_sub">Sangat cepat (TinyASR) selesai dalam hitungan detik sampai menit. Cepat (Whisper medium) hasilnya bisa berbeda, belum tentu lebih baik. Paling teliti (Whisper large-v3-turbo) lebih akurat daripada medium, tetapi sekitar 2 kali lebih lama. Unduh model Whisper yang dipilih di bawah. Semua model mengikuti pilihan bahasa di atas; pada Otomatis, Whisper mengenali Indonesia atau Inggris dari beberapa bagian rekaman.</string>
     <string name="settings_refine_medium">Cepat</string>
     <string name="settings_refine_turbo">Paling teliti</string>
     <string name="settings_refine_tinyasr">Sangat cepat</string>

@@ -1,5 +1,6 @@
 package id.tragulus.kerani.ui.detail
 
+import androidx.compose.ui.layout.onSizeChanged
 import id.tragulus.kerani.ui.process.ProcessModeActivity
 import android.os.SystemClock
 import androidx.compose.runtime.produceState
@@ -309,7 +310,10 @@ fun DetailScreen(
         // Tetap: kepala, tombol, tab, baris alat.
         val headerItems = 4 + listOf(canContinue, job != null, player.error, showTool, bookmarks.isNotEmpty(), segments.isNotEmpty() && transcriptSource != null).count { it }
         // Tab menempel di atas saat digulir, jadi hasil Cari digeser setinggi tab supaya tidak tertutup.
-        val tabsHeight = with(LocalDensity.current) { 64.dp.roundToPx() }
+        // Tingginya diukur: kolom cari ikut menempel, dan ukuran huruf HP mengubah keduanya.
+        val density = LocalDensity.current
+        var stickyHeight by remember { mutableIntStateOf(with(density) { 64.dp.roundToPx() }) }
+        val hitGap = with(density) { 8.dp.roundToPx() }
 
         // Kalimat yang sedang diputar disorot. derivedStateOf: daftar hanya digambar ulang saat kalimatnya berganti.
         val playingId by remember(segments) {
@@ -331,7 +335,7 @@ fun DetailScreen(
             val hit = searchHits.getOrNull(index) ?: return
             val target = paragraphs.getOrNull(hit.segmentIndex) ?: return
             val idx = timeline.indexOf(target)
-            if (idx >= 0) scope.launch { listState.animateScrollToItem(headerItems + idx, -tabsHeight) }
+            if (idx >= 0) scope.launch { listState.animateScrollToItem(headerItems + idx, -(stickyHeight + hitGap)) }
         }
         fun stepHit(delta: Int) {
             if (searchHits.isEmpty()) return
@@ -351,7 +355,7 @@ fun DetailScreen(
                 seekDone = true
                 player.seekTo(initialSeekMs)
                 val idx = timeline.indexOfLast { it is TranscriptParagraph && it.merged.startMs <= initialSeekMs }.coerceAtLeast(0)
-                listState.scrollToItem(headerItems + idx, -tabsHeight)
+                listState.scrollToItem(headerItems + idx, -(stickyHeight + hitGap))
             }
         }
 
@@ -520,7 +524,8 @@ fun DetailScreen(
             // Tab menempel di atas supaya mudah pindah walau transkripnya panjang.
             stickyHeader {
                 Column(
-                    Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(vertical = 4.dp),
+                    Modifier.fillMaxWidth().onSizeChanged { stickyHeight = it.height }
+                        .background(MaterialTheme.colorScheme.background).padding(vertical = 4.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     DetailTabs(selected = tab, onSelect = { tab = it })

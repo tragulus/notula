@@ -36,7 +36,21 @@ class LiveTranscriber(
      */
     private val tinyAutoStores: List<TinyModelStore>? = null,
     private val tinyLidStore: TinyLidStore? = null,
+    /** Model sherpa-onnx di [modelDir] sudah terpasang: dipakai bila model TinyASR belum ada dan tidak bisa diunduh. */
+    private val sherpaInstalled: Boolean = false,
+    /** Bahasa yang dipilih mode Otomatis, dipakai lagi bila transkripnya dilanjutkan. */
+    private val onLanguage: (TinyLanguage) -> Unit = {},
 ) {
+    private val lagWatch = LagWatch()
+
+    /** Teks sempat tertinggal jauh, jadi kalimatnya mungkin menggumpal. */
+    val fellBehind: Boolean get() = lagWatch.fellBehind
+
+    /** Teksnya benar-benar ditulis TinyASR, bukan cadangan sherpa-onnx. */
+    @Volatile
+    var usedTiny = false
+        private set
+
     private val queue = Channel<ShortArray>(Channel.UNLIMITED)
     private val queuedSamples = AtomicLong(0)
     private var job: Job? = null
@@ -78,6 +92,34 @@ class LiveTranscriber(
     private fun finishTimeoutMs(): Long =
         (MIN_FINISH_MS + pendingMs() * 2).coerceAtMost(MAX_FINISH_MS)
 
+    /**
+     * Unduh model TinyASR yang belum ada. Bila gagal (mis. HP offline), kembalikan mesin yang sudah terpasang: paket
+     * TinyASR bahasa lain yang tersedia untuk mode Otomatis, lalu sherpa-onnx. Null = semua model siap.
+     */
+    private fun offlineEngine(): LiveEngine? {
+        val auto = tinyAutoStores.takeIf { tinyLidStore != null }
+        try {
+            if (auto != null) {
+                if (!tinyLidStore!!.isInstalled()) tinyLidStore.download()
+                for (store in auto) if (!store.isInstalled()) store.download()
+            } else if (tinyStore != null && !tinyStore.isInstalled()) tinyStore.download()
+            return null
+        } catch (t: Throwable) {
+            val ready = if (auto != null) (listOfNotNull(tinyStore) + auto).firstOrNull { it.isInstalled() } else null
+            val backup = when {
+                ready != null -> {
+                    onLanguage(ready.language)
+                    usedTiny = true
+                    TinyAsrEngine(ready).also { it.start() }.asLiveEngine()
+                }
+                sherpaInstalled -> StreamingAsr(modelDir).asLiveEngine()
+                else -> throw t
+            }
+            ProcessLog.log("live", "id=$recordingId model tidak bisa diunduh (${t.message}), pakai ${if (ready != null) "TinyASR ${ready.language.id}" else "sherpa-onnx"}")
+            return backup
+        }
+    }
+
     private suspend fun run() {
         RecordingController.update { it.copy(liveStatus = LiveStatus.LOADING) }
         val startedAt = SystemClock.elapsedRealtime()
@@ -85,19 +127,21 @@ class LiveTranscriber(
         // lalu diumpankan utuh ke mesin terpilih (tidak ada yang hilang).
         val buffered = ArrayList<ShortArray>()
         val asr: LiveEngine = try {
-            if (tinyAutoStores != null && tinyLidStore != null) {
+            val offline = offlineEngine()
+            if (offline != null) offline
+            else if (tinyAutoStores != null && tinyLidStore != null) {
                 // Unduhan on-demand: tinylid + paket kandidat yang belum ada,
-                // baru diunduh sekarang karena mode Otomatis dipilih/dipakai.
-                if (!tinyLidStore.isInstalled()) tinyLidStore.download()
-                for (store in tinyAutoStores) if (!store.isInstalled()) store.download()
+                // baru diunduh sekarang karena mode Otomatis dipilih/dipakai (lihat offlineEngine).
                 RecordingController.update { it.copy(liveStatus = LiveStatus.DETECTING, liveError = null) }
                 val chosen = detectLanguage(buffered)
                 val store = tinyAutoStores.firstOrNull { it.language == chosen } ?: tinyStore
                     ?: tinyAutoStores.first()
                 if (!store.isInstalled()) store.download()
+                onLanguage(store.language)
+                usedTiny = true
                 TinyAsrEngine(store).also { it.start() }.asLiveEngine()
             } else if (tinyStore != null) {
-                if (!tinyStore.isInstalled()) tinyStore.download()
+                usedTiny = true
                 TinyAsrEngine(tinyStore).also { it.start() }.asLiveEngine()
             } else StreamingAsr(modelDir).asLiveEngine()
         } catch (t: Throwable) { // termasuk UnsatisfiedLinkError bila pustaka native gagal dimuat
@@ -123,6 +167,8 @@ class LiveTranscriber(
                     ProcessLog.log("live", "id=$recordingId teks pertama setelah ${SystemClock.elapsedRealtime() - startedAt} ms, antrean ${pendingMs()} ms")
                 }
                 handle(events)
+
+                lagWatch.update(pendingMs())
 
                 val now = System.nanoTime() / 1_000_000
                 if (now - lastLagUpdate >= 500) {

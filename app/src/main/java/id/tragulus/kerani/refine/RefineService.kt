@@ -488,8 +488,11 @@ class RefineService : Service() {
                 cancelled.remove(id)
                 engines.remove(id)
                 ImportController.clear(id)
-                // Segmen baru belum berlabel: tempelkan lagi pembicaranya bila rekaman ini pernah dikenali.
-                if (replaced && db.speakerDao().getNames(id).isNotEmpty()) SpeakerFollower.finishLabels(this@RefineService, id)
+                // Segmen baru belum berlabel: tempelkan pembicaranya. Perapian TinyASR otomatis sesudah merekam berjalan
+                // sebelum pelabelan pertama, jadi pelabelan tetap dijalankan walau perapiannya gagal atau dibatalkan.
+                val labeled = db.speakerDao().getNames(id).isNotEmpty()
+                val firstLabels = !labeled && sourceId == ENGINE_TINYASR && !end.autoResume
+                if (replaced && labeled || firstLabels) SpeakerFollower.finishLabels(this@RefineService, id)
             }
         }
     }

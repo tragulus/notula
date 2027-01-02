@@ -1,5 +1,6 @@
 package id.tragulus.kerani.importer
 
+import id.tragulus.kerani.asr.RecordingLanguage
 import id.tragulus.kerani.util.WorkPower
 import id.tragulus.kerani.speakers.SpeakerFollower
 import id.tragulus.kerani.glossary.Glossary
@@ -202,6 +203,7 @@ class ImportService : Service() {
         var error: String? = null
         var success = false
         var newSegments = 0
+        var modelMissing = false
         var heldHeavy = false
         var follower: SpeakerFollower? = null
         var lastNotify = 0L
@@ -380,7 +382,9 @@ class ImportService : Service() {
             suspend fun decideTinyLanguage() {
                 if (tinyDecided) return
                 tinyDecided = true
-                val language = detectTinyLanguage(headBuf, headFill)
+                // Dilanjutkan: bahasa yang sudah dipakai di awal rekaman, bukan dideteksi ulang dari tengah.
+                val language = RecordingLanguage.get(this, id)
+                    ?: detectTinyLanguage(headBuf, headFill).also { RecordingLanguage.save(this, id, it) }
                 startTiny(language)
                 if (headFill > 0) pushTiny(headBuf, 0, headFill)
                 headFill = 0
@@ -424,6 +428,7 @@ class ImportService : Service() {
                 } catch (e: CancellationException) {
                     throw e
                 } catch (t: Throwable) {
+                    modelMissing = true
                     throw IllegalStateException(
                         getString(R.string.import_error_tiny_model, t.message ?: t.javaClass.simpleName),
                     )
@@ -562,7 +567,12 @@ class ImportService : Service() {
             val userCancelled = isCancelled(id)
             val end = JobEnd.of(success = success, userCancelled = userCancelled, discardRequested = false, failed = error != null)
             when {
-                end == JobEnd.SUCCESS -> PendingJobs.discard(this, id, JobKind.TRANSCRIBE)
+                end == JobEnd.SUCCESS -> {
+                    PendingJobs.discard(this, id, JobKind.TRANSCRIBE)
+                    RecordingLanguage.clear(this, id)
+                }
+                // Model belum bisa diunduh (mis. offline): tetap tercatat, dicoba lagi saat aplikasi dibuka.
+                modelMissing && !userCancelled -> Unit
                 !end.autoResume -> PendingJobs.remove(this, id, JobKind.TRANSCRIBE)
             }
             ProcessLog.log("impor", "id=$id berakhir: $end, segmen baru=$newSegments, galat=${error ?: "-"}")
