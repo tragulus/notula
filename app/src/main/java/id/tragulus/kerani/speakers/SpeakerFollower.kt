@@ -3,6 +3,7 @@ package id.tragulus.kerani.speakers
 import android.content.Context
 import android.os.PowerManager
 import android.os.Process
+import android.os.SystemClock
 import id.tragulus.kerani.KeraniApp
 import id.tragulus.kerani.importer.Checkpoints
 import id.tragulus.kerani.importer.JobKind
@@ -89,6 +90,7 @@ class SpeakerFollower private constructor(
         var labeler: SpeakerLabeler? = null
         var windows = 0
         var heldMs = 0L
+        var busyMs = 0L
         try {
             while (!stopping) {
                 if (!SpeakerLabeler.windowReady(wav, state) || !mayRun()) {
@@ -96,6 +98,7 @@ class SpeakerFollower private constructor(
                     continue
                 }
                 val l = labeler ?: SpeakerLabeler(store.segmentationFile, store.embeddingFile, if (liveLagMs != null) 1 else THREADS, useShift).also { labeler = it }
+                val t0 = SystemClock.elapsedRealtime()
                 state = l.advance(wav, state) {
                     while (liveLagMs != null && !stopping && !mayRun()) {
                         Thread.sleep(200)
@@ -104,10 +107,11 @@ class SpeakerFollower private constructor(
                 }
                 SpeakerCheckpoint.save(app, id, wav, useShift, state)
                 windows++
+                busyMs += SystemClock.elapsedRealtime() - t0
             }
         } finally {
             labeler?.release()
-            ProcessLog.log("pembicara", "id=$id dikenali sambil ${if (liveLagMs != null) "merekam" else "transkripsi"}: $windows jendela, mengalah ${heldMs / 1000} dtk")
+            ProcessLog.log("pembicara", "id=$id dikenali sambil ${if (liveLagMs != null) "merekam" else "transkripsi"}: $windows jendela dalam ${busyMs / 1000} dtk, mengalah ${heldMs / 1000} dtk")
         }
     }
 

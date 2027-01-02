@@ -148,7 +148,8 @@ tasks.register<Exec>("buildTinyAsr") {
         if [ ! -d "${'$'}SRC/.git" ]; then git clone https://github.com/dkaraush/tinyasr.git "${'$'}SRC"; fi
         cd "${'$'}SRC"
         git fetch --quiet origin c2e03f26442ab2e4b9e14c3919a85eede2f86d84 || true
-        git checkout --quiet --detach c2e03f26442ab2e4b9e14c3919a85eede2f86d84
+        git checkout --quiet --force --detach c2e03f26442ab2e4b9e14c3919a85eede2f86d84
+        for p in "${rootDir.absolutePath}"/third_party/tinyasr/patches/*.patch; do git apply --verbose "${'$'}p"; done
         rustup target add aarch64-linux-android
         cargo build --release --features c-api --target aarch64-linux-android
         mkdir -p "${tinyAsrLib.parentFile.absolutePath}"

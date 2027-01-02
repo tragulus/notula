@@ -105,13 +105,9 @@ class TinyAsrEngine(private val store: TinyModelStore, threads: Int = 2) : AutoC
         for (i in 0 until arr.length()) {
             val ev = arr.getJSONObject(i)
             when (ev.optString("type")) {
-                "commit" -> words(ev.optJSONArray("words"))?.let { (text, start, end) ->
-                    if (text.isNotEmpty()) events += AsrEvent.Final(text, start, end)
-                }
+                "commit" -> events += TinyWord.sentences(list(ev.optJSONArray("words")))
                 "partial" -> {
-                    val open = words(ev.optJSONArray("open"))?.first.orEmpty()
-                    val tail = words(ev.optJSONArray("tail"))?.first.orEmpty()
-                    val text = listOf(open, tail).filter { it.isNotEmpty() }.joinToString(" ")
+                    val text = (list(ev.optJSONArray("open")) + list(ev.optJSONArray("tail"))).joinToString(" ") { it.text }.trim()
                     if (text != lastPartial) { lastPartial = text; events += AsrEvent.Partial(text) }
                 }
             }
@@ -119,19 +115,9 @@ class TinyAsrEngine(private val store: TinyModelStore, threads: Int = 2) : AutoC
         return events
     }
 
-    private fun words(arr: JSONArray?): Triple<String, Long, Long>? {
-        if (arr == null || arr.length() == 0) return null
-        val sb = StringBuilder()
-        var start = Long.MAX_VALUE
-        var end = 0L
-        for (i in 0 until arr.length()) {
-            val w = arr.getJSONObject(i)
-            if (sb.isNotEmpty()) sb.append(' ')
-            sb.append(w.optString("text"))
-            start = minOf(start, (w.optDouble("start") * 1000).toLong())
-            end = maxOf(end, (w.optDouble("end") * 1000).toLong())
-        }
-        return Triple(sb.toString().trim(), if (start == Long.MAX_VALUE) 0 else start, end)
+    private fun list(arr: JSONArray?): List<TinyWord> = (0 until (arr?.length() ?: 0)).map {
+        val w = arr!!.getJSONObject(it)
+        TinyWord(w.optString("text"), (w.optDouble("start") * 1000).toLong(), (w.optDouble("end") * 1000).toLong())
     }
 
     private external fun nativeInit(modelPath: String, vadPath: String, paraPath: String?, threads: Int): Long
@@ -146,6 +132,33 @@ class TinyAsrEngine(private val store: TinyModelStore, threads: Int = 2) : AutoC
     private external fun nativeFilePosition(ptr: Long): Float
     private external fun nativeFileFree(ptr: Long)
     private external fun nativeFree(ptr: Long)
+}
+
+/** Satu kata hasil live TinyASR dengan waktunya. */
+data class TinyWord(val text: String, val startMs: Long, val endMs: Long) {
+    companion object {
+        private val SENTENCE_END = Regex("[.?!…][\"”»’')\\]]*$")
+
+        /**
+         * Satu kiriman mesin bisa memuat beberapa kalimat dari orang yang berbeda (tanya jawab cepat). Dipecah per kalimat
+         * supaya tiap kalimat mendapat pembicaranya sendiri; kalimat seorang pembicara disambung lagi saat ditampilkan.
+         */
+        fun sentences(words: List<TinyWord>): List<AsrEvent.Final> {
+            val out = ArrayList<AsrEvent.Final>()
+            var cur = ArrayList<TinyWord>()
+            fun flush() {
+                val text = cur.joinToString(" ") { it.text }.trim()
+                if (text.isNotEmpty()) out += AsrEvent.Final(text, cur.minOf { it.startMs }, cur.maxOf { it.endMs })
+                cur = ArrayList()
+            }
+            for (w in words) {
+                cur += w
+                if (SENTENCE_END.containsMatchIn(w.text)) flush()
+            }
+            flush()
+            return out
+        }
+    }
 }
 
 /** Satu potongan jadi file pass TinyASR; waktu relatif awal umpan sesi file. */
