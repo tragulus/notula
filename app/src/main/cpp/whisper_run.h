@@ -61,6 +61,9 @@ inline whisper_full_params notula_whisper_params(int threads, int audio_ctx, Not
     p.suppress_blank = true;
     p.suppress_nst = true;
     p.greedy.best_of = 1;
+    // Satu pass saja: tanpa fallback temperatur, potongan repetitif tidak didekode ulang
+    // pada temperatur lebih tinggi (penyaring pengulangan ada di sisi Kotlin).
+    p.temperature_inc = 0.0f;
     // Whisper melompati seluruh jendela bila menduga "tidak ada ucapan", dan sering keliru pada audio nyata
     // (terukur: ±21 dtk ucapan dilewati). Penilaian ada di sisi Kotlin berdasarkan energi audio.
     p.no_speech_thold = 1.0f;
@@ -72,6 +75,20 @@ inline whisper_full_params notula_whisper_params(int threads, int audio_ctx, Not
         p.encoder_begin_callback_user_data = guard;
     }
     return p;
+}
+
+// Peluang tiap bahasa di `ids` untuk ucapan di `pcm` (<= 30 dtk), satu kali encoder. Kosong bila gagal.
+inline std::vector<float> notula_language_probs(whisper_context *ctx, const float *pcm, int n, int threads,
+                                                const std::vector<std::string> &ids) {
+    if (!whisper_is_multilingual(ctx) || whisper_pcm_to_mel(ctx, pcm, n, threads) != 0) return {};
+    std::vector<float> all(whisper_lang_max_id() + 1, 0.f);
+    if (whisper_lang_auto_detect(ctx, 0, threads, all.data()) < 0) return {};
+    std::vector<float> out;
+    for (const auto &id : ids) {
+        const int i = whisper_lang_id(id.c_str());
+        out.push_back(i < 0 ? 0.f : all[i]);
+    }
+    return out;
 }
 
 // Model turbo dengan jendela encoder pendek kadang menutup potongan dengan mengulang kalimat yang baru ditulisnya, dalam

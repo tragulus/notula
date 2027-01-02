@@ -9,6 +9,7 @@ layar Tentang.
 
 - sherpa-onnx (k2-fsa), Apache License 2.0
 - PengChengStarling (PengCheng Lab), Apache License 2.0
+- WeSpeaker CAM++ (WeSpeaker), Apache License 2.0
 - ONNX Runtime (Microsoft), MIT License
 - whisper.cpp (Georgi Gerganov dan kontributor ggml), MIT License
 - KleidiAI (Arm), Apache License 2.0

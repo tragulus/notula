@@ -95,7 +95,7 @@ import kotlinx.coroutines.delay
  * impor, pemutar audio, dan tombol rekam. Ditambah pil perekam melayang dan ikon di bilah menu macOS.
  */
 
-/** Merah rekam HP (TriferRecording); satu-satunya warna merah di app. */
+/** Merah rekam HP (KeraniRecording); satu-satunya warna merah di app. */
 val RecordRed = Color(0xFFE5484D)
 
 /** Halaman panel kanan. */

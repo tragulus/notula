@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22.1)
-project(trifer_whisper LANGUAGES C CXX)
+project(kerani_whisper LANGUAGES C CXX)
 
 # Build debug AGP memakai -O0, yang membuat inferensi puluhan kali lebih lambat. Paksa optimasi di semua varian.
 set(CMAKE_C_FLAGS_DEBUG "-O3 -DNDEBUG")
@@ -19,11 +19,11 @@ set(WHISPER_BUILD_SERVER OFF CACHE BOOL "" FORCE)
 
 add_subdirectory(${CMAKE_CURRENT_SOURCE_DIR}/../../../../third_party/whisper.cpp whisper_build)
 
-add_library(trifer_whisper SHARED whisper_jni.cpp requant.cpp)
-target_include_directories(trifer_whisper PRIVATE
+add_library(kerani_whisper SHARED whisper_jni.cpp requant.cpp)
+target_include_directories(kerani_whisper PRIVATE
     ${CMAKE_CURRENT_SOURCE_DIR}/../../../../third_party/whisper.cpp/include
     ${CMAKE_CURRENT_SOURCE_DIR}/../../../../third_party/whisper.cpp/ggml/include)
-target_link_libraries(trifer_whisper PRIVATE whisper ggml log android)
+target_link_libraries(kerani_whisper PRIVATE whisper ggml log android)
 
 # TinyASR (Apache-2.0): pustaka statis Rust libtinyasr.a untuk arm64 dibangun di CI
 # (cargo build --release --features c-api --target aarch64-linux-android, lihat

@@ -1,0 +1,30 @@
+diff --git a/src/session.rs b/src/session.rs
+index 21ba657..6559e5c 100644
+--- a/src/session.rs
++++ b/src/session.rs
+@@ -448,13 +448,19 @@ impl<'m> Session<'m> {
+         // a sentence end that the next sentence has already followed, once the re-decode heard SURE of audio after it
+         // and the one before wrote it there too (one over a short stretch can end a sentence at a pause that more
+         // audio shows to go on; the open text is on screen either way)
+-        if let Some(j) = (0..ws.len().saturating_sub(1)).rev().find(|&j| is_end(&ws[j].w, &self.m.asr.langs[self.lang])) {
+-            let heard = (self.full_at as f64 / SR as f64 - ws[j].te) >= SURE;
+-            if !heard || !self.prev_ends.iter().any(|(te, w)| (te - ws[j].te).abs() < 0.12 && *w == norm(&ws[j].w)) {
+-                return;
++        let ends = |j: &usize| is_end(&ws[*j].w, &self.m.asr.langs[self.lang]);
++        let sure = |j: &usize| {
++            (self.full_at as f64 / SR as f64 - ws[*j].te) >= SURE
++                && self.prev_ends.iter().any(|(te, w)| (te - ws[*j].te).abs() < 0.12 && *w == norm(&ws[*j].w))
++        };
++        if let Some(last) = (0..ws.len().saturating_sub(1)).rev().find(ends) {
++            // Kerani: on a slow phone every re-decode reaches a newer sentence end, so the last one is never confirmed;
++            // without the earlier ends and the CAP here the open region grows (and slows down) until the recording ends
++            let j = (0..=last).rev().filter(ends).find(sure).or((self.dec_len > CAP).then_some(last));
++            if let Some(j) = j {
++                let cut = at(j);
++                self.freeze(j + 1, cut, SR);
+             }
+-            let cut = at(j);
+-            self.freeze(j + 1, cut, SR);
+             return;
+         }
+         // no dot: when the re-decoded audio passes CAP, cut at the longest pause between words

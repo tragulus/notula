@@ -20,24 +20,24 @@ kotlin {
 // build, bukan diduplikasi di repo. Satu-satunya ubahan: System.loadLibrary diganti pemuat pustaka bundel Mac.
 val appSrc = rootProject.file("app/src/main/java")
 val sharedFiles = listOf(
-    "com/nousfercorp/triferNoter/asr/ChunkPlanner.kt",
-    "com/nousfercorp/triferNoter/asr/HallucinationFilter.kt",
-    "com/nousfercorp/triferNoter/refine/SegmentGate.kt",
-    "com/nousfercorp/triferNoter/speakers/SpeakerLabeler.kt",
-    "com/nousfercorp/triferNoter/speakers/Embeddings.kt",
-    "com/nousfercorp/triferNoter/importer/Checkpoints.kt",
+    "id/tragulus/kerani/asr/ChunkPlanner.kt",
+    "id/tragulus/kerani/asr/HallucinationFilter.kt",
+    "id/tragulus/kerani/refine/SegmentGate.kt",
+    "id/tragulus/kerani/speakers/SpeakerLabeler.kt",
+    "id/tragulus/kerani/speakers/Embeddings.kt",
+    "id/tragulus/kerani/importer/Checkpoints.kt",
     "com/k2fsa/sherpa/onnx/OfflineSpeakerDiarization.kt",
     "com/k2fsa/sherpa/onnx/SpeakerEmbeddingExtractor.kt",
     "com/k2fsa/sherpa/onnx/OnlineStream.kt",
     // Notula Mac 0.2.15: tema HP (warna, huruf, bentuk) dipakai apa adanya agar tampilan Mac sama dengan HP.
-    "com/nousfercorp/triferNoter/ui/theme/Color.kt",
-    "com/nousfercorp/triferNoter/ui/theme/Type.kt",
-    "com/nousfercorp/triferNoter/ui/theme/Theme.kt",
+    "id/tragulus/kerani/ui/theme/Color.kt",
+    "id/tragulus/kerani/ui/theme/Type.kt",
+    "id/tragulus/kerani/ui/theme/Theme.kt",
     // Notula Mac 0.2.15: Ekspor memakai susunan dokumen, penulis DOCX, format waktu, dan prompt Paket AI dari HP.
-    "com/nousfercorp/triferNoter/export/Blocks.kt",
-    "com/nousfercorp/triferNoter/export/DocxWriter.kt",
-    "com/nousfercorp/triferNoter/util/TimeFormat.kt",
-    "com/nousfercorp/triferNoter/ai/AiPrompts.kt",
+    "id/tragulus/kerani/export/Blocks.kt",
+    "id/tragulus/kerani/export/DocxWriter.kt",
+    "id/tragulus/kerani/util/TimeFormat.kt",
+    "id/tragulus/kerani/ai/AiPrompts.kt",
 )
 val sharedOut = layout.buildDirectory.dir("generated/shared-from-app")
 val copyShared by tasks.registering(Copy::class) {

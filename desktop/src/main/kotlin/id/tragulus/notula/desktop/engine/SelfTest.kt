@@ -1,6 +1,6 @@
 package id.tragulus.notula.desktop.engine
 
-import com.nousfercorp.triferNoter.asr.ChunkPlanner
+import id.tragulus.kerani.asr.ChunkPlanner
 import id.tragulus.notula.core.ActionItem
 import id.tragulus.notula.core.MeetingNotes
 import id.tragulus.notula.core.NotulaDocument

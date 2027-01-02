@@ -1,11 +1,11 @@
 package id.tragulus.notula.desktop.engine
 
-import com.nousfercorp.triferNoter.ai.AiPrompts
-import com.nousfercorp.triferNoter.ai.AiTemplate
-import com.nousfercorp.triferNoter.export.Block
-import com.nousfercorp.triferNoter.export.DocxWriter
-import com.nousfercorp.triferNoter.util.formatClock
-import com.nousfercorp.triferNoter.util.formatDurationShort
+import id.tragulus.kerani.ai.AiPrompts
+import id.tragulus.kerani.ai.AiTemplate
+import id.tragulus.kerani.export.Block
+import id.tragulus.kerani.export.DocxWriter
+import id.tragulus.kerani.util.formatClock
+import id.tragulus.kerani.util.formatDurationShort
 import id.tragulus.notula.core.NotesFormat
 import id.tragulus.notula.core.NotulaDocument
 import org.apache.pdfbox.pdmodel.PDDocument

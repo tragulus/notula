@@ -18,7 +18,7 @@
 
 ## Revisi setelah uji di HP (11 Des 13.08 WIB)
 - Permintaan Tuan: ganti nama paket, ganti logo, tombol rekam terpotong, tambah Pengaturan.
-- Dikerjakan (branch claude/project-thread-nodnzw, belum di-build): navigasi bawah tidak lagi memakai Surface (yang memotong tombol yang dinaikkan) + cincin warna latar; applicationId jadi id.tragulus.notula (namespace kode tetap com.nousfercorp.triferNoter agar JNI tidak berubah). APK baru terpasang terpisah dari yang lama.
+- Dikerjakan (branch claude/project-thread-nodnzw, belum di-build): navigasi bawah tidak lagi memakai Surface (yang memotong tombol yang dinaikkan) + cincin warna latar; applicationId jadi id.tragulus.notula (namespace kode tetap id.tragulus.kerani agar JNI tidak berubah). APK baru terpasang terpisah dari yang lama.
 - Mockup tambahan di kanvas yang sama: layar Pengaturan (tema Ikuti sistem/Terang/Gelap, model suara, ruang simpan, privasi, tentang) dan 3 pilihan logo (A titik dan baris, B suara jadi teks, C tombol rekam). Menunggu pilihan Tuan.
 
 ## 11 Des 2026, lanjutan: logo dan Pengaturan

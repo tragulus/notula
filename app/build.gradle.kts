@@ -1,3 +1,4 @@
+import java.util.Base64
 import java.util.Properties
 
 plugins {
@@ -14,13 +15,13 @@ val keystoreProps = Properties().apply {
 }
 
 android {
-    namespace = "com.nousfercorp.triferNoter"
+    namespace = "id.tragulus.kerani"
     compileSdk {
         version = release(37)
     }
 
     defaultConfig {
-        // ID aplikasi sendiri agar terpasang terpisah dari Trifer Noter. Tetap "notula" setelah berganti nama jadi
+        // ID aplikasi yang terpasang di HP. Tetap "notula" setelah berganti nama jadi
         // Kerani (0.3.7): bila diubah, Android menganggapnya aplikasi lain dan rekaman lama tidak ikut.
         // Nama paket kode (namespace) tetap, supaya JNI mesin transkripsi tidak berubah.
         applicationId = "id.tragulus.notula"
@@ -51,6 +52,28 @@ android {
     }
 
     signingConfigs {
+        // Kunci debug BERSAMA (1 Jan 2027): tanpa ini tiap mesin/runner CI membuat kunci debug acak
+        // sendiri, sehingga APK uji antar-build tidak bisa saling menimpa dan harus uninstall dulu
+        // (data rekaman ikut terhapus). Keystore debug ini sengaja ikut repositori dalam base64
+        // (debug-keystore.p12.base64, kata sandi baku "android"): ini BUKAN kunci rilis dan tidak
+        // boleh dipakai menandatangani rilis — siapa pun bisa membuat APK bertanda tangan sama,
+        // jadi APK debug tidak pernah boleh dipercaya sebagai rilis resmi.
+        val debugKeystoreB64 = rootProject.file("debug-keystore.p12.base64")
+        if (debugKeystoreB64.exists()) {
+            val debugKeystore = rootProject.file(".gradle/debug-keystore.p12").apply {
+                parentFile.mkdirs()
+                writeBytes(Base64.getMimeDecoder().decode(debugKeystoreB64.readText()))
+            }
+            named("debug") {
+                storeFile = debugKeystore
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+                storeType = "PKCS12"
+                enableV1Signing = true
+                enableV2Signing = true
+            }
+        }
         if (keystoreProps.isNotEmpty()) {
             create("release") {
                 storeFile = rootProject.file(keystoreProps.getProperty("storeFile"))
@@ -66,6 +89,13 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Penanda build uji di versionName (mis. 0.3.9-uji.123 dari nomor run CI) supaya build
+            // yang terpasang bisa dibedakan di log/Tentang. versionCode TIDAK dinaikkan: tetap sama
+            // dengan rilis, supaya APK uji berikutnya (dan rilis berikutnya) bisa menimpa.
+            val runNumber = System.getenv("GITHUB_RUN_NUMBER")?.takeIf { it.isNotBlank() }
+            versionNameSuffix = if (runNumber != null) "-uji.$runNumber" else "-uji"
+        }
         release {
             if (keystoreProps.isNotEmpty()) signingConfig = signingConfigs.getByName("release")
             // Simbol pustaka native untuk laporan crash di Play Console.
@@ -118,7 +148,8 @@ tasks.register<Exec>("buildTinyAsr") {
         if [ ! -d "${'$'}SRC/.git" ]; then git clone https://github.com/dkaraush/tinyasr.git "${'$'}SRC"; fi
         cd "${'$'}SRC"
         git fetch --quiet origin c2e03f26442ab2e4b9e14c3919a85eede2f86d84 || true
-        git checkout --quiet --detach c2e03f26442ab2e4b9e14c3919a85eede2f86d84
+        git checkout --quiet --force --detach c2e03f26442ab2e4b9e14c3919a85eede2f86d84
+        for p in "${rootDir.absolutePath}"/third_party/tinyasr/patches/*.patch; do git apply --verbose "${'$'}p"; done
         rustup target add aarch64-linux-android
         cargo build --release --features c-api --target aarch64-linux-android
         mkdir -p "${tinyAsrLib.parentFile.absolutePath}"
