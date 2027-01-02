@@ -8,6 +8,7 @@ import id.tragulus.kerani.refine.TinySentenceMerger
 import id.tragulus.kerani.speakers.LabelerState
 import id.tragulus.kerani.speakers.SpeakerSpan
 import id.tragulus.kerani.speakers.SpeakerTurns
+import id.tragulus.kerani.speakers.Embeddings
 import id.tragulus.kerani.speakers.VoiceLinker
 import id.tragulus.kerani.speakers.VoiceReport
 import org.junit.Assert.assertEquals
@@ -84,6 +85,21 @@ class SpeakerTurnsTest {
         assertEquals(p.of[1], p.of[3])
         assertEquals(p.of[1], p.of[4])
         assertEquals(p.of.toSet(), p.centroids.keys)
+    }
+
+    @Test
+    fun roomThatMakesEveryVoiceAlikeStillKeepsPeopleApart() {
+        // Komponen bersama (ruangan) membuat dua orang 0,7 mirip, di atas batas tetap 0,65.
+        fun inRoom(person: Int, wobble: Double) = Embeddings.normalize(
+            floatArrayOf(1.53f, if (person == 0) 1f else 0f, if (person == 1) 1f else 0f, wobble.toFloat()),
+        )
+        val voices = List(10) { inRoom(it % 2, if (it % 4 < 2) 0.2 else -0.2) }
+        assertTrue(Embeddings.cosine(voices[0], voices[1]) > VoiceLinker.LINK_THRESHOLD)
+        val p = VoiceLinker.link(voices.indices.map { SpeakerSpan(it / 2 * 180_000L + it % 2 * 60_000L, it / 2 * 180_000L + it % 2 * 60_000L + 50_000, it) }, voices)
+        assertEquals(List(10) { it % 2 }, p.of.toList())
+        // Satu orang saja tetap satu orang.
+        val one = voices.filterIndexed { i, _ -> i % 2 == 0 }
+        assertEquals(1, VoiceLinker.link(one.indices.map { SpeakerSpan(it * 180_000L, it * 180_000L + 50_000, it) }, one).of.distinct().size)
     }
 
     @Test

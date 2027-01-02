@@ -35,7 +35,6 @@ class SpeakerLabeler(
     embeddingModel: File,
     threads: Int = 2,
     windowShiftRatio: Float = WINDOW_SHIFT_RATIO,
-    clusterThreshold: Float = CLUSTER_THRESHOLD,
 ) {
     init {
         // Notula 0.2.4: berkas model rusak/terpotong membuat native menghentikan seluruh aplikasi, jadi diperiksa dulu.
@@ -52,7 +51,7 @@ class SpeakerLabeler(
                 numThreads = threads,
             ),
             embedding = embConfig,
-            clustering = FastClusteringConfig(numClusters = -1, threshold = clusterThreshold),
+            clustering = FastClusteringConfig(numClusters = -1, threshold = CLUSTER_THRESHOLD),
             minDurationOn = 0.3f,
             minDurationOff = 0.5f,
         ),
@@ -148,7 +147,7 @@ class SpeakerLabeler(
         return LabelResult(
             spans = spans,
             centroids = order.map { people.centroids.getValue(it) },
-            summary = "suara per jendela=$windows, sebelum remah dilebur=${people.before} orang, akhir=${order.size} orang, lama bicara (dtk)=$seconds",
+            summary = "suara per jendela=$windows, batas=${"%.2f".format(people.threshold)}, sebelum remah dilebur=${people.before} orang, akhir=${order.size} orang, lama bicara (dtk)=$seconds",
         )
     }
 

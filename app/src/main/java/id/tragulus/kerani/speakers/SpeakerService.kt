@@ -228,16 +228,7 @@ class SpeakerService : Service() {
                         true
                     }
                     if (labels != null && applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
-                        labeler?.release()
-                        labeler = null
                         state?.let { report("$id asli", it) }
-                        // Dijalankan ulang atas rekaman yang sudah selesai: bandingkan dengan pemisahan yang lebih halus.
-                        if (saved != null && saved.fraction > 0.995f) runCatching {
-                            reportFine(id, audio) {
-                                lastProgressAt.set(SystemClock.uptimeMillis())
-                                check(!abandoned.get() && id !in cancelled && !ImportController.isCancelled(id)) { "dibatalkan" }
-                            }
-                        }.onFailure { ProcessLog.log("pembicara", "ukur $id halus gagal: ${it.message}") }
                     }
                     labels
                 }
@@ -353,19 +344,6 @@ class SpeakerService : Service() {
 
     private fun report(name: String, st: LabelerState) =
         VoiceReport.lines(name, st).forEach { ProcessLog.log("pembicara", it) }
-
-    /** Hanya APK uji: 15 menit pertama dengan pemisahan suara yang jauh lebih teliti di dalam tiap jendela. */
-    private fun reportFine(id: Long, audio: File, tick: () -> Unit) {
-        val store = (application as KeraniApp).container.speakerModels
-        val l = SpeakerLabeler(store.segmentationFile, store.embeddingFile, WorkPower.heavyThreads, clusterThreshold = 0.5f)
-        try {
-            var st: LabelerState? = null
-            repeat(5) { if (SpeakerLabeler.windowReady(audio, st)) st = l.advance(audio, st, tick) }
-            st?.let { report("$id halus", it) }
-        } finally {
-            l.release()
-        }
-    }
 
     private fun createChannel() {
         val nm = getSystemService(NotificationManager::class.java)
