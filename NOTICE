@@ -12,12 +12,29 @@ Produk ini memuat atau memakai karya pihak ketiga berikut, masing-masing di
 bawah lisensinya sendiri. Teks lisensinya dapat dibaca di dalam aplikasi pada
 layar Tentang.
 
+- TinyASR, mesin dan model (Telegram Messenger), Apache License 2.0; model
+  dilatih terutama dengan data YODAS v3 (ESPnet), CC BY 3.0
+- Silero VAD (Silero Team), MIT License
 - sherpa-onnx (k2-fsa), Apache License 2.0
 - PengChengStarling (PengCheng Lab), Apache License 2.0
-- WeSpeaker CAM++ (WeSpeaker), Apache License 2.0
+- pyannote segmentation 3.0 (Hervé Bredin dan pyannote, CNRS), MIT License;
+  dikonversi ke ONNX oleh k2-fsa
+- WeSpeaker CAM++ (WeSpeaker), model dilatih dengan data VoxCeleb dan
+  dikonversi ke ONNX, Creative Commons Attribution 4.0
+  (https://creativecommons.org/licenses/by/4.0/)
 - ONNX Runtime (Microsoft), MIT License
 - whisper.cpp (Georgi Gerganov dan kontributor ggml), MIT License
 - KleidiAI (Arm), Apache License 2.0
 - Whisper (OpenAI), MIT License
+- ZXing dan ZXing Android Embedded (kontributor ZXing, JourneyApps), Apache
+  License 2.0
 - Android Jetpack (The Android Open Source Project), Apache License 2.0
 - Kotlin dan Kotlin Coroutines (JetBrains), Apache License 2.0
+
+Khusus aplikasi komputer:
+
+- llama.cpp (Georgi Gerganov dan kontributor ggml), MIT License
+- Qwen3 4B (Qwen, Alibaba Cloud), Apache License 2.0; GGUF oleh Unsloth
+- Gemma 3 4B (Google DeepMind), GGUF oleh bartowski. Gemma is provided under
+  and subject to the Gemma Terms of Use found at ai.google.dev/gemma/terms
+- Apache PDFBox (The Apache Software Foundation), Apache License 2.0

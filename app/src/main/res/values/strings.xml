@@ -7,7 +7,7 @@
     <string name="about_name_title">Asal kata kerani</string>
     <string name="about_name_body">Kerani berarti juru tulis: pegawai yang mencatat, mengetik, dan mengurus surat. Kata ini masuk ke bahasa Indonesia dari bahasa Melayu, berkerabat dengan karānī dalam bahasa Hindi, dan berakar pada kata Sanskerta karaṇa. Aplikasi ini kerani untuk rapatmu: mendengarkan, lalu menuliskannya.</string>
     <string name="about_privacy_title">Privasi</string>
-    <string name="about_privacy_body">Audio dan transkrip diproses dan disimpan di HP ini. Tidak ada akun, iklan, atau pelacak. Internet hanya dipakai untuk mengunduh model suara sekali, dan data keluar dari aplikasi hanya saat kamu sendiri memilih Kirim ke AI.</string>
+    <string name="about_privacy_body">Audio dan transkrip diproses dan disimpan di HP ini. Tidak ada akun, iklan, atau pelacak. Internet dipakai untuk mengunduh model, dan untuk memeriksa pembaruan saat kamu memintanya. Data keluar dari HP hanya saat kamu mengirim atau membagikannya, atau lewat Wi-Fi ke komputer yang kamu pasangkan.</string>
     <string name="about_maker_title">Pembuat dan lisensi</string>
     <string name="about_maker_body">Kerani dibuat dan dikembangkan oleh Tragulus Workshop.\nKerani (dulu bernama Notula) adalah fork dari Trifer Noter buatan Nousfercorp, dengan tampilan dan fitur tambahan yang dikembangkan terpisah.\nHak cipta © 2026 Nousfercorp. Sumber terbuka di bawah Apache License 2.0: boleh dipakai, dipelajari, diubah, dan disebarkan sesuai lisensinya.</string>
     <string name="about_show_app_license">Baca lisensi aplikasi</string>
@@ -32,7 +32,7 @@
     <string name="spec_storage_k">Ruang simpan</string>
     <string name="spec_storage_v">±51 MB aplikasi, ±107 MB model bahasa dan pembicara, ditambah rekaman. Model Rapikan ±820 MB bila dipakai</string>
     <string name="spec_perm_k">Izin</string>
-    <string name="spec_perm_v">Mikrofon, notifikasi, dan internet (hanya untuk mengunduh model)</string>
+    <string name="spec_perm_v">Mikrofon, notifikasi, dan internet. Lokasi, kamera, dan pemasangan pembaruan hanya diminta saat fiturnya dipakai</string>
     <string name="spec_tested_k">Diuji pada</string>
     <string name="spec_tested_v">Samsung Galaxy S23 Ultra (SM-S918B). Perangkat lain belum diuji</string>
     <string name="about_credits_title">Kredit dan lisensi</string>
@@ -282,7 +282,7 @@
     <string name="settings_section_privacy">Privasi</string>
     <string name="settings_consent">Ingatkan minta izin</string>
     <string name="settings_consent_sub">Pengingat singkat sebelum merekam orang lain</string>
-    <string name="settings_privacy_note">Audio, transkrip, dan kamus disimpan dan diproses di HP ini. Internet hanya untuk mengunduh model, memeriksa pembaruan saat kamu memintanya, dan saat kamu sendiri membagikan berkas.</string>
+    <string name="settings_privacy_note">Audio, transkrip, dan kamus disimpan dan diproses di HP ini. Internet hanya untuk mengunduh model, memeriksa pembaruan saat kamu memintanya, dan saat kamu sendiri membagikan berkas. Komputer yang kamu pasangkan menerima salinannya lewat Wi-Fi.</string>
     <string name="settings_app_permissions">Izin aplikasi</string>
     <string name="settings_app_permissions_sub">Mikrofon dan notifikasi, di pengaturan Android</string>
     <string name="settings_update">Cek Pembaruan</string>

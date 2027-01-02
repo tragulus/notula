@@ -1287,8 +1287,10 @@ private fun SettingsWindow(
                 Hint(tr("Dibuat oleh Tragulus Workshop.", "Made by Tragulus Workshop."))
                 Hint(
                     tr("Berbasis Trifer Noter (Apache-2.0). Transkripsi: whisper.cpp (MIT)${if (Platform.isMac) " dengan Metal" else " dengan Vulkan atau CPU"}; pembicara: sherpa-onnx (Apache-2.0); " +
-                        "catatan rapat: llama.cpp (MIT) atau model Apple di perangkat.", "Based on Trifer Noter (Apache-2.0). Transcription: whisper.cpp (MIT)${if (Platform.isMac) " with Metal" else " with Vulkan or CPU"}; speakers: sherpa-onnx (Apache-2.0); " +
-                        "meeting notes: llama.cpp (MIT) or the on-device Apple model."),
+                        "catatan rapat: llama.cpp (MIT) atau model Apple di perangkat. " +
+                        "Model: Whisper oleh OpenAI (MIT); pyannote segmentation 3.0 oleh Hervé Bredin dan pyannote, CNRS (MIT); WeSpeaker CAM++ dengan data VoxCeleb (CC BY 4.0); Qwen3 4B oleh Qwen (Apache-2.0); Gemma 3 4B oleh Google DeepMind (Gemma Terms of Use, ai.google.dev/gemma/terms).", "Based on Trifer Noter (Apache-2.0). Transcription: whisper.cpp (MIT)${if (Platform.isMac) " with Metal" else " with Vulkan or CPU"}; speakers: sherpa-onnx (Apache-2.0); " +
+                        "meeting notes: llama.cpp (MIT) or the on-device Apple model. " +
+                        "Models: Whisper by OpenAI (MIT); pyannote segmentation 3.0 by Hervé Bredin and pyannote, CNRS (MIT); WeSpeaker CAM++ trained on VoxCeleb (CC BY 4.0); Qwen3 4B by Qwen (Apache-2.0); Gemma 3 4B by Google DeepMind (Gemma Terms of Use, ai.google.dev/gemma/terms)."),
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                     TextButton(onClick = onClose) { Text(tr("Tutup", "Close")) }
