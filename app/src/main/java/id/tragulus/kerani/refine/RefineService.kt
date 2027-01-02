@@ -710,6 +710,7 @@ class RefineService : Service() {
         endMs = endMs.coerceIn(fromMs, toMs),
         text = text,
         doubts = doubts,
+        wordTimes = wordTimes,
     )
 
     private fun saveTinyCheckpoint(id: Long, totalSec: Int, fromMs: Long, fresh: List<Segment>, key: String) {
@@ -915,7 +916,7 @@ class RefineService : Service() {
         runCatching {
             getSharedPreferences(CKPT_RANGE_PREFS, MODE_PRIVATE).edit().putString(id.toString(), rangeKey).commit()
             val bytes = Checkpoints.encodeRefine(
-                Checkpoints.Refine(chunkCount, next, fresh.map { Checkpoints.RefineSeg(it.startMs, it.endMs, it.text, it.doubts) }),
+                Checkpoints.Refine(chunkCount, next, fresh.map { Checkpoints.RefineSeg(it.startMs, it.endMs, it.text, it.doubts, it.wordTimes) }),
             )
             PendingJobs.writeCheckpoint(this, id, JobKind.REFINE, bytes)
         }.onFailure { Log.w(TAG, "titik simpan gagal: ${it.message}") }
@@ -934,7 +935,7 @@ class RefineService : Service() {
             ProcessLog.log("rapikan", "id=$id titik simpan tidak cocok (${c.chunkCount} vs $chunkCount potongan), mulai dari awal")
             return 0
         }
-        c.segments.forEach { into += Segment(recordingId = id, startMs = it.startMs, endMs = it.endMs, text = it.text, doubts = it.doubts) }
+        c.segments.forEach { into += Segment(recordingId = id, startMs = it.startMs, endMs = it.endMs, text = it.text, doubts = it.doubts, wordTimes = it.wordTimes) }
         ProcessLog.log("rapikan", "id=$id melanjutkan dari potongan ${c.next}/$chunkCount (${(c.fraction * 100).toInt()}%), ${c.segments.size} segmen")
         return c.next
     }

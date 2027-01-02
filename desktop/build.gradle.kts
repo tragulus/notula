@@ -24,6 +24,7 @@ val sharedFiles = listOf(
     "id/tragulus/kerani/asr/HallucinationFilter.kt",
     "id/tragulus/kerani/refine/SegmentGate.kt",
     "id/tragulus/kerani/speakers/SpeakerLabeler.kt",
+    "id/tragulus/kerani/speakers/VoiceLinker.kt",
     "id/tragulus/kerani/speakers/Embeddings.kt",
     "id/tragulus/kerani/importer/Checkpoints.kt",
     "com/k2fsa/sherpa/onnx/OfflineSpeakerDiarization.kt",

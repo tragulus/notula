@@ -152,7 +152,11 @@ data class TinyWord(val text: String, val startMs: Long, val endMs: Long, val su
             var cur = ArrayList<TinyWord>()
             fun flush() {
                 val text = cur.joinToString(" ") { it.text }.trim()
-                if (text.isNotEmpty() && !HallucinationFilter.isVideoClosing(text)) out += AsrEvent.Final(text, cur.minOf { it.startMs }, cur.maxOf { it.endMs }, Doubts.of(cur.map { it.text to it.sure }))
+                if (text.isNotEmpty() && !HallucinationFilter.isVideoClosing(text)) {
+                    val start = cur.minOf { it.startMs }
+                    val times = cur.flatMap { w -> WordTimes.words(w.text).map { w.startMs } }
+                    out += AsrEvent.Final(text, start, cur.maxOf { it.endMs }, Doubts.of(cur.map { it.text to it.sure }), WordTimes.encode(times, start))
+                }
                 cur = ArrayList()
             }
             for (w in words) {

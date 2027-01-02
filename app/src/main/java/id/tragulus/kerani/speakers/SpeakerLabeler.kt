@@ -15,19 +15,20 @@ import java.nio.ByteOrder
 /** Rentang bicara satu pembicara (indeks global dalam satu rekaman). */
 data class SpeakerSpan(val startMs: Long, val endMs: Long, val speaker: Int)
 
-data class LabelResult(val spans: List<SpeakerSpan>, val centroids: List<FloatArray>)
+data class LabelResult(val spans: List<SpeakerSpan>, val centroids: List<FloatArray>, val summary: String = "")
 
 /** Notula 0.2.11: keadaan setelah satu jendela selesai, untuk melanjutkan proses yang terputus. */
 class LabelerState(
     val offset: Long,
+    /** [SpeakerSpan.speaker] = indeks di [voices]. */
     val spans: List<SpeakerSpan>,
-    val centroids: List<FloatArray>,
-    val weights: List<Int>,
+    /** Satu sidik suara per orang per jendela; baru disatukan antarjendela oleh [VoiceLinker]. */
+    val voices: List<FloatArray>,
 )
 
 /**
  * Notula: label pembicara untuk satu berkas WAV 16 kHz mono. Audio diproses per jendela 3 menit (0.2.13; sebelumnya 10) agar hemat memori dan titik simpannya rapat;
- * pembicara antar jendela disatukan lewat kemiripan sidik suara.
+ * pembicara antar jendela disatukan di akhir lewat kemiripan sidik suara ([VoiceLinker]).
  */
 class SpeakerLabeler(
     segmentationModel: File,
@@ -82,10 +83,9 @@ class SpeakerLabeler(
     private fun process(
         wav: File, totalSamples: Long, resume: LabelerState?, onWindow: ((LabelerState) -> Unit)?, onProgress: (Float) -> Boolean,
     ): LabelerState? {
-        if (totalSamples < SAMPLE_RATE) return LabelerState(0L, emptyList(), emptyList(), emptyList())
+        if (totalSamples < SAMPLE_RATE) return LabelerState(0L, emptyList(), emptyList())
         val spans = ArrayList<SpeakerSpan>(resume?.spans.orEmpty())
-        val centroids = ArrayList<FloatArray>(resume?.centroids.orEmpty())
-        val weights = ArrayList<Int>(resume?.weights.orEmpty())
+        val voices = ArrayList<FloatArray>(resume?.voices.orEmpty())
 
         var offset = resume?.offset?.coerceIn(0L, totalSamples) ?: 0L
         RandomAccessFile(wav, "r").use { raf ->
@@ -121,112 +121,34 @@ class SpeakerLabeler(
                 for (sp in local.map { it.speaker }.distinct()) {
                     val parts = local.filter { it.speaker == sp && it.end - it.start >= 0.4f }
                     val emb = embed(samples, parts.map { it.start to it.end }) ?: continue
-                    var best = -1
-                    var bestScore = MERGE_THRESHOLD
-                    for ((i, c) in centroids.withIndex()) {
-                        val score = Embeddings.cosine(c, emb)
-                        if (score > bestScore) {
-                            bestScore = score
-                            best = i
-                        }
-                    }
-                    if (best < 0) {
-                        centroids += Embeddings.normalize(emb)
-                        weights += 1
-                        best = centroids.size - 1
-                    } else {
-                        centroids[best] = Embeddings.merge(centroids[best], weights[best], emb)
-                        weights[best] = weights[best] + 1
-                    }
-                    mapping[sp] = best
+                    mapping[sp] = voices.size
+                    voices += Embeddings.normalize(emb)
                 }
                 for (seg in local) {
                     val g = mapping[seg.speaker] ?: continue
                     spans += SpeakerSpan(baseMs + (seg.start * 1000).toLong(), baseMs + (seg.end * 1000).toLong(), g)
                 }
                 offset += n
-                onWindow?.invoke(LabelerState(offset, spans.toList(), centroids.map { it.copyOf() }, weights.toList()))
+                onWindow?.invoke(LabelerState(offset, spans.toList(), voices.toList()))
             }
         }
         onProgress(1f)
-        return LabelerState(offset, spans, centroids, weights)
+        return LabelerState(offset, spans, voices)
     }
 
     private fun finish(state: LabelerState): LabelResult {
-        val spans = ArrayList(state.spans)
-        val centroids = ArrayList(state.centroids)
-        // Notula 0.2.10: rapikan pembicara global agar satu orang tidak terpecah jadi banyak label.
-        val target = consolidate(spans, centroids)
-        for (i in spans.indices) spans[i] = spans[i].copy(speaker = target[spans[i].speaker])
-
-        // Nomori ulang menurut urutan pertama kali bicara: "Pembicara 1" adalah yang pertama terdengar.
-        val order = spans.sortedBy { it.startMs }.map { it.speaker }.distinct()
+        val people = VoiceLinker.link(state.spans, state.voices)
+        // Nomori menurut urutan pertama kali bicara: "Pembicara 1" adalah yang pertama terdengar.
+        val order = state.spans.sortedBy { it.startMs }.map { people.of[it.speaker] }.distinct()
         val remap = order.withIndex().associate { (newIdx, old) -> old to newIdx }
+        val spans = state.spans.map { it.copy(speaker = remap.getValue(people.of[it.speaker])) }.sortedBy { it.startMs }
+        val windows = state.spans.groupBy { it.startMs / WINDOW_MS }.toSortedMap().values.map { w -> w.distinctBy { it.speaker }.size }
+        val seconds = order.indices.map { i -> spans.filter { it.speaker == i }.sumOf { it.endMs - it.startMs } / 1000 }
         return LabelResult(
-            spans = spans.mapNotNull { s -> remap[s.speaker]?.let { s.copy(speaker = it) } }.sortedBy { it.startMs },
-            centroids = order.map { centroids[it] },
+            spans = spans,
+            centroids = order.map { people.centroids.getValue(it) },
+            summary = "suara per jendela=$windows, batas=${"%.2f".format(people.threshold)}, sebelum remah dilebur=${people.before} orang, akhir=${order.size} orang, lama bicara (dtk)=$seconds",
         )
-    }
-
-    /**
-     * Notula 0.2.10: (1) gabungkan pembicara global yang sidik suaranya mirip (setelah semua jendela selesai, rata-rata
-     * berbobot lama bicara), lalu (2) pembicara dengan total bicara sangat sedikit digabung ke pembicara utama yang paling
-     * mirip. Kembalikan peta indeks lama -> indeks wakil; [centroids] diperbarui di tempat.
-     */
-    private fun consolidate(spans: List<SpeakerSpan>, centroids: MutableList<FloatArray>): IntArray {
-        val n = centroids.size
-        val target = IntArray(n) { it }
-        if (n <= 1) return target
-        val dur = LongArray(n)
-        for (s in spans) dur[s.speaker] += (s.endMs - s.startMs).coerceAtLeast(0L)
-        val alive = BooleanArray(n) { dur[it] > 0 }
-        val sim = Array(n) { i -> FloatArray(n) { j -> if (i == j) -1f else Embeddings.cosine(centroids[i], centroids[j]) } }
-
-        fun absorb(keep: Int, drop: Int) {
-            val wk = dur[keep].coerceAtLeast(1L).toFloat()
-            val wd = dur[drop].coerceAtLeast(1L).toFloat()
-            val a = Embeddings.normalize(centroids[keep])
-            val b = Embeddings.normalize(centroids[drop])
-            centroids[keep] = Embeddings.normalize(FloatArray(a.size) { (a[it] * wk + b[it] * wd) / (wk + wd) })
-            dur[keep] += dur[drop]
-            alive[drop] = false
-            for (k in 0 until n) if (target[k] == drop) target[k] = keep
-            for (k in 0 until n) {
-                if (k == keep || !alive[k]) continue
-                val c = Embeddings.cosine(centroids[keep], centroids[k])
-                sim[keep][k] = c
-                sim[k][keep] = c
-            }
-        }
-
-        // (1) Penggabungan aglomeratif: pasangan paling mirip dulu, selama di atas ambang.
-        while (true) {
-            var bi = -1
-            var bj = -1
-            var best = REMERGE_THRESHOLD
-            for (i in 0 until n) {
-                if (!alive[i]) continue
-                for (j in i + 1 until n) {
-                    if (alive[j] && sim[i][j] > best) {
-                        best = sim[i][j]
-                        bi = i
-                        bj = j
-                    }
-                }
-            }
-            if (bi < 0) break
-            if (dur[bi] >= dur[bj]) absorb(bi, bj) else absorb(bj, bi)
-        }
-
-        // (2) Pembicara "remah" (total bicara < MIN_SPEAKER_MS) masuk ke pembicara utama yang paling mirip.
-        val major = (0 until n).filter { alive[it] && dur[it] >= MIN_SPEAKER_MS }
-        if (major.isNotEmpty()) {
-            for (i in (0 until n).filter { alive[it] && dur[it] < MIN_SPEAKER_MS }.sortedBy { dur[it] }) {
-                val to = major.maxByOrNull { sim[i][it] } ?: continue
-                absorb(to, i)
-            }
-        }
-        return target
     }
 
     private fun embed(samples: FloatArray, ranges: List<Pair<Float, Float>>): FloatArray? {
@@ -274,22 +196,17 @@ class SpeakerLabeler(
         /** Satu jendela penuh sesudah [state] sudah tertulis di [wav] (dipakai saat WAV masih bertambah). */
         fun windowReady(wav: File, state: LabelerState?): Boolean =
             (wav.length() - HEADER) / 2 - (state?.offset ?: 0L) >= WINDOW_SAMPLES
+        private const val WINDOW_MS = WINDOW_SAMPLES * 1000 / SAMPLE_RATE
         private const val MIN_SEGMENTATION_BYTES = 5_000_000L
         private const val MIN_EMBEDDING_BYTES = 28_000_000L
         private const val MAX_EMBED_SAMPLES = 20 * SAMPLE_RATE
         /*
-         * Ambang di bawah disetel 2 Jan 2027 untuk WeSpeaker CAM++ pada 6 rapat AMI (4 orang, satu mikrofon jauh), lalu
+         * Ambang di bawah dan di VoiceLinker disetel 2 Jan 2027 untuk WeSpeaker CAM++ pada 6 rapat AMI (4 orang, satu mikrofon jauh), lalu
          * diuji pada 5 rapat lain: waktu bicara yang salah orang 34% → 7% dibanding ERes2Net dengan ambang lama, yang
          * sering menyatukan beberapa orang. Ganti model berarti menyetel ulang semuanya.
          */
         /** Ambang pengelompokan di dalam satu jendela. Makin besar makin sedikit pembicara. */
-        private const val CLUSTER_THRESHOLD = 0.8f
-        /** Kemiripan minimal untuk menyatukan pembicara antar jendela. */
-        private const val MERGE_THRESHOLD = 0.55f
-        /** Kemiripan minimal untuk menyatukan pembicara global setelah semua jendela selesai. */
-        private const val REMERGE_THRESHOLD = 0.65f
-        /** Pembicara dengan total bicara di bawah ini digabung ke pembicara utama terdekat. */
-        private const val MIN_SPEAKER_MS = 10_000L
+        const val CLUSTER_THRESHOLD = 0.8f
         /** Kemiripan minimal untuk menamai pembicara dari profil suara. */
         const val PROFILE_THRESHOLD = 0.65f
 

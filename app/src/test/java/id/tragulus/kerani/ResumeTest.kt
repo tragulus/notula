@@ -102,8 +102,7 @@ class ResumeTest {
         val wavLen = 44 + total * 2
         val resume = if (f.exists()) Checkpoints.decodeSpeakers(f.readBytes())?.takeIf { it.wavLength == wavLen }?.state else null
         val spans = ArrayList(resume?.spans.orEmpty())
-        val centroids = ArrayList(resume?.centroids.orEmpty())
-        val weights = ArrayList(resume?.weights.orEmpty())
+        val centroids = ArrayList(resume?.voices.orEmpty())
         var offset = resume?.offset ?: 0L
         startedAt += offset
         while (offset < total) {
@@ -112,9 +111,9 @@ class ResumeTest {
             val n = minOf(window, total - offset)
             val ms = offset * 1000 / 16_000
             spans += SpeakerSpan(ms, ms + 5_000, w % 3)
-            if (centroids.size < 3) { centroids += floatArrayOf(w.toFloat(), 1f); weights += 1 }
+            if (centroids.size < 3) { centroids += floatArrayOf(w.toFloat(), 1f) }
             offset += n
-            write(f, Checkpoints.encodeSpeakers(Checkpoints.Speakers(wavLen, 0.5f, LabelerState(offset, spans.toList(), centroids.toList(), weights.toList()))))
+            write(f, Checkpoints.encodeSpeakers(Checkpoints.Speakers(wavLen, 0.5f, LabelerState(offset, spans.toList(), centroids.toList()))))
         }
         return spans
     }

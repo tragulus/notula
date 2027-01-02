@@ -286,16 +286,16 @@ class ImportService : Service() {
             val tinySelection = container.settings.tinyLanguage.value
             var tinyDecided = engineId != ImportEnginePlan.TINYASR || !TinyCatalog.isAuto(tinySelection)
 
-            suspend fun saveSentence(startMs: Long, endMs: Long, text: String, doubts: String) {
+            suspend fun saveSentence(startMs: Long, endMs: Long, text: String, doubts: String, wordTimes: String) {
                 db.segmentDao().insert(
-                    Segment(recordingId = id, startMs = startMs, endMs = endMs, text = glossary.apply(text), doubts = doubts),
+                    Segment(recordingId = id, startMs = startMs, endMs = endMs, text = glossary.apply(text), doubts = doubts, wordTimes = wordTimes),
                 )
                 newSegments++
             }
 
             suspend fun save(events: List<AsrEvent>) {
                 for (e in events) {
-                    if (e is AsrEvent.Final) saveSentence(baseMs + e.startMs, baseMs + e.endMs, e.text, e.doubts)
+                    if (e is AsrEvent.Final) saveSentence(baseMs + e.startMs, baseMs + e.endMs, e.text, e.doubts, e.wordTimes)
                 }
             }
 
@@ -339,7 +339,7 @@ class ImportService : Service() {
                         val text = HallucinationFilter.clean(piece.text)
                         if (text.isBlank()) continue
                         for (sentence in merger.add(text, startMs, endMs, piece.sure)) {
-                            saveSentence(sentence.startMs, sentence.endMs, sentence.text, sentence.doubts)
+                            saveSentence(sentence.startMs, sentence.endMs, sentence.text, sentence.doubts, sentence.wordTimes)
                         }
                     }
                 }
@@ -546,7 +546,7 @@ class ImportService : Service() {
                     tiny?.fileFinish()
                     drainTiny()
                     // Kalimat terakhir yang belum bertanda akhir tetap disimpan.
-                    merger.flush()?.let { saveSentence(it.startMs, it.endMs, it.text, it.doubts) }
+                    merger.flush()?.let { saveSentence(it.startMs, it.endMs, it.text, it.doubts, it.wordTimes) }
                     processedPos = fedPos
                 } else {
                     save(engine!!.finish())

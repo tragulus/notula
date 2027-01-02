@@ -1,6 +1,7 @@
 package id.tragulus.kerani.refine
 
 import id.tragulus.kerani.asr.Doubts
+import id.tragulus.kerani.asr.WordTimes
 import id.tragulus.kerani.asr.HallucinationFilter
 
 /**
@@ -168,7 +169,7 @@ object TinyRefinePlan {
 }
 
 /** Satu kalimat hasil penggabungan potongan mentah file pass TinyASR. */
-data class TinySentence(val startMs: Long, val endMs: Long, val text: String, val doubts: String = "")
+data class TinySentence(val startMs: Long, val endMs: Long, val text: String, val doubts: String = "", val wordTimes: String = "")
 
 /**
  * Penggabung potongan mentah file pass TinyASR menjadi kalimat.
@@ -197,6 +198,7 @@ class TinySentenceMerger(
     private var endMs = 0L
     private val text = StringBuilder()
     private val words = ArrayList<Pair<String, Float>>()
+    private val starts = ArrayList<Long>()
 
     val pending: Boolean get() = text.isNotEmpty()
 
@@ -208,11 +210,10 @@ class TinySentenceMerger(
         if (pending && (pieceStartMs - endMs >= gapMs || pieceEndMs - startMs > maxMs)) {
             flush()?.let { done += it }
         }
-        if (!pending) {
-            startMs = pieceStartMs
-        } else if (piece.first() !in ",.!?;:%)]}") {
-            text.append(' ')
-        }
+        // Tanda baca lepas menempel ke kata sebelumnya, jadi bukan kata baru.
+        val glued = pending && piece.first() in ",.!?;:%)]}"
+        if (!pending) startMs = pieceStartMs else if (!glued) text.append(' ')
+        repeat(WordTimes.words(piece).size - if (glued) 1 else 0) { starts += pieceStartMs }
         text.append(piece)
         words += piece to sure
         endMs = maxOf(endMs, pieceEndMs)
@@ -223,8 +224,9 @@ class TinySentenceMerger(
     /** Keluarkan kalimat yang sedang digabung, atau null bila tidak ada atau hanya karangan mesin. */
     fun flush(): TinySentence? {
         if (!pending) return null
-        val sentence = TinySentence(startMs, endMs, text.toString(), Doubts.of(words))
+        val sentence = TinySentence(startMs, endMs, text.toString(), Doubts.of(words), WordTimes.encode(starts, startMs))
         words.clear()
+        starts.clear()
         text.setLength(0)
         startMs = 0
         endMs = 0
