@@ -8,7 +8,7 @@
     <string name="about_name_title">Where the name comes from</string>
     <string name="about_name_body">Kerani is the Indonesian word for an office clerk or scribe, someone who takes notes, types and handles letters. It came into Indonesian from Malay, is related to Hindi karānī, and goes back to Sanskrit karaṇa. This app is a kerani for your meetings: it listens, then writes it down.</string>
     <string name="about_privacy_title">Privacy</string>
-    <string name="about_privacy_body">Audio and transcripts are processed and stored on this phone. No account, ads, or trackers. The internet is only used to download speech models once, and data leaves the app only when you choose Send to AI.</string>
+    <string name="about_privacy_body">Audio and transcripts are processed and stored on this phone. No account, ads, or trackers. The internet is used to download models, and to check for updates when you ask. Data leaves the phone only when you send or share it, or over Wi-Fi to a computer you have paired.</string>
     <string name="about_maker_title">Maker and license</string>
     <string name="about_maker_body">Kerani is made and developed by Tragulus Workshop.\nKerani (formerly Notula) is a fork of Trifer Noter by Nousfercorp, with a design and extra features developed separately.\nCopyright © 2026 Nousfercorp. Open source under the Apache License 2.0: you may use, study, change, and share it under its terms.</string>
     <string name="about_show_app_license">Read the app license</string>
@@ -33,7 +33,7 @@
     <string name="spec_storage_k">Storage</string>
     <string name="spec_storage_v">±51 MB app, ±107 MB language and speaker models, plus recordings. Refine model ±820 MB if used</string>
     <string name="spec_perm_k">Permissions</string>
-    <string name="spec_perm_v">Microphone, notifications, and internet (only to download models)</string>
+    <string name="spec_perm_v">Microphone, notifications, and internet. Location, camera, and installing updates are only requested when you use those features</string>
     <string name="spec_tested_k">Tested on</string>
     <string name="spec_tested_v">Samsung Galaxy S23 Ultra (SM-S918B). Other devices not tested yet</string>
     <string name="about_credits_title">Credits and licenses</string>
@@ -262,7 +262,7 @@
     <string name="settings_section_privacy">Privacy</string>
     <string name="settings_consent">Remind me to ask for consent</string>
     <string name="settings_consent_sub">A short reminder before recording other people</string>
-    <string name="settings_privacy_note">Audio, transcripts, and the glossary are stored and processed on this phone. The internet is only for downloading models, checking for updates when you ask, and when you share a file yourself.</string>
+    <string name="settings_privacy_note">Audio, transcripts, and the glossary are stored and processed on this phone. The internet is only for downloading models, checking for updates when you ask, and when you share a file yourself. A computer you pair receives copies over Wi-Fi.</string>
     <string name="settings_app_permissions">App permissions</string>
     <string name="settings_app_permissions_sub">Microphone and notifications, in Android settings</string>
     <string name="settings_update">Check for Updates</string>

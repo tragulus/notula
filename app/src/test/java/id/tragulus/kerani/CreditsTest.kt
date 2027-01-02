@@ -23,6 +23,7 @@ class CreditsTest {
         for (c in Credits.ALL) {
             val text = raw(c.licenseRaw).readText()
             if (c.license.startsWith("MIT")) assertTrue("${c.name}: bukan teks MIT", text.contains("MIT License") && text.contains("Copyright"))
+            if (c.license.startsWith("Creative")) assertTrue("${c.name}: bukan teks CC BY", text.startsWith("Attribution 4.0 International"))
             if (c.license.startsWith("Apache")) assertTrue("${c.name}: bukan teks Apache", text.contains("Apache License") && text.contains("Version 2.0"))
         }
     }
@@ -43,7 +44,8 @@ class CreditsTest {
     @Test fun `nama kredit unik dan komponen utama tercantum`() {
         val names = Credits.ALL.map { it.name }
         assertEquals(names.size, names.toSet().size)
-        for (must in listOf("sherpa-onnx", "whisper.cpp", "ONNX Runtime", "PengChengStarling", "Whisper")) {
+        for (must in listOf("sherpa-onnx", "whisper.cpp", "ONNX Runtime", "PengChengStarling", "Whisper",
+            "TinyASR", "Silero VAD", "pyannote segmentation 3.0", "WeSpeaker CAM++ (VoxCeleb)")) {
             assertTrue("kredit $must hilang", must in names)
         }
     }
