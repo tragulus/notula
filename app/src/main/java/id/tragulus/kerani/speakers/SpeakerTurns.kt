@@ -101,6 +101,18 @@ object SpeakerTurns {
             val wa = words(a)
             val wb = words(b)
             if (wa.isEmpty() || wb.isEmpty() || endsSentence(wa.last().first)) continue
+            // Mesin biasanya memulai segmen baru di tiap kalimat, jadi sisa kalimatnya sering satu potongan utuh:
+            // cukup ganti pembicaranya. Potongan yang berdiri sendiri di antara orang lain bisa jawaban sungguhan.
+            val inA = (1 until wa.size).any { endsSentence(wa[it - 1].first) }
+            val inB = (1 until wb.size).any { endsSentence(wb[it - 1].first) }
+            if (wa.size <= SNAP_WORDS && !inA && i > 0 && who[i - 1] == who[i] && endsSentence(segs[i - 1].text.trim())) {
+                who[i] = who[i + 1]
+                continue
+            }
+            if (wb.size <= SNAP_WORDS && !inB && endsSentence(wb.last().first) && who.getOrNull(i + 2) == who[i + 1]) {
+                who[i + 1] = who[i]
+                continue
+            }
             val ta = WordTimes.of(a.text, a.wordTimes)?.map { a.startMs + it } ?: continue
             val tb = WordTimes.of(b.text, b.wordTimes)?.map { b.startMs + it } ?: continue
             val back = (1..SNAP_WORDS).firstOrNull { it < wa.size && endsSentence(wa[wa.size - it - 1].first) }

@@ -269,7 +269,7 @@ class SpeakerService : Service() {
             val raw = tidied.map { it.first.id to it.second }
             val moved = pieces.zip(tidied).count { (a, b) -> a.first.text != b.first.text }
             val relabeled = pieces.zip(tidied).count { (a, b) -> a.second != b.second }
-            ProcessLog.log("pembicara", "id=$id ${res.summary}; ${cut.size} dari ${stored.size} segmen dipotong di pergantian suara, $moved digeser ke akhir kalimat, $relabeled sisipan dilebur")
+            ProcessLog.log("pembicara", "id=$id ${res.summary}; ${cut.size} dari ${stored.size} segmen dipotong di pergantian suara, $moved digeser ke akhir kalimat, $relabeled potongan ganti pembicara")
             val used = segs.zip(raw).filter { (s, r) -> r.second != null && s.text.isNotBlank() }
                 .sortedBy { it.first.startMs }.map { it.second.second!! }.distinct()
             val renum = used.withIndex().associate { (i, old) -> old to i }

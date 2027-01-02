@@ -111,6 +111,20 @@ class SpeakerTurnsTest {
     }
 
     @Test
+    fun sentenceScrapThatIsAWholePieceChangesSpeaker() {
+        fun labels(vararg t: Pair<String, Int>): List<Int?> {
+            var at = 0L
+            return SpeakerTurns.tidy(t.mapIndexed { i, (x, w) -> said(i + 1L, at, x).also { at = it.endMs } to w }).map { it.second }
+        }
+        // Awal kalimat orang ketiga tertinggal di penanya, lalu akhir kalimat penanya terbawa ke yang menjawab.
+        assertEquals(listOf(2, 3, 3), labels("model langsung?" to 2, "Kalau buah-buahan sayur-sayuran" to 2, "sama ada di bawah juga" to 3))
+        assertEquals(listOf(3, 3, 2), labels("untuk apa beda lagi itu" to 3, "lagi ya?" to 2, "Beda lagi, tapi yang tadi" to 2))
+        // Jawaban pendek di antara orang lain tetap milik yang menjawab.
+        assertEquals(listOf(2, 3, 2), labels("yang tadi sudah" to 2, "Belum ya." to 3, "Terus kalau yang lain" to 2))
+        assertEquals(listOf(3, 2, 3), labels("Mungkin belum, Pak." to 3, "belum ya" to 2, "karena memang di Bogor" to 3))
+    }
+
+    @Test
     fun shortAsideInsideASentenceJoinsItButRealRepliesStay() {
         fun labels(vararg t: String): List<Int?> {
             var at = 0L
