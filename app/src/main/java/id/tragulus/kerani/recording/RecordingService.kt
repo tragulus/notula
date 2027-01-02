@@ -1,5 +1,6 @@
 package id.tragulus.kerani.recording
 
+import id.tragulus.kerani.asr.RecordingLanguage
 import id.tragulus.kerani.util.WorkPower
 import id.tragulus.kerani.util.ProcessLog
 import id.tragulus.kerani.speakers.SpeakerFollower
@@ -188,6 +189,8 @@ class RecordingService : Service() {
                     tinyAutoStores = if (auto) TinyCatalog.autoCandidates
                         .map { container.tinyModelStore(it) } else null,
                     tinyLidStore = if (auto) container.tinyLidStore else null,
+                    sherpaInstalled = store.isInstalled(),
+                    onLanguage = { RecordingLanguage.save(this, recordingId, it) },
                 ).also { live ->
                     live.start()
                     // Pembicara dikenali sambil merekam, dan mengalah bila teks langsung tertinggal.
@@ -304,6 +307,7 @@ class RecordingService : Service() {
             val id = recordingId
             val live = transcriber
             var needContinue = false
+            var needTidy = false
             if (live != null && id > 0) {
                 // Selesaikan sisa teks yang masih diproses sebelum menutup catatan.
                 RecordingController.update { it.copy(phase = Phase.FINALIZING, livePartial = "") }
@@ -315,12 +319,15 @@ class RecordingService : Service() {
                 val complete = live.finish()
                 transcriber = null
                 // Penanda sumber yang sama dengan impor, supaya kartu Rapikan tahu transkrip ini sudah dari TinyASR.
+                liveIsTiny = live.usedTiny
                 if (liveIsTiny && db.segmentDao().getAll(id).isNotEmpty()) {
                     getSharedPreferences(RefineService.SOURCE_PREFS, MODE_PRIVATE).edit()
                         .putString(id.toString(), RefineService.ENGINE_TINYASR).apply()
                 }
                 // 0.3.4: tidak dilanjutkan bila pengguna memilih Buang.
                 needContinue = !complete && duration > 0 && !db.trashDao().contains(id)
+                needTidy = complete && liveIsTiny && live.fellBehind
+                if (!needContinue) RecordingLanguage.clear(this@RecordingService, id)
             }
             if (id > 0) {
                 db.recordingDao().getById(id)?.let { rec ->
@@ -341,7 +348,15 @@ class RecordingService : Service() {
                 }
             } else if (live != null && id > 0 && !db.trashDao().contains(id) && db.segmentDao().getAll(id).isNotEmpty()) {
                 // Bila transkrip masih dilanjutkan, ImportService yang menempelkan nama sesudahnya.
-                SpeakerFollower.finishLabels(this@RecordingService, id)
+                if (needTidy) {
+                    // Teks langsung sempat tertinggal dan bisa menggumpal: ditulis ulang dari audio, lalu dilabeli.
+                    ProcessLog.log("rekam", "id=$id teks sempat tertinggal, dirapikan otomatis dengan TinyASR")
+                    runCatching {
+                        RefineService.enqueue(this@RecordingService, id, engine = RefineService.ENGINE_TINYASR)
+                    }.onFailure { ProcessLog.log("rekam", "id=$id perapian ditunda sampai aplikasi dibuka: ${it.message}") }
+                } else {
+                    SpeakerFollower.finishLabels(this@RecordingService, id)
+                }
             }
             tickerJob?.cancelAndJoin()
             tickerJob = null

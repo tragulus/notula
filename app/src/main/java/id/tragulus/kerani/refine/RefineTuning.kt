@@ -1,5 +1,8 @@
 package id.tragulus.kerani.refine
 
+import id.tragulus.kerani.asr.Doubts
+import id.tragulus.kerani.asr.HallucinationFilter
+
 /**
  * Notula 0.2.14: jumlah utas Whisper dipilih dengan mengukur di HP itu sendiri, bukan ditebak.
  *
@@ -165,7 +168,7 @@ object TinyRefinePlan {
 }
 
 /** Satu kalimat hasil penggabungan potongan mentah file pass TinyASR. */
-data class TinySentence(val startMs: Long, val endMs: Long, val text: String)
+data class TinySentence(val startMs: Long, val endMs: Long, val text: String, val doubts: String = "")
 
 /**
  * Penggabung potongan mentah file pass TinyASR menjadi kalimat.
@@ -193,16 +196,17 @@ class TinySentenceMerger(
     private var startMs = 0L
     private var endMs = 0L
     private val text = StringBuilder()
+    private val words = ArrayList<Pair<String, Float>>()
 
     val pending: Boolean get() = text.isNotEmpty()
 
     /** Umpankan satu potongan mentah; mengembalikan kalimat yang selesai karenanya (0..2). */
-    fun add(pieceText: String, pieceStartMs: Long, pieceEndMs: Long): List<TinySentence> {
+    fun add(pieceText: String, pieceStartMs: Long, pieceEndMs: Long, sure: Float = 1f): List<TinySentence> {
         val piece = pieceText.trim()
         if (piece.isEmpty()) return emptyList()
         val done = ArrayList<TinySentence>(2)
         if (pending && (pieceStartMs - endMs >= gapMs || pieceEndMs - startMs > maxMs)) {
-            done += flush()!!
+            flush()?.let { done += it }
         }
         if (!pending) {
             startMs = pieceStartMs
@@ -210,19 +214,22 @@ class TinySentenceMerger(
             text.append(' ')
         }
         text.append(piece)
+        words += piece to sure
         endMs = maxOf(endMs, pieceEndMs)
-        if (endsSentence(piece)) done += flush()!!
+        if (endsSentence(piece)) flush()?.let { done += it }
         return done
     }
 
-    /** Keluarkan kalimat yang sedang digabung, atau null bila tidak ada. */
+    /** Keluarkan kalimat yang sedang digabung, atau null bila tidak ada atau hanya karangan mesin. */
     fun flush(): TinySentence? {
         if (!pending) return null
-        val sentence = TinySentence(startMs, endMs, text.toString())
+        val sentence = TinySentence(startMs, endMs, text.toString(), Doubts.of(words))
+        words.clear()
         text.setLength(0)
         startMs = 0
         endMs = 0
-        return sentence
+        // Potongannya per kata, jadi frasa karangan baru bisa dikenali sesudah kalimatnya utuh.
+        return sentence.takeUnless { HallucinationFilter.isVideoClosing(it.text) }
     }
 
     private fun endsSentence(piece: String): Boolean {

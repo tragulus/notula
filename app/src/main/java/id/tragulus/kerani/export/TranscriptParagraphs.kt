@@ -1,5 +1,6 @@
 package id.tragulus.kerani.export
 
+import id.tragulus.kerani.asr.Doubts
 import id.tragulus.kerani.data.db.Segment
 
 /** Beberapa segmen berurutan dari satu pembicara, ditampilkan dan diekspor sebagai satu paragraf. */
@@ -11,10 +12,23 @@ class TranscriptParagraph(val parts: List<Segment>) {
         endMs = parts.maxOf { it.endMs },
         text = texts.joinToString(" "),
         edited = parts.any { it.edited },
+        doubts = "",
     )
 
     /** Posisi huruf awal tiap bagian di [merged].text. */
     val offsets: List<Int> = texts.runningFold(0) { at, t -> at + t.length + 1 }.dropLast(1)
+
+    /** Kata meragukan dengan letaknya di [merged].text; [part] segmen asalnya. */
+    class Doubt(val part: Segment, val start: Int, val end: Int)
+
+    val doubts: List<Doubt> = parts.flatMapIndexed { i, s ->
+        Doubts.marks(texts[i], s.doubts).map { Doubt(s, offsets[i] + it.start, offsets[i] + it.end) }
+    }
+
+    /** Daftar baru untuk [Doubt.part] sesudah pengguna menyatakan [d] sudah benar. */
+    fun confirm(d: Doubt): String = offsets[parts.indexOf(d.part)].let { at ->
+        Doubts.confirm(d.part.text.trim(), d.part.doubts, d.start - at, d.end - at)
+    }
 
     /** Bagian yang memuat huruf ke-[offset]; dipakai supaya ketukan memutar dari kalimat yang diketuk. */
     fun partAt(offset: Int): Segment = parts[offsets.indexOfLast { it <= offset }.coerceAtLeast(0)]

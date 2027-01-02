@@ -96,10 +96,21 @@ object PendingJobs {
         checkpoint(context, id, kind).takeIf { it.exists() }?.let { runCatching { it.readBytes() }.getOrNull() }
 
     /** Impor: berkas sumber yang belum selesai didekode ke WAV (izin bacanya disimpan permanen saat dipilih). */
+    /** null: dekode selesai; salinan kiriman dari aplikasi lain ikut dihapus. */
     fun setImportSource(context: Context, id: Long, uri: String?) {
+        if (uri == null) importSource(context, id)?.let { SharedImport.forget(context, it) }
         val e = context.getSharedPreferences(SOURCE_PREFS, Context.MODE_PRIVATE).edit()
         if (uri == null) e.remove(id.toString()) else e.putString(id.toString(), uri)
         e.commit()
+    }
+
+    /** Lupakan sumber impor yang rekamannya sudah dihapus. [existing] dibaca sesudah daftarnya, jadi impor baru aman. */
+    suspend fun sweepImportSources(context: Context, existing: suspend () -> Set<Long>) {
+        val all = context.getSharedPreferences(SOURCE_PREFS, Context.MODE_PRIVATE).all.toMap()
+        val ids = existing()
+        val (kept, gone) = all.entries.partition { it.key.toLongOrNull() in ids }
+        gone.forEach { e -> e.key.toLongOrNull()?.let { setImportSource(context, it, null) } }
+        SharedImport.sweep(context, kept.map { it.value.toString() })
     }
 
     fun importSource(context: Context, id: Long): String? =

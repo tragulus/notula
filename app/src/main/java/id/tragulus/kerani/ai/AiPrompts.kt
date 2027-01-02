@@ -69,8 +69,8 @@ object AiPrompts {
     /**
      * Kerani: tiga lapis aturan tambahan prompt Paket AI (1 Jan 2027), dari bukti rapat anoa/babirusa:
      * istilah lokal salah dengar, label diarization menggabungkan banyak orang, angka/nama pernah salah.
-     * [glossary] entri kamus istilah pengguna (boleh memuat varian salah dengar), [names] nama peserta dari
-     * profil suara dan label pembicara yang sudah diganti nama. Bagian glosarium hilang bila keduanya kosong.
+     * [glossary] entri kamus istilah pengguna (boleh memuat varian salah dengar), [names] nama peserta
+     * rekaman ini, dari label pembicara yang sudah bernama. Bagian glosarium hilang bila keduanya kosong.
      */
     fun guidance(glossary: List<String>, names: List<String>): String = buildString {
         val terms = glossary.map { it.trim() }.filter { it.isNotEmpty() }.distinct()

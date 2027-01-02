@@ -17,7 +17,21 @@ object HallucinationFilter {
         Regex("""\bsari\s*kata\s+(oleh|by)\s+\S+""", RegexOption.IGNORE_CASE),
         Regex("""\bamara\.org\b""", RegexOption.IGNORE_CASE),
     )
+    private val ONLY_THANKS = Regex("""((terima\s+kasih|thank\s+you)[\s.,!]*)+""", RegexOption.IGNORE_CASE)
     private val SPACES = Regex("""\s+""")
+
+    /**
+     * TinyASR: satu kalimat utuh yang isinya hanya frasa penutup video (sering muncul saat musik). Ucapan yang wajar di
+     * rapat seperti "terima kasih sudah mendengarkan" tidak dianggap karangan.
+     */
+    fun isVideoClosing(sentence: String): Boolean =
+        clean(sentence).isEmpty() && !sentence.contains("mendengarkan", true) && !sentence.contains("melihat", true)
+
+    /**
+     * Teks yang isinya hanya "Terima kasih." (boleh berulang). Mesin sering menulisnya saat hening atau bising, tetapi
+     * orang juga mengucapkannya, jadi hanya dibuang bila pengenalan pembicara tidak menemukan suara orang di situ.
+     */
+    fun isOnlyThanks(text: String): Boolean = ONLY_THANKS.matches(text.trim())
 
     /** Mengembalikan teks tanpa frasa halusinasi yang dikenal; kosong bila tidak ada isi tersisa. */
     fun clean(text: String): String {

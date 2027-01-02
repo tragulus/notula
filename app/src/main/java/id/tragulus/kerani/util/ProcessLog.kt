@@ -22,7 +22,7 @@ import java.util.Locale
  * Notula 0.2.12: log proses di perangkat, untuk mencari tahu kenapa Rapikan/Kenali pembicara berhenti saat layar
  * mati. Dicatat: mulai/selesai layanan, wake lock, kemajuan berkala, layar nyala/mati, mode hemat daya, Doze, suhu,
  * memori rendah, dan alasan proses sebelumnya berakhir (Android 11+). Tidak berisi isi transkrip atau audio.
- * Dibagikan pengguna sendiri lewat Pengaturan > Proses > Kirim log.
+ * Dibagikan pengguna sendiri lewat Pengaturan > Latar dan proses > Kirim log.
  */
 object ProcessLog {
     private const val MAX_BYTES = 512 * 1024L

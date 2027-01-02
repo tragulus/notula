@@ -1,5 +1,6 @@
 package id.tragulus.kerani.ai
 
+import id.tragulus.kerani.asr.Doubts
 import id.tragulus.kerani.data.db.Segment
 import id.tragulus.kerani.export.TranscriptParagraphs
 import id.tragulus.kerani.util.formatClock
@@ -53,10 +54,14 @@ object AiExportBuilder {
     ): List<AiPart> {
         val date = DATE_FORMAT.format(Instant.ofEpochMilli(createdAtMs).atZone(zone))
         val duration = formatDurationShort(durationMs)
-        val meta = "Judul: ${title.trim()}\nTanggal: $date\nDurasi: $duration"
+        val about = "Judul: ${title.trim()}\nTanggal: $date\nDurasi: $duration"
         val prompt = promptFor(options.template, options.customPrompt, title.trim(), date, duration)
 
-        val groups = split(usable(segments), options.maxWordsPerPart)
+        // Teks polos (tanpa perintah) tetap bersih; untuk AI, kata yang meragukan ditandai.
+        val clean = usable(segments)
+        val marked = if (prompt.isEmpty()) clean else clean.map { it.copy(text = Doubts.annotate(it.text, it.doubts)) }
+        val meta = if (marked == clean) about else "$about\n${Doubts.AI_NOTE}"
+        val groups = split(marked, options.maxWordsPerPart)
         if (groups.isEmpty()) {
             return listOf(AiPart(1, 1, "$meta\n\n(Tidak ada transkrip.)", 0))
         }

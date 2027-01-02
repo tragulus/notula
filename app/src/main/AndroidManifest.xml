@@ -66,6 +66,32 @@
             </intent-filter>
         </activity>
 
+        <!-- Menerima audio, video, dan berkas .notula yang dibagikan dari aplikasi lain. -->
+        <activity
+            android:name=".importer.ShareActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:label="@string/app_name"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="audio/*" />
+                <data android:mimeType="video/*" />
+                <data android:mimeType="application/ogg" />
+                <data android:mimeType="application/octet-stream" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" />
+                <data android:mimeType="audio/*" />
+                <data android:mimeType="video/*" />
+                <data android:mimeType="application/ogg" />
+            </intent-filter>
+        </activity>
+
         <!-- Notula 0.2.12: layar gelap yang tetap menyala selama proses panjang. -->
         <!-- Notula 0.3.0: pemindai kode QR pasangan komputer mengikuti posisi HP. -->
         <activity

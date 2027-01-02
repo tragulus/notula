@@ -1284,6 +1284,7 @@ private fun SettingsWindow(
                             " This app is a kerani for your meetings: it listens, then writes it down.",
                     ),
                 )
+                Hint(tr("Dibuat oleh Tragulus Workshop.", "Made by Tragulus Workshop."))
                 Hint(
                     tr("Berbasis Trifer Noter (Apache-2.0). Transkripsi: whisper.cpp (MIT)${if (Platform.isMac) " dengan Metal" else " dengan Vulkan atau CPU"}; pembicara: sherpa-onnx (Apache-2.0); " +
                         "catatan rapat: llama.cpp (MIT) atau model Apple di perangkat.", "Based on Trifer Noter (Apache-2.0). Transcription: whisper.cpp (MIT)${if (Platform.isMac) " with Metal" else " with Vulkan or CPU"}; speakers: sherpa-onnx (Apache-2.0); " +

@@ -76,6 +76,8 @@ data class Segment(
     val edited: Boolean = false,
     /** Notula: indeks pembicara hasil diarisasi (0, 1, ...), null bila belum dikenali. */
     val speaker: Int? = null,
+    /** Kata yang mesin kurang yakin; lihat Doubts. Tidak ikut sinkron. */
+    @ColumnInfo(defaultValue = "") val doubts: String = "",
 )
 
 /** Indeks pencarian teks penuh untuk [Segment.text]. */

@@ -5,8 +5,10 @@ import id.tragulus.kerani.importer.JobKind
 import id.tragulus.kerani.util.ProcessLog
 import id.tragulus.kerani.importer.Jobs
 import android.app.Application
+import android.net.ConnectivityManager
 import id.tragulus.kerani.asr.LiveModel
 import id.tragulus.kerani.asr.ModelStore
+import id.tragulus.kerani.asr.StarterModels
 import id.tragulus.kerani.asr.TinyCatalog
 import id.tragulus.kerani.asr.TinyLanguage
 import id.tragulus.kerani.asr.TinyLidStore
@@ -19,6 +21,7 @@ import id.tragulus.kerani.speakers.SpeakerModelStore
 import id.tragulus.kerani.data.db.AppDatabase
 import id.tragulus.kerani.recording.RecordingRecovery
 import id.tragulus.kerani.settings.AppSettings
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -75,6 +78,30 @@ class AppContainer(private val app: Application) {
     /** Notula 0.2.0: kamus, pencarian, catatan rapat, mode lapangan, pembicara. */
     val notula: NotulaRepository by lazy { NotulaRepository(database) }
     val speakerModels: SpeakerModelStore by lazy { SpeakerModelStore(app) }
+
+    /** Model yang ditawarkan pada pemasangan baru. */
+    val starterModels: StarterModels by lazy {
+        fun tiny(language: TinyLanguage) = tinyModelStore(language).let { store ->
+            StarterModels.Part("TinyASR ${language.label}", language.approxDownloadBytes, store::isInstalled) { store.download(it) }
+        }
+        StarterModels(
+            // Di luar cadangan Android: model tidak ikut dicadangkan, jadi tandanya juga tidak.
+            File(app.noBackupFilesDir, "penyiapan"),
+            listOf(
+                tiny(TinyLanguage.INDONESIA),
+                StarterModels.Part("model pembicara", SpeakerModelStore.APPROX_BYTES, speakerModels::isInstalled) { speakerModels.download(it) },
+                tiny(TinyLanguage.INGGRIS),
+            ),
+        ) { ProcessLog.log("app", it) }
+    }
+
+    /** Jaringan berbayar menurut kuota (paket data atau tethering). */
+    fun onMeteredNetwork(): Boolean = app.getSystemService(ConnectivityManager::class.java)?.isActiveNetworkMetered ?: true
+
+    suspend fun openStarterModels() = starterModels.open(
+        fresh = { listOf("models", "recordings").none { d -> File(app.filesDir, d).walkTopDown().any { it.isFile } } },
+        metered = ::onMeteredNetwork,
+    )
 }
 
 class KeraniApp : Application() {

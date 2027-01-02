@@ -169,6 +169,7 @@ enum class DetailTool { REFINE, SPEAKERS, COMPUTER }
 fun DetailToolRow(
     open: DetailTool?,
     onOpen: (DetailTool) -> Unit,
+    refine: Boolean,
     speakers: Boolean,
     computer: Boolean,
     onPhoto: () -> Unit,
@@ -176,7 +177,7 @@ fun DetailToolRow(
     onNote: () -> Unit,
 ) {
     Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        ToolChip(R.drawable.ic_proses, stringResource(R.string.sync_process_refine), open == DetailTool.REFINE) { onOpen(DetailTool.REFINE) }
+        if (refine) ToolChip(R.drawable.ic_proses, stringResource(R.string.sync_process_refine), open == DetailTool.REFINE) { onOpen(DetailTool.REFINE) }
         if (computer) ToolChip(R.drawable.ic_kirim_ke_ai, stringResource(R.string.detail_tool_computer), open == DetailTool.COMPUTER) { onOpen(DetailTool.COMPUTER) }
         if (speakers) ToolChip(R.drawable.ic_rekam, stringResource(R.string.speakers_title), open == DetailTool.SPEAKERS) { onOpen(DetailTool.SPEAKERS) }
         ToolChip(R.drawable.ic_foto, stringResource(R.string.record_tool_photo), onClick = onPhoto)

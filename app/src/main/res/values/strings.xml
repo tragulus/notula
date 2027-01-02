@@ -9,7 +9,7 @@
     <string name="about_privacy_title">Privasi</string>
     <string name="about_privacy_body">Audio dan transkrip diproses dan disimpan di HP ini. Tidak ada akun, iklan, atau pelacak. Internet hanya dipakai untuk mengunduh model suara sekali, dan data keluar dari aplikasi hanya saat kamu sendiri memilih Kirim ke AI.</string>
     <string name="about_maker_title">Pembuat dan lisensi</string>
-    <string name="about_maker_body">Kerani (dulu bernama Notula) adalah fork dari Trifer Noter buatan Nousfercorp, dengan tampilan dan fitur tambahan yang dikembangkan terpisah.\nHak cipta © 2026 Nousfercorp. Sumber terbuka di bawah Apache License 2.0: boleh dipakai, dipelajari, diubah, dan disebarkan sesuai lisensinya.</string>
+    <string name="about_maker_body">Kerani dibuat dan dikembangkan oleh Tragulus Workshop.\nKerani (dulu bernama Notula) adalah fork dari Trifer Noter buatan Nousfercorp, dengan tampilan dan fitur tambahan yang dikembangkan terpisah.\nHak cipta © 2026 Nousfercorp. Sumber terbuka di bawah Apache License 2.0: boleh dipakai, dipelajari, diubah, dan disebarkan sesuai lisensinya.</string>
     <string name="about_show_app_license">Baca lisensi aplikasi</string>
     <string name="about_hide_app_license">Sembunyikan lisensi aplikasi</string>
     <string name="about_spec_title">Spesifikasi</string>
@@ -18,19 +18,19 @@
     <string name="spec_cpu_k">Prosesor</string>
     <string name="spec_cpu_v">ARM 64-bit (arm64-v8a)</string>
     <string name="spec_lang_k">Bahasa</string>
-    <string name="spec_lang_v">Transkripsi bahasa Indonesia; antarmuka Indonesia atau Inggris</string>
+    <string name="spec_lang_v">Transkripsi Indonesia, Inggris, dan Melayu; antarmuka Indonesia atau Inggris</string>
     <string name="spec_limit_k">Batas rekam</string>
     <string name="spec_limit_v">3 jam per rekaman</string>
     <string name="spec_audio_k">Format audio</string>
     <string name="spec_audio_v">WAV 16 kHz mono, ±115 MB per jam</string>
     <string name="spec_live_k">Transkripsi live</string>
-    <string name="spec_live_v">Di perangkat, tanpa internet. Model ±340 MB diunduh sekali</string>
+    <string name="spec_live_v">Di perangkat, tanpa internet. Model TinyASR ±35 MB per bahasa, diunduh sekali</string>
     <string name="spec_refine_k">Rapikan</string>
-    <string name="spec_refine_v">Model Whisper ±820 MB diunduh sekali. Hanya tersedia di HP dengan CPU yang mendukung</string>
+    <string name="spec_refine_v">Opsional, dinyalakan di Pengaturan. Model Whisper ±820 MB diunduh sekali; hanya di HP dengan CPU yang mendukung</string>
     <string name="spec_ram_k">Memori (RAM)</string>
-    <string name="spec_ram_v">Perkiraan ±1,2 GB untuk live, tambahan ±850 MB saat Rapikan. HP 4 GB atau kurang bisa tidak stabil</string>
+    <string name="spec_ram_v">Rapikan dengan Whisper butuh tambahan ±850 MB. HP 4 GB atau kurang bisa tidak stabil</string>
     <string name="spec_storage_k">Ruang simpan</string>
-    <string name="spec_storage_v">±51 MB aplikasi, ±340 MB model live, ±820 MB model Rapikan, ditambah rekaman</string>
+    <string name="spec_storage_v">±51 MB aplikasi, ±107 MB model bahasa dan pembicara, ditambah rekaman. Model Rapikan ±820 MB bila dipakai</string>
     <string name="spec_perm_k">Izin</string>
     <string name="spec_perm_v">Mikrofon, notifikasi, dan internet (hanya untuk mengunduh model)</string>
     <string name="spec_tested_k">Diuji pada</string>
@@ -63,6 +63,16 @@
     <string name="home_open_settings">Pengaturan</string>
 
     <!-- Model & transkrip live -->
+    <string name="starter_title">Menyiapkan Kerani</string>
+    <string name="starter_body">Mengunduh model bahasa Indonesia, Inggris, dan pengenal pembicara. Cukup sekali, sesudahnya bekerja tanpa internet.</string>
+    <string name="starter_progress">%1$d dari %2$d MB</string>
+    <string name="starter_failed">Unduhan terputus. Periksa internet, lalu coba lagi. Yang sudah terunduh tidak diulang.</string>
+    <string name="starter_waiting">Model bahasa Indonesia, Inggris, dan pengenal pembicara belum diunduh (±107 MB). Sebaiknya pakai Wi-Fi.</string>
+    <string name="starter_ask_title">Siapkan Kerani</string>
+    <string name="starter_ask_body">Supaya bisa dipakai, Kerani perlu mengunduh ±%1$d MB, cukup sekali:\n\n• Bahasa Indonesia ±34 MB\n• Bahasa Inggris ±36 MB\n• Pengenal pembicara ±35 MB\n\nSesudah itu transkrip bekerja tanpa internet.</string>
+    <string name="starter_ask_metered">HP kamu sedang memakai paket data. Kalau ingin hemat kuota, pilih Nanti dan lanjutkan saat ada Wi-Fi.</string>
+    <string name="starter_ask_wifi">HP kamu sedang memakai Wi-Fi, jadi paket data tidak terpakai.</string>
+    <string name="starter_ask_yes">Lanjutkan</string>
     <string name="model_banner_title">Pasang model tambahan Sherpa</string>
     <string name="model_banner_body">Sherpa mesin live tambahan opsional (±340 MB, butuh internet), diunduh karena kamu memilihnya. Mesin bawaan TinyASR tidak membutuhkannya.</string>
     <string name="model_download">Unduh model Sherpa</string>
@@ -79,7 +89,7 @@
 
     <!-- Impor audio -->
     <string name="import_action">Impor audio</string>
-    <string name="import_need_model">Impor memakai model tambahan Sherpa (±340 MB). Unduh di Pengaturan → Model suara, lalu impor audio.</string>
+    <string name="import_need_model">Impor memakai model tambahan Sherpa (±340 MB). Unduh di Pengaturan → Model dan ruang simpan, lalu impor audio.</string>
     <string name="import_default_title">Audio impor</string>
     <string name="import_channel_name">Impor audio</string>
     <string name="import_notif_title">Mentranskrip audio</string>
@@ -89,6 +99,9 @@
     <string name="import_progress_decoding">Mendekode &amp; mentranskrip… %1$d%%</string>
     <string name="import_notula_done">Berkas .notula dibuka.</string>
     <string name="import_notula_failed">Berkas .notula tidak bisa dibuka: %1$s</string>
+    <string name="share_unsupported">Kerani hanya menerima audio, video, dan berkas .notula.</string>
+    <string name="share_unreadable">berkas tidak bisa dibaca</string>
+    <string name="share_failed">Berkas kiriman tidak bisa diimpor: %1$s</string>
     <string name="import_started">Impor dimulai. Transkrip muncul bertahap di catatan.</string>
     <string name="import_no_speech">Tidak ada ucapan yang terdeteksi pada audio ini.</string>
     <string name="import_error_no_model">Model transkripsi belum terpasang.</string>
@@ -100,7 +113,7 @@
     <!-- Rapikan (Whisper) -->
     <string name="refine_title">Rapikan transkrip</string>
     <string name="refine_row_time">±%1$s</string>
-    <string name="refine_row_medium">Disarankan untuk hasil akhir</string>
+    <string name="refine_row_medium">Hasil bisa berbeda, belum tentu lebih baik</string>
     <string name="refine_row_turbo">Lebih akurat, HP lebih panas</string>
     <string name="refine_row_tinyasr">Hasil cepat untuk dibaca dulu</string>
     <string name="refine_row_tinyasr_used">Sudah dipakai untuk transkrip ini</string>
@@ -226,10 +239,12 @@
     <string name="battery_body">HP ini bisa menghentikan transkrip saat layar terkunci untuk menghemat baterai. Pilih Izinkan, lalu setujui di layar berikutnya.</string>
     <string name="battery_allow">Izinkan</string>
     <string name="battery_later">Nanti</string>
-    <string name="settings_section_background">Perekaman di latar</string>
+    <string name="settings_section_background">Latar dan proses</string>
     <string name="settings_battery">Jalan saat layar terkunci</string>
     <string name="settings_battery_on">Sudah diizinkan. Rekaman dan transkrip tetap jalan saat layar terkunci.</string>
     <string name="settings_battery_off">Belum diizinkan. Transkrip bisa berhenti saat layar terkunci.</string>
+    <string name="settings_summary_battery_off">Baterai belum diizinkan</string>
+    <string name="settings_summary_jobs">%1$d proses berjalan</string>
     <string name="settings_battery_button">Izinkan</string>
     <string name="settings_battery_oem">Pengaturan baterai HP</string>
     <string name="settings_battery_oem_sub">Di HP Honor atau Huawei: Setelan › Aplikasi › Peluncuran aplikasi › Kerani, matikan Kelola otomatis, lalu nyalakan Mulai otomatis, Mulai sekunder, dan Jalankan di latar. Di OPPO, realme, vivo atau Xiaomi: Baterai › Tanpa batasan dan Mulai otomatis. Lalu kunci Kerani di daftar aplikasi terbaru.</string>
@@ -248,7 +263,7 @@
     <string name="settings_theme_system">Ikuti sistem</string>
     <string name="settings_theme_light">Terang</string>
     <string name="settings_theme_dark">Gelap</string>
-    <string name="settings_section_models">Model suara</string>
+    <string name="settings_section_models">Model dan ruang simpan</string>
     <string name="settings_model_live">Sherpa (tambahan)</string>
     <string name="settings_model_whisper">Rapikan: Whisper medium</string>
     <string name="settings_model_installed">terpasang</string>
@@ -261,7 +276,6 @@
     <string name="settings_cancel">Batal</string>
     <string name="settings_delete_model_title">Hapus %1$s?</string>
     <string name="settings_delete_model_body">Model akan dihapus dari HP ini untuk mengosongkan ruang. Kamu bisa mengunduhnya lagi kapan saja.</string>
-    <string name="settings_section_storage">Ruang simpan</string>
     <string name="settings_storage_recordings">Rekaman (%1$d)</string>
     <string name="settings_storage_models">Model suara</string>
     <string name="settings_storage_free">Sisa ruang di HP</string>
@@ -271,7 +285,6 @@
     <string name="settings_privacy_note">Audio, transkrip, dan kamus disimpan dan diproses di HP ini. Internet hanya untuk mengunduh model, memeriksa pembaruan saat kamu memintanya, dan saat kamu sendiri membagikan berkas.</string>
     <string name="settings_app_permissions">Izin aplikasi</string>
     <string name="settings_app_permissions_sub">Mikrofon dan notifikasi, di pengaturan Android</string>
-    <string name="settings_section_update">Pembaruan</string>
     <string name="settings_update">Cek Pembaruan</string>
     <string name="settings_update_sub">Versi terpasang %1$s · periksa rilis terbaru di GitHub</string>
     <string name="settings_update_check">Cek</string>
@@ -287,9 +300,9 @@
     <string name="settings_update_no_apk">Rilis %1$s tidak menyertakan berkas APK, jadi belum bisa dipasang dari aplikasi.</string>
     <string name="settings_update_failed">Gagal memeriksa pembaruan: %1$s</string>
     <string name="settings_update_download_failed">Unduhan terputus: %1$s. Ketuk Unduh &amp; Pasang untuk melanjutkan.</string>
-    <string name="settings_section_about">Tentang</string>
+    <string name="settings_section_about">Tentang dan pembaruan</string>
     <string name="settings_about">Tentang dan lisensi</string>
-    <string name="settings_about_sub">Kerani %1$s · fork Trifer Noter (Apache-2.0)</string>
+    <string name="settings_about_sub">Kerani %1$s · Tragulus Workshop</string>
     <string name="consent_title">Sudah minta izin?</string>
     <string name="consent_body">Pastikan orang yang akan direkam sudah setuju sebelum mulai.</string>
     <string name="consent_start">Mulai rekam</string>
@@ -348,6 +361,19 @@
     <string name="glossary_delete_title">Hapus \"%1$s\"?</string>
     <string name="glossary_apply_all">Terapkan ke semua transkrip lama</string>
     <string name="glossary_applied">%1$d baris transkrip dibetulkan</string>
+    <string name="doubt_count">Perlu dicek: %1$d kata</string>
+    <string name="doubt_position">Perlu dicek %1$d dari %2$d</string>
+    <string name="doubt_prev">Kata meragukan sebelumnya</string>
+    <string name="doubt_next">Kata meragukan berikutnya</string>
+    <string name="doubt_close">Tutup baris perlu dicek</string>
+    <string name="doubt_title">Mesin kurang yakin</string>
+    <string name="doubt_body">Terdengar sebagai \"%1$s\". Dengarkan, lalu betulkan bila salah.</string>
+    <string name="doubt_field">Seharusnya</string>
+    <string name="doubt_remember">Ingat di kamus istilah</string>
+    <string name="doubt_listen">Dengarkan</string>
+    <string name="doubt_correct">Sudah benar</string>
+    <string name="settings_refine_toggle">Rapikan dengan model lain</string>
+    <string name="settings_refine_toggle_sub">Menampilkan tombol Rapikan di rekaman. Hasil Whisper belum tentu lebih tepat daripada TinyASR, prosesnya lama, dan modelnya ±820 MB ke atas.</string>
     <string name="glossary_offer_title">Simpan ke kamus?</string>
     <string name="glossary_offer_body">Betulkan \"%1$s\" menjadi \"%2$s\" otomatis di transkrip berikutnya?</string>
     <string name="glossary_offer_yes">Simpan</string>
@@ -387,7 +413,7 @@
     <string name="profiles_delete_title">Hapus profil %1$s?</string>
     <string name="profiles_delete_body">Nama di rekaman lama tetap ada.</string>
 
-    <string name="settings_section_tools">Alat</string>
+    <string name="settings_section_tools">Kamus dan suara</string>
     <string name="settings_glossary_sub">Betulkan istilah dan nama otomatis</string>
     <string name="settings_profiles_sub">Kelola suara yang dikenali</string>
     <string name="settings_model_speakers">Model pembicara</string>
@@ -398,21 +424,22 @@
     <!-- Notula 0.2.1 -->
     <string name="settings_model_whisper_turbo">Rapikan Paling teliti: Whisper large-v3-turbo</string>
     <string name="settings_refine_model">Model Rapikan</string>
-    <string name="settings_refine_model_sub">Sangat cepat (TinyASR) memberi hasil cepat yang boleh ditimpa Whisper sesudahnya. Cepat (Whisper medium) disarankan untuk hasil akhir. Paling teliti (Whisper large-v3-turbo) lebih akurat, tetapi sekitar 2 kali lebih lama. Unduh model Whisper yang dipilih di bawah. Semua model mengikuti pilihan bahasa di atas; pada Otomatis, Whisper mengenali Indonesia atau Inggris dari beberapa bagian rekaman.</string>
     <string name="settings_refine_medium">Cepat</string>
     <string name="settings_refine_turbo">Paling teliti</string>
     <string name="settings_refine_tinyasr">Sangat cepat</string>
+    <string name="settings_refine_tinyasr_sub">Selesai dalam hitungan detik sampai menit.</string>
+    <string name="settings_refine_medium_sub">Hasilnya bisa berbeda, belum tentu lebih baik. Unduh modelnya di Model dan ruang simpan.</string>
+    <string name="settings_refine_turbo_sub">Lebih akurat daripada medium, tapi sekitar 2 kali lebih lama. Unduh modelnya di Model dan ruang simpan.</string>
     <string name="job_keep_open">Selama proses berjalan dan Kerani terbuka, layar dibiarkan menyala agar HP tidak menghentikannya. Untuk meninggalkan HP, pakai Mode proses (layar gelap). Bila HP tetap menghentikan Kerani, proses dilanjutkan dari titik terakhir saat Kerani dibuka lagi.</string>
     <string name="job_paused_recording">Dijeda selama merekam, dilanjutkan sesudahnya</string>
     <string name="job_waiting_other">Menunggu proses lain selesai</string>
     <string name="refine_tiny_downloading">Mengunduh model TinyASR…</string>
     <string name="refine_error_tiny_model">Model TinyASR tidak bisa disiapkan: %1$s</string>
-    <string name="detail_transcript_source_tinyasr">Transkrip hasil cepat TinyASR — jalankan Rapikan Whisper untuk hasil akhir.</string>
+    <string name="detail_transcript_source_tinyasr">Transkrip oleh TinyASR di HP ini.</string>
     <string name="detail_transcript_source_whisper">Transkrip hasil Rapikan Whisper.</string>
     <!-- Notula 0.2.6 -->
     <string name="job_elapsed">Berjalan %1$d:%2$02d</string>
     <string name="refine_error_stalled">Rapikan dihentikan: satu potongan tidak selesai dalam %1$d menit. Kemajuan disimpan; tekan Rapikan lagi untuk melanjutkan dari titik itu.</string>
-    <string name="settings_section_jobs">Proses</string>
     <string name="settings_stop_jobs">Hentikan semua proses</string>
     <string name="settings_stop_jobs_sub_running">%1$d proses berjalan. Pakai ini bila kartu kemajuan tidak hilang setelah Batal.</string>
     <string name="settings_stop_jobs_sub_idle">Tidak ada proses yang berjalan.</string>
@@ -522,13 +549,11 @@
     <string name="settings_subtitle">Transkripsi, model, dan penyimpanan</string>
     <string name="settings_section_transcription">Transkripsi</string>
     <string name="settings_live_engine">Mesin transkrip live</string>
-    <string name="settings_live_engine_sub">TinyASR mesin utama (bawaan) untuk live dan impor, model bahasa ±30 MB diunduh saat dipilih. Sherpa tambahan opsional ±340 MB, hanya diunduh bila dipilih.</string>
+    <string name="settings_live_engine_sub">TinyASR bawaan (model bahasa ±30 MB), sedangkan Sherpa tambahan opsional ±340 MB yang hanya diunduh bila dipilih.</string>
     <string name="settings_live_engine_tinyasr">TinyASR · bawaan</string>
     <string name="settings_live_engine_sherpa">Sherpa · tambahan</string>
     <string name="settings_tiny_language">Bahasa</string>
     <string name="settings_tiny_auto">Otomatis</string>
-    <string name="settings_tiny_auto_sub">Bahasa dideteksi dari ucapan pertama di awal rekaman, lalu dikunci selama rekaman berjalan.</string>
-    <string name="settings_tiny_manual_sub">Model bahasa baru diunduh dari server saat bahasa itu dipilih, sesudahnya offline.</string>
     <string name="settings_lang_id">Indonesia</string>
     <string name="settings_lang_ms">Melayu</string>
     <string name="settings_lang_en">Inggris</string>
@@ -536,6 +561,6 @@
     <string name="settings_lang_same_package">Terunduh · paket yang sama dengan Indonesia</string>
     <string name="settings_lang_not_downloaded">Belum terunduh · ±%1$s, diunduh saat dipilih</string>
     <string name="settings_lang_downloading">Mengunduh model bahasa terpilih…</string>
+    <string name="settings_lang_auto_sub">Dideteksi di awal rekaman. Perlu paket Indonesia dan Inggris.</string>
     <string name="settings_lang_auto_ready">Paket Indonesia dan Inggris sudah terunduh.</string>
-    <string name="settings_lang_auto_pending">Paket yang belum ada diunduh saat Otomatis dipilih/dipakai.</string>
 </resources>

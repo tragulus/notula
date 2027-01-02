@@ -13,8 +13,8 @@ import java.util.zip.ZipException
  * Tiap entri = satu bahasa yang bisa dipilih; beberapa bahasa boleh berbagi
  * satu paket model (Indonesia dan Melayu sama-sama paket id-ms, folder sama,
  * jadi memilih Melayu sesudah Indonesia tidak mengunduh apa pun lagi).
- * Model bahasa TIDAK diunduh di depan: unduhan baru jalan saat bahasa itu
- * dipilih/dipakai pertama kali (on-demand dari server), sesudahnya offline.
+ * Indonesia dan Inggris ditawarkan pada pemasangan baru ([StarterModels]). Selain itu unduhan jalan saat bahasa
+ * itu dipilih/dipakai pertama kali, sesudahnya offline.
  *
  * Menambah bahasa baru = tambah satu entri di sini (kode bahasa sesuai nama
  * di berkas paketnya, nama tampil Bahasa Indonesia, nama berkas paket .tzf

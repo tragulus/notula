@@ -41,6 +41,18 @@ class AppSettings(context: Context) {
     val refineModel: StateFlow<String> = _refineModel.asStateFlow()
 
     /**
+     * Rapikan ditawarkan atau tidak. Mati dari awal: di rekaman nyata hasil Whisper sering kalah dari TinyASR. Perapian
+     * otomatis TinyASR sesudah teks tertinggal tidak bergantung pada ini.
+     */
+    private val _refineEnabled = MutableStateFlow(prefs.getBoolean(KEY_REFINE_ENABLED, false))
+    val refineEnabled: StateFlow<Boolean> = _refineEnabled.asStateFlow()
+
+    fun setRefineEnabled(on: Boolean) {
+        prefs.edit { putBoolean(KEY_REFINE_ENABLED, on) }
+        _refineEnabled.value = on
+    }
+
+    /**
      * Mesin transkrip live: "tinyasr" bawaan, "sherpa" tambahan opsional.
      * Kunci hanya ditulis saat pengguna memilih di Pengaturan, jadi pilihan
      * Sherpa yang eksplisit tetap dihormati; yang belum pernah memilih
@@ -92,6 +104,7 @@ class AppSettings(context: Context) {
     private companion object {
         const val KEY_THEME = "theme"
         const val KEY_CONSENT = "consent_reminder"
+        const val KEY_REFINE_ENABLED = "refine_enabled"
         const val KEY_REFINE_MODEL = "refine_model"
         const val KEY_LIVE_ENGINE = "live_engine"
         const val KEY_TINY_LANGUAGE = "tiny_language"

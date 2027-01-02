@@ -59,6 +59,23 @@ class DetailViewModel(
             ?.let { (wrong, right) -> _suggestion.value = GlossarySuggestion(wrong, right) }
     }
 
+    /** Betulkan kata meragukan [d]; [remember] memasukkannya ke kamus istilah tanpa bertanya lagi. */
+    fun fixDoubt(paragraph: TranscriptParagraph, d: TranscriptParagraph.Doubt, text: String, remember: Boolean) {
+        val old = paragraph.merged.text
+        val fixed = text.trim()
+        val heard = old.substring(d.start, d.end)
+        if (fixed.isEmpty() || fixed == heard) return confirmDoubt(paragraph, d)
+        val (parts, changed) = paragraph.change(old.replaceRange(d.start, d.end, fixed)) ?: return
+        viewModelScope.launch {
+            repo.editParagraph(parts, changed)
+            if (remember) notula.addCorrection(heard, fixed)
+        }
+    }
+
+    fun confirmDoubt(paragraph: TranscriptParagraph, d: TranscriptParagraph.Doubt) {
+        viewModelScope.launch { repo.setDoubts(d.part.id, paragraph.confirm(d)) }
+    }
+
     fun acceptSuggestion(s: GlossarySuggestion) {
         _suggestion.value = null
         viewModelScope.launch { notula.addCorrection(s.wrong, s.right) }

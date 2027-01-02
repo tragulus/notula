@@ -9,7 +9,7 @@ sealed interface AsrEvent {
     data class Partial(val text: String) : AsrEvent
 
     /** Ucapan selesai; teks dikunci dan disimpan. */
-    data class Final(val text: String, val startMs: Long, val endMs: Long) : AsrEvent
+    data class Final(val text: String, val startMs: Long, val endMs: Long, val doubts: String = "") : AsrEvent
 }
 
 /**

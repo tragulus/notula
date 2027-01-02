@@ -63,6 +63,8 @@ class RecordingRepository(
         extra.size
     }
 
+    suspend fun setDoubts(segmentId: Long, doubts: String) = db.segmentDao().setDoubts(segmentId, doubts)
+
     suspend fun editSegment(segmentId: Long, text: String) {
         val clean = text.trim()
         if (clean.isNotEmpty()) db.segmentDao().updateText(segmentId, clean)

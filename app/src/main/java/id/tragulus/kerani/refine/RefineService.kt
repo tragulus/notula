@@ -488,8 +488,11 @@ class RefineService : Service() {
                 cancelled.remove(id)
                 engines.remove(id)
                 ImportController.clear(id)
-                // Segmen baru belum berlabel: tempelkan lagi pembicaranya bila rekaman ini pernah dikenali.
-                if (replaced && db.speakerDao().getNames(id).isNotEmpty()) SpeakerFollower.finishLabels(this@RefineService, id)
+                // Segmen baru belum berlabel: tempelkan pembicaranya. Perapian TinyASR otomatis sesudah merekam berjalan
+                // sebelum pelabelan pertama, jadi pelabelan tetap dijalankan walau perapiannya gagal atau dibatalkan.
+                val labeled = db.speakerDao().getNames(id).isNotEmpty()
+                val firstLabels = !labeled && sourceId == ENGINE_TINYASR && !end.autoResume
+                if (replaced && labeled || firstLabels) SpeakerFollower.finishLabels(this@RefineService, id)
             }
         }
     }
@@ -694,7 +697,7 @@ class RefineService : Service() {
                 if (TinyRefinePlan.isDuplicate(startMs, endMs, resumeFromMs) && resumeFromMs > fromMs) continue
                 val text = HallucinationFilter.clean(piece.text)
                 if (text.isBlank()) continue
-                for (sentence in merger.add(text, startMs, endMs)) {
+                for (sentence in merger.add(text, startMs, endMs, piece.sure)) {
                     fresh += sentence.toSegment(id, fromMs, toMs)
                 }
             }
@@ -706,6 +709,7 @@ class RefineService : Service() {
         startMs = startMs.coerceIn(fromMs, toMs),
         endMs = endMs.coerceIn(fromMs, toMs),
         text = text,
+        doubts = doubts,
     )
 
     private fun saveTinyCheckpoint(id: Long, totalSec: Int, fromMs: Long, fresh: List<Segment>, key: String) {
@@ -911,7 +915,7 @@ class RefineService : Service() {
         runCatching {
             getSharedPreferences(CKPT_RANGE_PREFS, MODE_PRIVATE).edit().putString(id.toString(), rangeKey).commit()
             val bytes = Checkpoints.encodeRefine(
-                Checkpoints.Refine(chunkCount, next, fresh.map { Checkpoints.RefineSeg(it.startMs, it.endMs, it.text) }),
+                Checkpoints.Refine(chunkCount, next, fresh.map { Checkpoints.RefineSeg(it.startMs, it.endMs, it.text, it.doubts) }),
             )
             PendingJobs.writeCheckpoint(this, id, JobKind.REFINE, bytes)
         }.onFailure { Log.w(TAG, "titik simpan gagal: ${it.message}") }
@@ -930,7 +934,7 @@ class RefineService : Service() {
             ProcessLog.log("rapikan", "id=$id titik simpan tidak cocok (${c.chunkCount} vs $chunkCount potongan), mulai dari awal")
             return 0
         }
-        c.segments.forEach { into += Segment(recordingId = id, startMs = it.startMs, endMs = it.endMs, text = it.text) }
+        c.segments.forEach { into += Segment(recordingId = id, startMs = it.startMs, endMs = it.endMs, text = it.text, doubts = it.doubts) }
         ProcessLog.log("rapikan", "id=$id melanjutkan dari potongan ${c.next}/$chunkCount (${(c.fraction * 100).toInt()}%), ${c.segments.size} segmen")
         return c.next
     }

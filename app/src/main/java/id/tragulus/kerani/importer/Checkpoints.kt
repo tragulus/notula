@@ -18,7 +18,7 @@ object Checkpoints {
     private const val WAV_HEADER = 44L
 
     /** Segmen hasil Rapikan yang sudah jadi (tanpa id rekaman). */
-    data class RefineSeg(val startMs: Long, val endMs: Long, val text: String)
+    data class RefineSeg(val startMs: Long, val endMs: Long, val text: String, val doubts: String = "")
 
     /** [next] = indeks potongan berikutnya yang belum diproses. */
     data class Refine(val chunkCount: Int, val next: Int, val segments: List<RefineSeg>) {
@@ -37,6 +37,8 @@ object Checkpoints {
                 o.writeLong(s.endMs)
                 o.writeUTF(s.text.take(MAX_UTF_CHARS))
             }
+            // Di ujung supaya titik simpan dari versi lama tetap terbaca.
+            for (s in c.segments) o.writeUTF(s.doubts.take(MAX_UTF_CHARS))
         }
         return bos.toByteArray()
     }
@@ -49,7 +51,7 @@ object Checkpoints {
             val next = i.readInt().coerceIn(0, count)
             val n = i.readInt()
             val segs = List(n) { RefineSeg(i.readLong(), i.readLong(), i.readUTF()) }
-            Refine(count, next, segs)
+            Refine(count, next, if (i.available() > 0) segs.map { it.copy(doubts = i.readUTF()) } else segs)
         }
     }.getOrNull()
 
