@@ -187,7 +187,7 @@ fun RecordContent(
                     Phase.IDLE -> stringResource(R.string.record_starting)
                 }.uppercase(),
                 style = MaterialTheme.typography.labelMedium.copy(letterSpacing = 1.8.sp, fontWeight = FontWeight.Bold),
-                color = if (recording) extra.recording else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (recording) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }

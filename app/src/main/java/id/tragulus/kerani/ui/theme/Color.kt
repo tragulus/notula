@@ -30,7 +30,7 @@ val KeraniSurfaceLight = Color(0xFFFFFFFF) // --card
 val KeraniOnSurfaceLight = Color(0xFF141310)
 // surfaceVariant = wadah tenggelam di atas kartu (seg, trek, nav aktif): sewarna latar.
 val KeraniSurfaceVariantLight = Color(0xFFF4F3F1)
-val KeraniOnSurfaceVariantLight = Color(0xFF7A766D) // --muted
+val KeraniOnSurfaceVariantLight = Color(0xFF6E6A62) // --muted
 val KeraniOutlineLight = Color(0xFFC9C3B6)
 val KeraniOutlineVariantLight = Color(0xFFE9E5DC) // --hairline
 

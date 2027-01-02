@@ -30,7 +30,7 @@
     <string name="spec_ram_k">Memori (RAM)</string>
     <string name="spec_ram_v">Rapikan dengan Whisper butuh tambahan ±850 MB. HP 4 GB atau kurang bisa tidak stabil</string>
     <string name="spec_storage_k">Ruang simpan</string>
-    <string name="spec_storage_v">±51 MB aplikasi, ±107 MB model bahasa dan pembicara, ditambah rekaman. Model Rapikan ±820 MB bila dipakai</string>
+    <string name="spec_storage_v">±60 MB aplikasi, ±107 MB model bahasa dan pembicara, ditambah rekaman. Model Rapikan ±820 MB bila dipakai</string>
     <string name="spec_perm_k">Izin</string>
     <string name="spec_perm_v">Mikrofon, notifikasi, dan internet. Lokasi, kamera, dan pemasangan pembaruan hanya diminta saat fiturnya dipakai</string>
     <string name="spec_tested_k">Diuji pada</string>

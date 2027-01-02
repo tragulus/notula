@@ -96,7 +96,7 @@ Aplikasi ini belum diterbitkan di Play Store, jadi Android memperlakukannya seba
 | **Transkripsi live** | Di perangkat, tanpa internet. Model TinyASR ±35 MB per bahasa, diunduh sekali |
 | **Rapikan** | Opsional, dinyalakan di Pengaturan. Model Whisper ±820 MB diunduh sekali. Hanya muncul di HP dengan CPU yang mendukung |
 | **Memori (RAM)** | Rapikan dengan Whisper butuh tambahan ±850 MB. HP dengan RAM 4 GB atau kurang bisa tidak stabil |
-| **Ruang simpan** | ±51 MB aplikasi, ±107 MB model bahasa dan pembicara, ditambah rekaman. Model Rapikan ±820 MB bila dipakai |
+| **Ruang simpan** | ±60 MB aplikasi, ±107 MB model bahasa dan pembicara, ditambah rekaman. Model Rapikan ±820 MB bila dipakai |
 | **Izin** | Mikrofon, notifikasi, dan internet. Lokasi, kamera, dan pemasangan pembaruan hanya diminta saat fiturnya dipakai |
 | **Diuji pada** | Huawei Pura 80 Pro. Perangkat lain belum diuji |
 

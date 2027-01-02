@@ -31,7 +31,7 @@
     <string name="spec_ram_k">Memory (RAM)</string>
     <string name="spec_ram_v">Refine with Whisper needs ±850 MB more. Phones with 4 GB or less may be unstable</string>
     <string name="spec_storage_k">Storage</string>
-    <string name="spec_storage_v">±51 MB app, ±107 MB language and speaker models, plus recordings. Refine model ±820 MB if used</string>
+    <string name="spec_storage_v">±60 MB app, ±107 MB language and speaker models, plus recordings. Refine model ±820 MB if used</string>
     <string name="spec_perm_k">Permissions</string>
     <string name="spec_perm_v">Microphone, notifications, and internet. Location, camera, and installing updates are only requested when you use those features</string>
     <string name="spec_tested_k">Tested on</string>

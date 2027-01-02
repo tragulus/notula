@@ -9,10 +9,10 @@ perubahan yang dibuat di fork ini, sesuai ketentuan Apache License 2.0.
 
 **Sebelum memperbarui, cadangkan rekaman dan transkrip yang penting.** Basis datanya berubah, dan perpindahan data dari
 versi lama belum diuji di HP sungguhan, jadi data lama bisa hilang. Caranya: sinkronkan dengan komputer, atau ekspor
-transkripnya ke Word atau PDF.
+transkripnya ke Word atau PDF. Ekspor di versi lama hanya menyimpan teks; audionya ikut tersimpan lewat sinkron.
 
-Versi HP 0.4.0 (versionCode 34). Versi komputer tidak berubah. Dicoba di Huawei Pura 80 Pro, kecuali gabung pembicara
-yang baru lolos uji otomatis.
+Versi HP 0.4.0 (versionCode 34). Versi komputer tidak berubah. Versi ujinya dicoba di Huawei Pura 80 Pro. Yang belum
+dicoba di HP: gabung label pembicara, ekspor audio, dan perpindahan data dari versi lama.
 
 - Tampilan baru: kartu putih membulat, tombol rekam merah, tema terang dan gelap, Pengaturan lebih ringkas.
 - Impor rekaman memakai TinyASR. Di Huawei Pura 80 Pro, 1 jam rekaman selesai dalam 6 sampai 11 menit, termasuk
