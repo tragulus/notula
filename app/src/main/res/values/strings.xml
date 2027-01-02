@@ -34,7 +34,7 @@
     <string name="spec_perm_k">Izin</string>
     <string name="spec_perm_v">Mikrofon, notifikasi, dan internet. Lokasi, kamera, dan pemasangan pembaruan hanya diminta saat fiturnya dipakai</string>
     <string name="spec_tested_k">Diuji pada</string>
-    <string name="spec_tested_v">Samsung Galaxy S23 Ultra (SM-S918B). Perangkat lain belum diuji</string>
+    <string name="spec_tested_v">Huawei Pura 80 Pro. Perangkat lain belum diuji</string>
     <string name="about_credits_title">Kredit dan lisensi</string>
     <string name="about_credits_intro">Kerani adalah fork dari Trifer Noter, yang dibangun di atas karya sumber terbuka berikut. Terima kasih kepada para pembuat dan kontributornya.</string>
     <string name="about_show_license">Lihat teks lisensi</string>

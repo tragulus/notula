@@ -35,7 +35,7 @@
     <string name="spec_perm_k">Permissions</string>
     <string name="spec_perm_v">Microphone, notifications, and internet. Location, camera, and installing updates are only requested when you use those features</string>
     <string name="spec_tested_k">Tested on</string>
-    <string name="spec_tested_v">Samsung Galaxy S23 Ultra (SM-S918B). Other devices not tested yet</string>
+    <string name="spec_tested_v">Huawei Pura 80 Pro. Other devices not tested yet</string>
     <string name="about_credits_title">Credits and licenses</string>
     <string name="about_credits_intro">Kerani is a fork of Trifer Noter, built on the following open source work. Thanks to their makers and contributors.</string>
     <string name="about_show_license">View license text</string>
