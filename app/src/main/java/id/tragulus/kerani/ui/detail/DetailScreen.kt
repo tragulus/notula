@@ -114,7 +114,9 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import id.tragulus.kerani.data.db.FieldNote
+import id.tragulus.kerani.export.ExportDocument
 import id.tragulus.kerani.export.Exporter
+import id.tragulus.kerani.export.ExportFormat
 import id.tragulus.kerani.export.MeetingData
 import id.tragulus.kerani.export.Sharing
 import id.tragulus.kerani.speakers.SpeakerMerge
@@ -846,6 +848,7 @@ fun DetailScreen(
     if (exportOpen && current != null) {
         ExportDialog(
             hasPhotos = fieldNotes.any { it.photoPath != null },
+            hasAudio = current.audioPath != null && !importing,
             busy = exporting,
             onDismiss = { if (!exporting) exportOpen = false },
             onExport = { format, withTranscript ->
@@ -858,7 +861,10 @@ fun DetailScreen(
                     }
                     exporting = false
                     exportOpen = false
-                    result.onSuccess { Sharing.share(context, it, Exporter.mime(format), it.name) }
+                    result.onSuccess { 
+                        val name = if (format == ExportFormat.AUDIO) ExportDocument.fileName(current.title, it.extension) else it.name
+                        Sharing.share(context, it, Exporter.mime(format), name)
+                    }
                         .onFailure {
                             Toast.makeText(context, context.getString(R.string.export_failed, it.message ?: ""), Toast.LENGTH_LONG).show()
                         }

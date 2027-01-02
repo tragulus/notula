@@ -290,6 +290,7 @@
     <string name="export_title">Export recording</string>
     <string name="export_docx">Word (.docx), without photos</string>
     <string name="export_pdf">PDF, with photos</string>
+    <string name="export_audio">Audio recording (.wav, about 115 MB per hour)</string>
     <string name="export_ai_md">AI pack (.md)</string>
     <string name="export_ai_zip">AI pack + photos (.zip)</string>
     <string name="export_with_transcript">Include the full transcript</string>

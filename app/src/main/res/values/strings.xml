@@ -312,6 +312,7 @@
     <string name="export_title">Ekspor rekaman</string>
     <string name="export_docx">Word (.docx), tanpa foto</string>
     <string name="export_pdf">PDF, dengan foto</string>
+    <string name="export_audio">Rekaman audio (.wav, ±115 MB per jam)</string>
     <string name="export_ai_md">Paket AI (.md)</string>
     <string name="export_ai_zip">Paket AI + foto (.zip)</string>
     <string name="export_with_transcript">Sertakan transkrip lengkap</string>

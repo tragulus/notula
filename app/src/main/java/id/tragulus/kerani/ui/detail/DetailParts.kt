@@ -354,12 +354,13 @@ fun SpeakerDialog(current: String, onDismiss: () -> Unit, onSave: (String, Boole
 
 /** Pilih format ekspor. */
 @Composable
-fun ExportDialog(hasPhotos: Boolean, busy: Boolean, onDismiss: () -> Unit, onExport: (ExportFormat, Boolean) -> Unit) {
+fun ExportDialog(hasPhotos: Boolean, hasAudio: Boolean, busy: Boolean, onDismiss: () -> Unit, onExport: (ExportFormat, Boolean) -> Unit) {
     var format by remember { mutableStateOf(ExportFormat.DOCX) }
     var transcript by remember { mutableStateOf(true) }
     val options = buildList {
         add(ExportFormat.DOCX to R.string.export_docx)
         add(ExportFormat.PDF to R.string.export_pdf)
+        if (hasAudio) add(ExportFormat.AUDIO to R.string.export_audio)
         add(ExportFormat.AI_MD to R.string.export_ai_md)
         if (hasPhotos) add(ExportFormat.AI_ZIP to R.string.export_ai_zip)
     }

@@ -7,6 +7,10 @@ perubahan yang dibuat di fork ini, sesuai ketentuan Apache License 2.0.
 
 ## 0.4.0 — Tampilan baru, pemisahan pembicara, dan impor lebih cepat (HP, 2 Januari 2027)
 
+**Sebelum memperbarui, cadangkan rekaman dan transkrip yang penting.** Basis datanya berubah, dan perpindahan data dari
+versi lama belum diuji di HP sungguhan, jadi data lama bisa hilang. Caranya: sinkronkan dengan komputer, atau ekspor
+transkripnya ke Word atau PDF.
+
 Versi HP 0.4.0 (versionCode 34). Versi komputer tidak berubah. Dicoba di Huawei Pura 80 Pro, kecuali gabung pembicara
 yang baru lolos uji otomatis.
 
@@ -18,10 +22,11 @@ yang baru lolos uji otomatis.
 - Daftar pembicara: dengarkan contoh suara, centang label yang ternyata satu orang, lalu gabungkan. Bisa diurungkan.
 - Kata yang mesin kurang yakin diberi garis titik-titik dan bisa diketuk untuk dibetulkan.
 - Rekaman dari aplikasi lain bisa dibagikan langsung ke Kerani.
+- Rekaman audio bisa dikirim lewat Ekspor.
 - Cari kata di dalam satu rekaman.
 - Rapikan dengan Whisper sekarang pilihan, mati dari awal, dan dinyalakan di Pengaturan.
 - Rekaman tidak terpotong bila aplikasi mati mendadak, dan unduhan model yang terputus dilanjutkan.
-- Rekaman dan pengaturan dari versi sebelumnya ikut pindah otomatis.
+- Aplikasi mencoba memindahkan rekaman dan pengaturan dari versi sebelumnya secara otomatis.
 
 ## 0.3.9 — TinyASR menjadi mesin transkrip langsung (HP, 31 Desember 2026)
 
