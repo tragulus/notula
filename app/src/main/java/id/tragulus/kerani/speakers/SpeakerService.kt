@@ -13,6 +13,7 @@ import android.content.pm.ServiceInfo
 import android.os.IBinder
 import android.os.PowerManager
 import android.os.SystemClock
+import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
@@ -262,9 +263,13 @@ class SpeakerService : Service() {
             val stored = db.segmentDao().getAll(id)
             val turns = stored.map { SpeakerTurns.split(it, res.spans) }
             val cut = stored.zip(turns).filter { it.second.size > 1 }
-            val segs = turns.flatten().map { it.first }
-            val raw = turns.flatten().map { it.first.id to it.second }
-            ProcessLog.log("pembicara", "id=$id ${res.summary}; ${cut.size} dari ${stored.size} segmen dipotong di pergantian suara")
+            val pieces = turns.flatten()
+            val tidied = SpeakerTurns.tidy(pieces)
+            val segs = tidied.map { it.first }
+            val raw = tidied.map { it.first.id to it.second }
+            val moved = pieces.zip(tidied).count { (a, b) -> a.first.text != b.first.text }
+            val relabeled = pieces.zip(tidied).count { (a, b) -> a.second != b.second }
+            ProcessLog.log("pembicara", "id=$id ${res.summary}; ${cut.size} dari ${stored.size} segmen dipotong di pergantian suara, $moved digeser ke akhir kalimat, $relabeled potongan ganti pembicara")
             val used = segs.zip(raw).filter { (s, r) -> r.second != null && s.text.isNotBlank() }
                 .sortedBy { it.first.startMs }.map { it.second.second!! }.distinct()
             val renum = used.withIndex().associate { (i, old) -> old to i }
@@ -296,18 +301,25 @@ class SpeakerService : Service() {
                 val dao = db.segmentDao()
                 invented.chunked(500).forEach { dao.deleteIds(it) }
                 // Potongan pertama memakai id segmen asalnya, sisanya baru.
-                for (t in turns) for ((i, p) in t.withIndex()) {
+                for ((before, p) in stored.zip(turns).flatMap { (s, t) -> t.map { s } }.zip(tidied)) {
                     val sp = p.second?.let { renum[it] }
                     when {
-                        t.size == 1 -> dao.setSpeaker(p.first.id, sp)
-                        i == 0 -> dao.update(p.first.copy(speaker = sp))
-                        else -> dao.insert(p.first.copy(speaker = sp))
+                        p.first.id == 0L -> dao.insert(p.first.copy(speaker = sp))
+                        p.first.text == before.text -> dao.setSpeaker(p.first.id, sp)
+                        else -> dao.update(p.first.copy(speaker = sp))
                     }
                 }
                 db.speakerDao().clearNames(id)
                 names.forEach { db.speakerDao().upsertName(it) }
             }
             success = true
+            if (used.isNotEmpty()) withContext(Dispatchers.Main) {
+                Toast.makeText(
+                    this@SpeakerService,
+                    resources.getQuantityString(R.plurals.speakers_done, used.size, used.size),
+                    Toast.LENGTH_LONG,
+                ).show()
+            }
         } catch (e: CancellationException) {
             // Dihentikan sistem (bukan Batal): simpan untuk dilanjutkan.
             keepForResume = !(id in cancelled || ImportController.isCancelled(id))

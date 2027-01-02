@@ -7,6 +7,23 @@ import androidx.core.content.edit
 class AiPrefs(context: Context) {
     private val prefs = context.getSharedPreferences(NAME, Context.MODE_PRIVATE)
 
+    init {
+        // Pengaturan dari nama berkas lama dipindahkan sekali, termasuk prompt buatan pengguna.
+        val old = context.getSharedPreferences(OLD_NAME, Context.MODE_PRIVATE)
+        if (old.all.isNotEmpty()) {
+            val e = prefs.edit()
+            for ((k, v) in old.all) {
+                if (prefs.contains(k)) continue
+                when (v) {
+                    is String -> e.putString(k, v)
+                    is Boolean -> e.putBoolean(k, v)
+                    is Set<*> -> e.putStringSet(k, v.filterIsInstance<String>().toSet())
+                }
+            }
+            if (e.commit()) old.edit { clear() }
+        }
+    }
+
     var template: AiTemplate
         get() = AiTemplate.fromId(prefs.getString(KEY_TEMPLATE, null))
         set(v) = prefs.edit { putString(KEY_TEMPLATE, v.id) }
@@ -35,6 +52,7 @@ class AiPrefs(context: Context) {
 
     private companion object {
         const val NAME = "kerani_ai"
+        const val OLD_NAME = "trifer_ai"
         const val KEY_TEMPLATE = "template"
         const val KEY_CUSTOM = "custom_prompt"
         const val KEY_TS = "timestamps"

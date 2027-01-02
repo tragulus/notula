@@ -96,9 +96,9 @@ Aplikasi ini belum diterbitkan di Play Store, jadi Android memperlakukannya seba
 | **Transkripsi live** | Di perangkat, tanpa internet. Model TinyASR ±35 MB per bahasa, diunduh sekali |
 | **Rapikan** | Opsional, dinyalakan di Pengaturan. Model Whisper ±820 MB diunduh sekali. Hanya muncul di HP dengan CPU yang mendukung |
 | **Memori (RAM)** | Rapikan dengan Whisper butuh tambahan ±850 MB. HP dengan RAM 4 GB atau kurang bisa tidak stabil |
-| **Ruang simpan** | ±51 MB aplikasi, ±107 MB model bahasa dan pembicara, ditambah rekaman. Model Rapikan ±820 MB bila dipakai |
+| **Ruang simpan** | ±60 MB aplikasi, ±107 MB model bahasa dan pembicara, ditambah rekaman. Model Rapikan ±820 MB bila dipakai |
 | **Izin** | Mikrofon, notifikasi, dan internet. Lokasi, kamera, dan pemasangan pembaruan hanya diminta saat fiturnya dipakai |
-| **Diuji pada** | Samsung Galaxy S23 Ultra (SM-S918B). Perangkat lain belum diuji |
+| **Diuji pada** | Huawei Pura 80 Pro. Perangkat lain belum diuji |
 
 ### Batasan yang perlu kamu tahu
 
@@ -188,7 +188,7 @@ Dokumen lain: [`docs/benchmark.md`](docs/benchmark.md) (pemilihan mesin suara).
 
 **Screenshots** are in the *Tampilan* section above (sample data).
 
-**Requirements:** Android 10+, 64-bit ARM, and about 160 MB of storage for the app and its language and speaker models, plus recordings. The optional Whisper model adds about 820 MB. Verified only on the Samsung Galaxy S23 Ultra (SM-S918B).
+**Requirements:** Android 10+, 64-bit ARM, and about 160 MB of storage for the app and its language and speaker models, plus recordings. The optional Whisper model adds about 820 MB. Verified only on the Huawei Pura 80 Pro.
 
 **Install:** download the APK from the [latest release](https://github.com/tragulus/notula/releases), allow installing from this source, and accept the language and speaker model download on first launch (about 107 MB).
 

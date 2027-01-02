@@ -30,11 +30,11 @@
     <string name="spec_ram_k">Memori (RAM)</string>
     <string name="spec_ram_v">Rapikan dengan Whisper butuh tambahan ±850 MB. HP 4 GB atau kurang bisa tidak stabil</string>
     <string name="spec_storage_k">Ruang simpan</string>
-    <string name="spec_storage_v">±51 MB aplikasi, ±107 MB model bahasa dan pembicara, ditambah rekaman. Model Rapikan ±820 MB bila dipakai</string>
+    <string name="spec_storage_v">±60 MB aplikasi, ±107 MB model bahasa dan pembicara, ditambah rekaman. Model Rapikan ±820 MB bila dipakai</string>
     <string name="spec_perm_k">Izin</string>
     <string name="spec_perm_v">Mikrofon, notifikasi, dan internet. Lokasi, kamera, dan pemasangan pembaruan hanya diminta saat fiturnya dipakai</string>
     <string name="spec_tested_k">Diuji pada</string>
-    <string name="spec_tested_v">Samsung Galaxy S23 Ultra (SM-S918B). Perangkat lain belum diuji</string>
+    <string name="spec_tested_v">Huawei Pura 80 Pro. Perangkat lain belum diuji</string>
     <string name="about_credits_title">Kredit dan lisensi</string>
     <string name="about_credits_intro">Kerani adalah fork dari Trifer Noter, yang dibangun di atas karya sumber terbuka berikut. Terima kasih kepada para pembuat dan kontributornya.</string>
     <string name="about_show_license">Lihat teks lisensi</string>
@@ -312,6 +312,7 @@
     <string name="export_title">Ekspor rekaman</string>
     <string name="export_docx">Word (.docx), tanpa foto</string>
     <string name="export_pdf">PDF, dengan foto</string>
+    <string name="export_audio">Rekaman audio (.wav, ±115 MB per jam)</string>
     <string name="export_ai_md">Paket AI (.md)</string>
     <string name="export_ai_zip">Paket AI + foto (.zip)</string>
     <string name="export_with_transcript">Sertakan transkrip lengkap</string>
@@ -391,11 +392,19 @@
 
     <string name="speakers_title">Pembicara</string>
     <string name="speakers_body">Kenali siapa berbicara kapan. Semua diproses di ponsel.</string>
-    <string name="speakers_body_done">Ketuk nama pembicara untuk menggantinya. Nama bisa disimpan sebagai profil suara.</string>
+    <string name="speakers_body_done">Centang label yang ternyata satu orang, lalu gabungkan. Ketuk nama untuk menggantinya. Kenali ulang membuat label dari awal lagi.</string>
+    <string name="speakers_merge">Gabungkan %1$d label</string>
+    <string name="speakers_merged">Digabung ke %1$s</string>
+    <string name="speakers_sample">Dengarkan suara %1$s</string>
+    <string name="speakers_sample_stop">Hentikan suara %1$s</string>
+    <string name="action_undo">Urungkan</string>
     <string name="speakers_run">Kenali pembicara</string>
     <string name="speakers_rerun">Kenali ulang</string>
     <string name="speakers_download">Unduh model pembicara (±35 MB)</string>
     <string name="speakers_progress">Mengenali pembicara… %1$d%%</string>
+    <plurals name="speakers_done">
+        <item quantity="other">Selesai: %1$d pembicara dikenali</item>
+    </plurals>
     <string name="speakers_notif_title">Mengenali pembicara</string>
     <string name="notif_title_percent">%1$s · %2$d%%</string>
     <string name="status_speakers">Mengenali pembicara</string>

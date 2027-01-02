@@ -15,7 +15,7 @@ object Sharing {
     }
 
     fun share(context: Context, file: File, mime: String, title: String) {
-        val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file)
+        val uri = FileProvider.getUriForFile(context, context.packageName + ".fileprovider", file, title)
         val send = Intent(Intent.ACTION_SEND).apply {
             type = mime
             putExtra(Intent.EXTRA_STREAM, uri)
@@ -30,5 +30,6 @@ object Sharing {
     const val MIME_DOCX = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
     const val MIME_PDF = "application/pdf"
     const val MIME_MD = "text/markdown"
+    const val MIME_WAV = "audio/wav"
     const val MIME_ZIP = "application/zip"
 }

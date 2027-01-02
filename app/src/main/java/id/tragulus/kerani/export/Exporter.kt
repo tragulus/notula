@@ -6,7 +6,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 
-enum class ExportFormat { DOCX, PDF, AI_MD, AI_ZIP }
+enum class ExportFormat { DOCX, PDF, AUDIO, AI_MD, AI_ZIP }
 
 /** Notula: buat berkas ekspor lalu buka menu Bagikan. */
 object Exporter {
@@ -27,6 +27,8 @@ object Exporter {
             ExportFormat.PDF -> File(dir, ExportDocument.fileName(title, "pdf")).also {
                 PdfWriter.write(ExportDocument.build(data, includeTranscript, includePhotos = true), it, "Kerani · ${title.trim()}")
             }
+            // Dibagikan langsung dari tempatnya: rekaman panjang tidak disalin dulu.
+            ExportFormat.AUDIO -> File(checkNotNull(data.recording.audioPath)).also { check(it.exists()) { it.name } }
             ExportFormat.AI_MD -> File(dir, ExportDocument.fileName("$title - Paket AI", "md")).also {
                 it.writeText(AiPackage.markdown(data, template, customPrompt))
             }
@@ -39,6 +41,7 @@ object Exporter {
     fun mime(format: ExportFormat): String = when (format) {
         ExportFormat.DOCX -> Sharing.MIME_DOCX
         ExportFormat.PDF -> Sharing.MIME_PDF
+        ExportFormat.AUDIO -> Sharing.MIME_WAV
         ExportFormat.AI_MD -> Sharing.MIME_MD
         ExportFormat.AI_ZIP -> Sharing.MIME_ZIP
     }
