@@ -83,10 +83,10 @@ class ModelEntry(
 )
 
 /**
- * Layar Pengaturan varian C "Kartu lembut": judul besar, kelompok-kelompok kartu
- * putih membulat yang bisa dilipat (Transkripsi terbuka, sisanya tertutup
- * supaya tidak terasa panjang), urutan mengikuti mockup. Isi dan perilaku
- * pengaturannya sama seperti sebelumnya.
+ * Layar Pengaturan varian C "Kartu lembut": judul besar, delapan kelompok kartu
+ * putih membulat yang bisa dilipat. Urutannya: Transkripsi (terbuka), Kamus dan
+ * suara, Model dan ruang simpan, Tampilan, sinkron komputer, Latar dan proses,
+ * Privasi, Tentang dan pembaruan. Beberapa kelompok menampilkan ringkasan saat tertutup.
  */
 @Composable
 fun SettingsScreen(
@@ -124,6 +124,14 @@ fun SettingsScreen(
     val storageKey = models.joinToString { it.state::class.simpleName.orEmpty() }
     var storage by remember { mutableStateOf<StorageInfo?>(null) }
     LaunchedEffect(storageKey) { storage = withContext(Dispatchers.IO) { readStorage(context) } }
+    // Status pengecualian penghemat baterai; diperiksa ulang tiap detik supaya berubah setelah kembali dari Setelan.
+    var batteryExempt by remember { mutableStateOf(BackgroundRun.isExempt(context)) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            batteryExempt = BackgroundRun.isExempt(context)
+            kotlinx.coroutines.delay(1_000)
+        }
+    }
 
     Scaffold(
         modifier = modifier,
@@ -154,52 +162,37 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item {
-                SettingsGroup(stringResource(R.string.settings_section_transcription), initiallyExpanded = true) {
-                    // Mesin transkrip live: TinyASR bawaan; Sherpa tambahan opsional.
-                    SetRow {
-                        Text(stringResource(R.string.settings_live_engine), style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            stringResource(R.string.settings_live_engine_sub),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 3.dp),
-                        )
-                        Spacer(Modifier.height(11.dp))
-                        SegOptions(
-                            options = listOf(
-                                "tinyasr" to stringResource(R.string.settings_live_engine_tinyasr),
-                                "sherpa" to stringResource(R.string.settings_live_engine_sherpa),
-                            ),
-                            selected = liveEngine,
-                            onSelect = onLiveEngineChange,
-                        )
-                    }
+                SettingsGroup(
+                    stringResource(R.string.settings_section_transcription),
+                    initiallyExpanded = true,
+                    summary = if (liveEngine != "tinyasr") null else stringResource(
+                        when (tinyLanguage) {
+                            "auto" -> R.string.settings_tiny_auto
+                            "ms" -> R.string.settings_lang_ms
+                            "en" -> R.string.settings_lang_en
+                            else -> R.string.settings_lang_id
+                        },
+                    ),
+                ) {
                     if (liveEngine == "tinyasr") {
-                        GroupDivider()
                         SetRow {
                             Text(stringResource(R.string.settings_tiny_language), style = MaterialTheme.typography.titleMedium)
-                            Spacer(Modifier.height(11.dp))
-                            // Melayu dipilih dari daftar bahasa di bawah; seg hanya jalan pintas Otomatis/Indonesia/Inggris.
-                            SegOptions(
-                                options = listOf(
-                                    "auto" to stringResource(R.string.settings_tiny_auto),
-                                    "id" to stringResource(R.string.settings_lang_id),
-                                    "en" to stringResource(R.string.settings_lang_en),
+                            Spacer(Modifier.height(4.dp))
+                            // Satu daftar bahasa; memilih paket yang belum ada mengunduhnya saat itu juga.
+                            LanguageRow(
+                                name = stringResource(R.string.settings_tiny_auto),
+                                status = stringResource(
+                                    when {
+                                        tinyDownloading == "auto" -> R.string.settings_lang_downloading
+                                        "id" in tinyInstalled && "en" in tinyInstalled -> R.string.settings_lang_auto_ready
+                                        else -> R.string.settings_lang_auto_sub
+                                    },
                                 ),
-                                selected = tinyLanguage,
-                                onSelect = onTinyLanguageChange,
+                                // Baris Otomatis tidak punya tombol Unduh.
+                                installed = true,
+                                selected = tinyLanguage == "auto",
+                                onClick = { onTinyLanguageChange("auto") },
                             )
-                            Text(
-                                stringResource(
-                                    if (tinyLanguage == "auto") R.string.settings_tiny_auto_sub
-                                    else R.string.settings_tiny_manual_sub,
-                                ),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(top = 10.dp),
-                            )
-                            // Daftar bahasa: status unduhan tiap paket; memilih yang belum
-                            // terunduh mengunduh modelnya dari server saat itu juga.
                             val languages = listOf(
                                 Triple("id", R.string.settings_lang_id, "34 MB"),
                                 Triple("ms", R.string.settings_lang_ms, "34 MB"),
@@ -220,31 +213,12 @@ fun SettingsScreen(
                                     onClick = { onTinyLanguageChange(id) },
                                 )
                             }
-                            if (tinyDownloading != null || tinyLanguage == "auto") {
-                                Text(
-                                    when {
-                                        tinyDownloading != null -> stringResource(R.string.settings_lang_downloading)
-                                        "id" in tinyInstalled && "en" in tinyInstalled ->
-                                            stringResource(R.string.settings_lang_auto_ready)
-                                        else -> stringResource(R.string.settings_lang_auto_pending)
-                                    },
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(top = 10.dp),
-                                )
-                            }
                         }
+                        GroupDivider()
                     }
-                    GroupDivider()
-                    // Model Rapikan: memilih tidak langsung mengunduh; unduh lewat Model suara di bawah.
+                    // Model Rapikan: memilih tidak langsung mengunduh; unduh lewat Model dan ruang simpan.
                     SetRow {
                         Text(stringResource(R.string.settings_refine_model), style = MaterialTheme.typography.titleMedium)
-                        Text(
-                            stringResource(R.string.settings_refine_model_sub),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 3.dp),
-                        )
                         Spacer(Modifier.height(11.dp))
                         SegOptions(
                             options = listOf(
@@ -255,21 +229,37 @@ fun SettingsScreen(
                             selected = refineModel,
                             onSelect = onRefineModelChange,
                         )
-                    }
-                }
-            }
-            item {
-                SettingsGroup(stringResource(R.string.settings_section_models)) {
-                    models.forEachIndexed { i, m ->
-                        if (i > 0) GroupDivider()
-                        ModelRow(m, canDelete = canDeleteModels, onAskDelete = { pendingDelete = m })
-                    }
-                    if (!canDeleteModels) {
                         Text(
-                            stringResource(R.string.settings_models_busy),
+                            stringResource(
+                                when (refineModel) {
+                                    "tinyasr" -> R.string.settings_refine_tinyasr_sub
+                                    "turbo" -> R.string.settings_refine_turbo_sub
+                                    else -> R.string.settings_refine_medium_sub
+                                },
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(vertical = 10.dp),
+                            modifier = Modifier.padding(top = 10.dp),
+                        )
+                    }
+                    GroupDivider()
+                    // Mesin transkrip live: TinyASR bawaan; Sherpa tambahan opsional.
+                    SetRow {
+                        Text(stringResource(R.string.settings_live_engine), style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            stringResource(R.string.settings_live_engine_sub),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 3.dp),
+                        )
+                        Spacer(Modifier.height(11.dp))
+                        SegOptions(
+                            options = listOf(
+                                "tinyasr" to stringResource(R.string.settings_live_engine_tinyasr),
+                                "sherpa" to stringResource(R.string.settings_live_engine_sherpa),
+                            ),
+                            selected = liveEngine,
+                            onSelect = onLiveEngineChange,
                         )
                     }
                 }
@@ -290,12 +280,40 @@ fun SettingsScreen(
                 }
             }
             item {
-                SettingsGroup(stringResource(R.string.sync_section)) {
-                    SetRow { PhoneSyncSettings() }
+                SettingsGroup(stringResource(R.string.settings_section_models)) {
+                    SetRow { StorageBlock(storage) }
+                    GroupDivider()
+                    models.forEachIndexed { i, m ->
+                        if (i > 0) GroupDivider()
+                        ModelRow(m, canDelete = canDeleteModels, onAskDelete = { pendingDelete = m })
+                    }
+                    if (!canDeleteModels) {
+                        Text(
+                            stringResource(R.string.settings_models_busy),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(vertical = 10.dp),
+                        )
+                    }
+                    GroupDivider()
+                    LinkRow(
+                        title = stringResource(R.string.trash_title),
+                        subtitle = stringResource(R.string.settings_trash_sub),
+                        onClick = onOpenTrash,
+                    )
                 }
             }
             item {
-                SettingsGroup(stringResource(R.string.settings_section_display)) {
+                SettingsGroup(
+                    stringResource(R.string.settings_section_display),
+                    summary = stringResource(
+                        when (theme) {
+                            ThemeMode.SYSTEM -> R.string.settings_theme_system
+                            ThemeMode.LIGHT -> R.string.settings_theme_light
+                            ThemeMode.DARK -> R.string.settings_theme_dark
+                        },
+                    ),
+                ) {
                     SetRow {
                         Text(stringResource(R.string.settings_theme), style = MaterialTheme.typography.titleMedium)
                         Spacer(Modifier.height(11.dp))
@@ -334,14 +352,66 @@ fun SettingsScreen(
                 }
             }
             item {
-                SettingsGroup(stringResource(R.string.settings_section_storage)) {
-                    SetRow { StorageBlock(storage) }
+                SettingsGroup(stringResource(R.string.sync_section)) {
+                    SetRow { PhoneSyncSettings() }
+                }
+            }
+            item {
+                SettingsGroup(
+                    stringResource(R.string.settings_section_background),
+                    summary = when {
+                        !batteryExempt -> stringResource(R.string.settings_summary_battery_off)
+                        runningJobs > 0 -> stringResource(R.string.settings_summary_jobs, runningJobs)
+                        else -> null
+                    },
+                    summaryIsWarning = !batteryExempt,
+                ) {
+                    BackgroundRunRow(batteryExempt)
                     GroupDivider()
                     LinkRow(
-                        title = stringResource(R.string.trash_title),
-                        subtitle = stringResource(R.string.settings_trash_sub),
-                        onClick = onOpenTrash,
+                        title = stringResource(R.string.settings_battery_oem),
+                        subtitle = stringResource(R.string.settings_battery_oem_sub),
+                        onClick = onOpenAppPermissions,
                     )
+                    GroupDivider()
+                    Row(
+                        Modifier.fillMaxWidth().padding(vertical = 13.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(stringResource(R.string.settings_stop_jobs), style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                if (runningJobs > 0) stringResource(R.string.settings_stop_jobs_sub_running, runningJobs)
+                                else stringResource(R.string.settings_stop_jobs_sub_idle),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        SmallOutlineButton(
+                            text = stringResource(R.string.settings_stop_jobs_button),
+                            onClick = onStopAllJobs,
+                            enabled = runningJobs > 0,
+                        )
+                    }
+                    GroupDivider()
+                    // Log proses untuk dikirim bila proses berhenti sendiri.
+                    Row(
+                        Modifier.fillMaxWidth().padding(vertical = 13.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(Modifier.weight(1f).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(stringResource(R.string.settings_send_log), style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                stringResource(R.string.settings_send_log_sub),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        SmallOutlineButton(
+                            text = stringResource(R.string.settings_send_log_button),
+                            onClick = onSendLog,
+                        )
+                    }
                 }
             }
             item {
@@ -387,65 +457,12 @@ fun SettingsScreen(
                 }
             }
             item {
-                SettingsGroup(stringResource(R.string.settings_section_background)) {
-                    BackgroundRunRow()
-                    GroupDivider()
-                    LinkRow(
-                        title = stringResource(R.string.settings_battery_oem),
-                        subtitle = stringResource(R.string.settings_battery_oem_sub),
-                        onClick = onOpenAppPermissions,
-                    )
-                }
-            }
-            item {
-                SettingsGroup(stringResource(R.string.settings_section_jobs)) {
-                    Row(
-                        Modifier.fillMaxWidth().padding(vertical = 13.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(stringResource(R.string.settings_stop_jobs), style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                if (runningJobs > 0) stringResource(R.string.settings_stop_jobs_sub_running, runningJobs)
-                                else stringResource(R.string.settings_stop_jobs_sub_idle),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        SmallOutlineButton(
-                            text = stringResource(R.string.settings_stop_jobs_button),
-                            onClick = onStopAllJobs,
-                            enabled = runningJobs > 0,
-                        )
-                    }
-                    GroupDivider()
-                    // Log proses untuk dikirim bila proses berhenti sendiri.
-                    Row(
-                        Modifier.fillMaxWidth().padding(vertical = 13.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(Modifier.weight(1f).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(stringResource(R.string.settings_send_log), style = MaterialTheme.typography.titleMedium)
-                            Text(
-                                stringResource(R.string.settings_send_log_sub),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                        SmallOutlineButton(
-                            text = stringResource(R.string.settings_send_log_button),
-                            onClick = onSendLog,
-                        )
-                    }
-                }
-            }
-            item {
-                SettingsGroup(stringResource(R.string.settings_section_update)) {
+                SettingsGroup(
+                    stringResource(R.string.settings_section_about),
+                    summary = stringResource(R.string.about_version, version),
+                ) {
                     SetRow { UpdateSection(version) }
-                }
-            }
-            item {
-                SettingsGroup(stringResource(R.string.settings_section_about)) {
+                    GroupDivider()
                     LinkRow(
                         title = stringResource(R.string.settings_about),
                         subtitle = stringResource(R.string.settings_about_sub, version),
@@ -481,6 +498,9 @@ fun SettingsScreen(
 private fun SettingsGroup(
     title: String,
     initiallyExpanded: Boolean = false,
+    /** Ringkasan di bawah judul, hanya saat kelompok tertutup. */
+    summary: String? = null,
+    summaryIsWarning: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     var expanded by rememberSaveable(title) { mutableStateOf(initiallyExpanded) }
@@ -499,11 +519,17 @@ private fun SettingsGroup(
                     .padding(vertical = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    title,
-                    style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.5.sp),
-                    modifier = Modifier.weight(1f),
-                )
+                Column(Modifier.weight(1f).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(title, style = MaterialTheme.typography.titleMedium.copy(fontSize = 16.5.sp))
+                    if (!expanded && summary != null) {
+                        Text(
+                            summary,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = if (summaryIsWarning) MaterialTheme.colorScheme.error
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
                 ChevronIcon(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.rotate(chevRotation),
@@ -675,17 +701,10 @@ private fun ModelRow(m: ModelEntry, canDelete: Boolean, onAskDelete: () -> Unit)
     }
 }
 
-/** Status pengecualian penghemat baterai; diperiksa ulang tiap detik supaya berubah setelah kembali dari Setelan. */
+/** Izin jalan di latar, dengan tombol untuk memintanya bila belum ada. */
 @Composable
-private fun BackgroundRunRow() {
+private fun BackgroundRunRow(exempt: Boolean) {
     val context = LocalContext.current
-    var exempt by remember { mutableStateOf(BackgroundRun.isExempt(context)) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            exempt = BackgroundRun.isExempt(context)
-            kotlinx.coroutines.delay(1_000)
-        }
-    }
     Row(
         Modifier.fillMaxWidth().padding(vertical = 13.dp),
         verticalAlignment = Alignment.CenterVertically,

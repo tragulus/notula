@@ -10,7 +10,7 @@
     <string name="about_privacy_title">Privacy</string>
     <string name="about_privacy_body">Audio and transcripts are processed and stored on this phone. No account, ads, or trackers. The internet is only used to download speech models once, and data leaves the app only when you choose Send to AI.</string>
     <string name="about_maker_title">Maker and license</string>
-    <string name="about_maker_body">Kerani (formerly Notula) is a fork of Trifer Noter by Nousfercorp, with a design and extra features developed separately.\nCopyright © 2026 Nousfercorp. Open source under the Apache License 2.0: you may use, study, change, and share it under its terms.</string>
+    <string name="about_maker_body">Kerani is made and developed by Tragulus Workshop.\nKerani (formerly Notula) is a fork of Trifer Noter by Nousfercorp, with a design and extra features developed separately.\nCopyright © 2026 Nousfercorp. Open source under the Apache License 2.0: you may use, study, change, and share it under its terms.</string>
     <string name="about_show_app_license">Read the app license</string>
     <string name="about_hide_app_license">Hide the app license</string>
     <string name="about_spec_title">Specifications</string>
@@ -74,7 +74,7 @@
     <string name="live_no_model">The transcription model is not installed. The recording is still saved. Install the model on Home for live text.</string>
     <string name="live_error">Live transcription failed: %1$s. The recording is safe.</string>
     <string name="import_action">Import audio</string>
-    <string name="import_need_model">Import uses the optional Sherpa model (±340 MB). Download it in Settings → Speech models, then import audio.</string>
+    <string name="import_need_model">Import uses the optional Sherpa model (±340 MB). Download it in Settings → Models and storage, then import audio.</string>
     <string name="import_default_title">Imported audio</string>
     <string name="import_channel_name">Import audio</string>
     <string name="import_notif_title">Transcribing audio</string>
@@ -208,10 +208,12 @@
     <string name="battery_body">This phone may stop transcription when the screen locks to save battery. Choose Allow, then approve on the next screen.</string>
     <string name="battery_allow">Allow</string>
     <string name="battery_later">Later</string>
-    <string name="settings_section_background">Background recording</string>
+    <string name="settings_section_background">Background and jobs</string>
     <string name="settings_battery">Keep running when locked</string>
     <string name="settings_battery_on">Allowed. Recording and transcription keep running when the screen is locked.</string>
     <string name="settings_battery_off">Not allowed yet. Transcription may stop when the screen is locked.</string>
+    <string name="settings_summary_battery_off">Battery use not allowed yet</string>
+    <string name="settings_summary_jobs">%1$d jobs running</string>
     <string name="settings_battery_button">Allow</string>
     <string name="settings_battery_oem">Phone battery settings</string>
     <string name="settings_battery_oem_sub">On Honor or Huawei: Settings › Apps › App launch › Kerani, turn off Manage automatically, then turn on Auto-launch, Secondary launch, and Run in background. On OPPO, realme, vivo or Xiaomi: Battery › No restrictions and Autostart. Then lock Kerani in the recent apps list.</string>
@@ -228,7 +230,7 @@
     <string name="settings_theme_system">System</string>
     <string name="settings_theme_light">Light</string>
     <string name="settings_theme_dark">Dark</string>
-    <string name="settings_section_models">Speech models</string>
+    <string name="settings_section_models">Models and storage</string>
     <string name="settings_model_live">Sherpa (optional)</string>
     <string name="settings_model_whisper">Refine: Whisper medium</string>
     <string name="settings_model_installed">installed</string>
@@ -241,7 +243,6 @@
     <string name="settings_cancel">Cancel</string>
     <string name="settings_delete_model_title">Delete %1$s?</string>
     <string name="settings_delete_model_body">The model will be removed from this phone to free space. You can download it again any time.</string>
-    <string name="settings_section_storage">Storage</string>
     <string name="settings_storage_recordings">Recordings (%1$d)</string>
     <string name="settings_storage_models">Speech models</string>
     <string name="settings_storage_free">Free space on the phone</string>
@@ -251,7 +252,6 @@
     <string name="settings_privacy_note">Audio, transcripts, and the glossary are stored and processed on this phone. The internet is only for downloading models, checking for updates when you ask, and when you share a file yourself.</string>
     <string name="settings_app_permissions">App permissions</string>
     <string name="settings_app_permissions_sub">Microphone and notifications, in Android settings</string>
-    <string name="settings_section_update">Updates</string>
     <string name="settings_update">Check for Updates</string>
     <string name="settings_update_sub">Installed version %1$s · check the latest release on GitHub</string>
     <string name="settings_update_check">Check</string>
@@ -267,9 +267,9 @@
     <string name="settings_update_no_apk">Release %1$s has no APK file, so it can\'t be installed from the app yet.</string>
     <string name="settings_update_failed">Couldn\'t check for updates: %1$s</string>
     <string name="settings_update_download_failed">Download interrupted: %1$s. Tap Download &amp; Install to continue.</string>
-    <string name="settings_section_about">About</string>
+    <string name="settings_section_about">About and updates</string>
     <string name="settings_about">About and licenses</string>
-    <string name="settings_about_sub">Kerani %1$s · a fork of Trifer Noter (Apache-2.0)</string>
+    <string name="settings_about_sub">Kerani %1$s · Tragulus Workshop</string>
     <string name="consent_title">Asked for consent?</string>
     <string name="consent_body">Make sure the people being recorded agree before you start.</string>
     <string name="consent_start">Start recording</string>
@@ -358,7 +358,7 @@
     <string name="profiles_samples">From %1$d recordings</string>
     <string name="profiles_delete_title">Delete profile %1$s?</string>
     <string name="profiles_delete_body">Names in old recordings stay.</string>
-    <string name="settings_section_tools">Tools</string>
+    <string name="settings_section_tools">Glossary and voices</string>
     <string name="settings_glossary_sub">Fix terms and names automatically</string>
     <string name="settings_profiles_sub">Manage recognised voices</string>
     <string name="settings_model_speakers">Speaker model</string>
@@ -366,10 +366,12 @@
     <string name="speakers_error_stalled">the job stopped because there was no progress for %1$d minutes. Progress is saved; run it again to continue.</string>
     <string name="settings_model_whisper_turbo">Refine Most accurate: Whisper large-v3-turbo</string>
     <string name="settings_refine_model">Refine model</string>
-    <string name="settings_refine_model_sub">Fastest (TinyASR) finishes in seconds to minutes. Fast (Whisper medium) may give different results, not always better. Most accurate (Whisper large-v3-turbo) is more accurate than medium, but takes about twice as long. Download the chosen Whisper model below. All models follow the language choice above; on Automatic, Whisper recognizes Indonesian or English from several parts of the recording.</string>
     <string name="settings_refine_medium">Fast</string>
     <string name="settings_refine_turbo">Most accurate</string>
     <string name="settings_refine_tinyasr">Fastest</string>
+    <string name="settings_refine_tinyasr_sub">Finishes in seconds to minutes.</string>
+    <string name="settings_refine_medium_sub">Results may differ, not always better. Download its model under Models and storage.</string>
+    <string name="settings_refine_turbo_sub">More accurate than medium, but about 2x slower. Download its model under Models and storage.</string>
     <string name="job_keep_open">While a job runs and Kerani is open, the screen stays on so the phone does not stop it. To leave the phone, use Process mode (dark screen). If the phone still stops Kerani, the job resumes from the last point when Kerani opens again.</string>
     <string name="job_paused_recording">Paused while recording, continues afterwards</string>
     <string name="job_waiting_other">Waiting for another job to finish</string>
@@ -379,7 +381,6 @@
     <string name="detail_transcript_source_whisper">Transcript refined with Whisper.</string>
     <string name="job_elapsed">Running %1$d:%2$02d</string>
     <string name="refine_error_stalled">Refine stopped: one piece did not finish within %1$d minutes. Progress is saved; press Refine again to continue from that point.</string>
-    <string name="settings_section_jobs">Jobs</string>
     <string name="settings_stop_jobs">Stop all jobs</string>
     <string name="settings_stop_jobs_sub_running">%1$d jobs running. Use this if the progress card does not go away after Cancel.</string>
     <string name="settings_stop_jobs_sub_idle">No jobs are running.</string>
@@ -487,13 +488,11 @@
     <string name="settings_subtitle">Transcription, models, and storage</string>
     <string name="settings_section_transcription">Transcription</string>
     <string name="settings_live_engine">Live transcription engine</string>
-    <string name="settings_live_engine_sub">TinyASR is the main (default) engine for live and import; its ±30 MB language model downloads when chosen. Sherpa is an optional ±340 MB add-on, downloaded only if chosen.</string>
+    <string name="settings_live_engine_sub">TinyASR is the default (±30 MB language model), while Sherpa is an optional ±340 MB add-on downloaded only if chosen.</string>
     <string name="settings_live_engine_tinyasr">TinyASR · default</string>
     <string name="settings_live_engine_sherpa">Sherpa · optional</string>
     <string name="settings_tiny_language">Language</string>
     <string name="settings_tiny_auto">Automatic</string>
-    <string name="settings_tiny_auto_sub">The language is detected from the first speech at the start of the recording, then locked while it runs.</string>
-    <string name="settings_tiny_manual_sub">A new language model is downloaded from the server when that language is chosen, then works offline.</string>
     <string name="settings_lang_id">Indonesian</string>
     <string name="settings_lang_ms">Malay</string>
     <string name="settings_lang_en">English</string>
@@ -501,6 +500,6 @@
     <string name="settings_lang_same_package">Downloaded · same package as Indonesian</string>
     <string name="settings_lang_not_downloaded">Not downloaded · ±%1$s, downloads when chosen</string>
     <string name="settings_lang_downloading">Downloading the chosen language model…</string>
+    <string name="settings_lang_auto_sub">Detected at the start of the recording. Needs the Indonesian and English packages.</string>
     <string name="settings_lang_auto_ready">The Indonesian and English packages are downloaded.</string>
-    <string name="settings_lang_auto_pending">Missing packages download when Automatic is chosen/used.</string>
 </resources>

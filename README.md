@@ -117,7 +117,7 @@ Aplikasi ini belum diterbitkan di Play Store, jadi Android memperlakukannya seba
 
 ## Kredit dan lisensi
 
-Kerani (dulu bernama Notula) adalah fork dari [Trifer Noter](https://github.com/ICR-1/trifer-noter), **© 2026 Nousfercorp**, sumber terbuka di bawah [Apache License 2.0](LICENSE). Kamu boleh memakai, mempelajari, mengubah, dan menyebarkannya sesuai ketentuan lisensi itu. Lihat juga [`NOTICE`](NOTICE) dan layar **Tentang** di dalam aplikasi.
+Kerani (dulu bernama Notula) adalah fork dari [Trifer Noter](https://github.com/ICR-1/trifer-noter), **© 2026 Nousfercorp**, sumber terbuka di bawah [Apache License 2.0](LICENSE). Kamu boleh memakai, mempelajari, mengubah, dan menyebarkannya sesuai ketentuan lisensi itu. Lihat juga [`NOTICE`](NOTICE) dan layar **Tentang** di dalam aplikasi. Kerani dibuat dan dikembangkan oleh Tragulus Workshop.
 
 Dibangun di atas karya sumber terbuka berikut. Terima kasih kepada para pembuatnya.
 
@@ -174,7 +174,7 @@ Dokumen lain: [`docs/benchmark.md`](docs/benchmark.md) (pemilihan mesin suara).
 
 **Install:** download the APK from the [latest release](https://github.com/tragulus/notula/releases), allow installing from this source, and download the voice model on first launch (about 340 MB).
 
-**License:** Kerani is a fork of [Trifer Noter](https://github.com/ICR-1/trifer-noter), copyright © 2026 Nousfercorp, open source under the Apache License 2.0. Third-party components remain under their own licenses (see the table above).
+**License:** Kerani is a fork of [Trifer Noter](https://github.com/ICR-1/trifer-noter), copyright © 2026 Nousfercorp, open source under the Apache License 2.0. Third-party components remain under their own licenses (see the table above). Kerani is made and developed by Tragulus Workshop.
 
 ---
 
