@@ -18,19 +18,19 @@
     <string name="spec_cpu_k">Prosesor</string>
     <string name="spec_cpu_v">ARM 64-bit (arm64-v8a)</string>
     <string name="spec_lang_k">Bahasa</string>
-    <string name="spec_lang_v">Transkripsi bahasa Indonesia; antarmuka Indonesia atau Inggris</string>
+    <string name="spec_lang_v">Transkripsi Indonesia, Inggris, dan Melayu; antarmuka Indonesia atau Inggris</string>
     <string name="spec_limit_k">Batas rekam</string>
     <string name="spec_limit_v">3 jam per rekaman</string>
     <string name="spec_audio_k">Format audio</string>
     <string name="spec_audio_v">WAV 16 kHz mono, ±115 MB per jam</string>
     <string name="spec_live_k">Transkripsi live</string>
-    <string name="spec_live_v">Di perangkat, tanpa internet. Model ±340 MB diunduh sekali</string>
+    <string name="spec_live_v">Di perangkat, tanpa internet. Model TinyASR ±35 MB per bahasa, diunduh sekali</string>
     <string name="spec_refine_k">Rapikan</string>
-    <string name="spec_refine_v">Model Whisper ±820 MB diunduh sekali. Hanya tersedia di HP dengan CPU yang mendukung</string>
+    <string name="spec_refine_v">Opsional, dinyalakan di Pengaturan. Model Whisper ±820 MB diunduh sekali; hanya di HP dengan CPU yang mendukung</string>
     <string name="spec_ram_k">Memori (RAM)</string>
-    <string name="spec_ram_v">Perkiraan ±1,2 GB untuk live, tambahan ±850 MB saat Rapikan. HP 4 GB atau kurang bisa tidak stabil</string>
+    <string name="spec_ram_v">Rapikan dengan Whisper butuh tambahan ±850 MB. HP 4 GB atau kurang bisa tidak stabil</string>
     <string name="spec_storage_k">Ruang simpan</string>
-    <string name="spec_storage_v">±51 MB aplikasi, ±340 MB model live, ±820 MB model Rapikan, ditambah rekaman</string>
+    <string name="spec_storage_v">±51 MB aplikasi, ±107 MB model bahasa dan pembicara, ditambah rekaman. Model Rapikan ±820 MB bila dipakai</string>
     <string name="spec_perm_k">Izin</string>
     <string name="spec_perm_v">Mikrofon, notifikasi, dan internet (hanya untuk mengunduh model)</string>
     <string name="spec_tested_k">Diuji pada</string>
@@ -435,7 +435,7 @@
     <string name="job_waiting_other">Menunggu proses lain selesai</string>
     <string name="refine_tiny_downloading">Mengunduh model TinyASR…</string>
     <string name="refine_error_tiny_model">Model TinyASR tidak bisa disiapkan: %1$s</string>
-    <string name="detail_transcript_source_tinyasr">Transkrip hasil cepat TinyASR — jalankan Rapikan Whisper untuk hasil akhir.</string>
+    <string name="detail_transcript_source_tinyasr">Transkrip oleh TinyASR di HP ini.</string>
     <string name="detail_transcript_source_whisper">Transkrip hasil Rapikan Whisper.</string>
     <!-- Notula 0.2.6 -->
     <string name="job_elapsed">Berjalan %1$d:%2$02d</string>

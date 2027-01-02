@@ -34,7 +34,7 @@ Untuk rapat kantor, kuliah dosen, dan presentasi yang terlalu cepat untuk dicata
 | :--- | :--- |
 | **🎙️ Rekam sampai 3 jam** | Rekaman berjalan di latar belakang dengan notifikasi, tetap aman walau layar mati. Bisa dijeda, dan ada penanda waktu. |
 | **⚡ Teks langsung, tanpa internet** | Mesin suara berjalan di HP. Audio dan teksmu tidak dikirim ke mana pun. |
-| **✨ Rapikan** | Setelah rekaman, satu ketukan menjalankan model Whisper untuk hasil lebih akurat, lengkap dengan tanda baca. |
+| **✨ Rapikan** | Opsional, dinyalakan di Pengaturan: transkrip dibuat ulang dengan model Whisper. Hasilnya belum tentu lebih tepat. |
 | **📂 Impor file audio** | Punya rekaman dari aplikasi lain? Impor, dan aplikasi menyalinnya jadi teks seperti rekaman biasa. |
 | **✏️ Koreksi seperlunya** | Ketuk satu kalimat untuk memperbaiki salah dengar. Koreksimu tidak tertimpa saat Rapikan dijalankan lagi. |
 | **🤖 Kirim ke AI** | Pilih templat (ringkasan kuliah, notulen rapat, butir tindakan, perintah buatanmu sendiri, atau teks polos) dan kirim langsung ke aplikasi AI di HP-mu. Teks panjang dipecah otomatis. |
@@ -65,7 +65,7 @@ Untuk rapat kantor, kuliah dosen, dan presentasi yang terlalu cepat untuk dicata
 1. Unduh berkas `.apk` rilis **Kerani Android** terbaru dari [halaman rilis](https://github.com/tragulus/notula/releases).
 2. Buka berkasnya. Android akan meminta izin **memasang dari sumber ini**, izinkan sekali untuk aplikasi yang kamu pakai membukanya.
 3. Buka **Kerani**, beri izin **mikrofon** dan **notifikasi**.
-4. Unduh model suara sekali (±340 MB, sebaiknya lewat Wi-Fi). Sesudah itu semuanya berjalan offline.
+4. Saat pertama dibuka, setujui unduhan model bahasa dan pembicara (±107 MB, sekali saja, sebaiknya lewat Wi-Fi). Sesudah itu semuanya berjalan offline.
 
 <details>
 <summary>Muncul peringatan "aplikasi tidak dikenal" atau Play Protect?</summary>
@@ -78,7 +78,7 @@ Aplikasi ini belum diterbitkan di Play Store, jadi Android memperlakukannya seba
 
 1. **Rekam.** Ketuk tombol rekam di Beranda. Teks muncul langsung, dan kamu bisa menjeda atau memberi penanda.
 2. **Selesai.** Ketuk berhenti. Catatan tersimpan dan bisa dibuka kapan saja, lengkap dengan pemutar audio.
-3. **Rapikan (opsional).** Di layar catatan, jalankan **Rapikan** untuk hasil lebih akurat. Unduhan modelnya (±820 MB) hanya sekali.
+3. **Rapikan (opsional).** Nyalakan di Pengaturan bila ingin membandingkan dengan model Whisper. Unduhan modelnya (±820 MB) hanya sekali.
 4. **Kirim ke AI.** Ketuk **Kirim ke AI**, pilih templat, lalu pilih aplikasi AI yang terpasang.
 
 <a id="spesifikasi"></a>
@@ -92,17 +92,17 @@ Aplikasi ini belum diterbitkan di Play Store, jadi Android memperlakukannya seba
 | **Bahasa** | Indonesia |
 | **Batas rekam** | 3 jam per rekaman |
 | **Format audio** | WAV 16 kHz mono, ±115 MB per jam |
-| **Transkripsi live** | Di perangkat, tanpa internet. Model ±340 MB diunduh sekali |
-| **Rapikan** | Model Whisper ±820 MB diunduh sekali. Hanya muncul di HP dengan CPU yang mendukung |
-| **Memori (RAM)** | Perkiraan ±1,2 GB untuk live, tambahan ±850 MB saat Rapikan. HP dengan RAM 4 GB atau kurang bisa tidak stabil |
-| **Ruang simpan** | ±51 MB aplikasi, ±340 MB model live, ±820 MB model Rapikan, ditambah rekaman |
+| **Transkripsi live** | Di perangkat, tanpa internet. Model TinyASR ±35 MB per bahasa, diunduh sekali |
+| **Rapikan** | Opsional, dinyalakan di Pengaturan. Model Whisper ±820 MB diunduh sekali. Hanya muncul di HP dengan CPU yang mendukung |
+| **Memori (RAM)** | Rapikan dengan Whisper butuh tambahan ±850 MB. HP dengan RAM 4 GB atau kurang bisa tidak stabil |
+| **Ruang simpan** | ±51 MB aplikasi, ±107 MB model bahasa dan pembicara, ditambah rekaman. Model Rapikan ±820 MB bila dipakai |
 | **Izin** | Mikrofon, notifikasi, dan internet (hanya untuk mengunduh model) |
 | **Diuji pada** | Samsung Galaxy S23 Ultra (SM-S918B). Perangkat lain belum diuji |
 
 ### Batasan yang perlu kamu tahu
 
 - **Akurasi tergantung suara.** Kualitas mikrofon, jarak, dan kebisingan berpengaruh. Nama orang dan istilah asing sering salah dengar, jadi periksa bagian penting.
-- Teks live memotong ucapan per jeda, sedangkan **Rapikan** memberi hasil lebih baik dengan tanda baca.
+- Kata yang mesin kurang yakin diberi garis titik-titik; kata tanpa garis pun tetap bisa salah.
 - Sesi sangat panjang membuat HP hangat dan menguras baterai. Uji beban penuh 3 jam di banyak perangkat **belum dilakukan**.
 - Hasil transkripsi bisa memuat kesalahan. Jangan jadikan satu-satunya sumber untuk keputusan penting.
 
@@ -172,7 +172,7 @@ Dokumen lain: [`docs/benchmark.md`](docs/benchmark.md) (pemilihan mesin suara).
 
 **Requirements:** Android 10+, 64-bit ARM, about 1.2 GB of free RAM for live transcription, and roughly 1.2 GB of storage for models (downloaded once). Verified only on the Samsung Galaxy S23 Ultra (SM-S918B).
 
-**Install:** download the APK from the [latest release](https://github.com/tragulus/notula/releases), allow installing from this source, and download the voice model on first launch (about 340 MB).
+**Install:** download the APK from the [latest release](https://github.com/tragulus/notula/releases), allow installing from this source, and accept the language and speaker model download on first launch (about 107 MB).
 
 **License:** Kerani is a fork of [Trifer Noter](https://github.com/ICR-1/trifer-noter), copyright © 2026 Nousfercorp, open source under the Apache License 2.0. Third-party components remain under their own licenses (see the table above). Kerani is made and developed by Tragulus Workshop.
 
