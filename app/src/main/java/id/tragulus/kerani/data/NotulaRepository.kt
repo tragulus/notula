@@ -1,5 +1,7 @@
 package id.tragulus.kerani.data
 
+import id.tragulus.kerani.speakers.MergeUndo
+import id.tragulus.kerani.speakers.SpeakerMerge
 import id.tragulus.kerani.speakers.SpeakerNames
 import androidx.room.withTransaction
 import id.tragulus.kerani.data.db.ActionItem
@@ -163,6 +165,29 @@ class NotulaRepository(private val db: AppDatabase) {
             )
             dao.updateProfile(existing.copy(embedding = Embeddings.toBytes(merged), samples = existing.samples + 1))
         }
+    }
+
+    /** Jadikan semua label [picked] satu orang. Hasilnya untuk [undoMerge], atau null bila tidak ada yang digabung. */
+    suspend fun mergeSpeakers(recordingId: Long, picked: Set<Int>): MergeUndo? = db.withTransaction {
+        val segments = db.segmentDao().getAll(recordingId)
+        val names = db.speakerDao().getNames(recordingId)
+        val target = SpeakerMerge.target(picked, SpeakerMerge.rows(segments), names)
+        val from = (picked - setOfNotNull(target)).toList()
+        if (target == null || from.isEmpty()) return@withTransaction null
+        db.segmentDao().moveSpeakers(recordingId, from, target)
+        db.speakerDao().deleteNames(recordingId, from)
+        MergeUndo(
+            target,
+            segments.filter { it.speaker in from }.associate { it.id to it.speaker!! },
+            names.filter { it.speaker in from },
+        )
+    }
+
+    /** Hanya kalimat yang masih di label gabungan yang dikembalikan. */
+    suspend fun undoMerge(recordingId: Long, undo: MergeUndo) = db.withTransaction {
+        val now = db.segmentDao().getAll(recordingId).associateBy { it.id }
+        for ((id, speaker) in undo.labels) if (now[id]?.speaker == undo.target) db.segmentDao().setSpeaker(id, speaker)
+        undo.names.forEach { db.speakerDao().upsertName(it) }
     }
 
     suspend fun renameProfile(profile: VoiceProfile, name: String) {

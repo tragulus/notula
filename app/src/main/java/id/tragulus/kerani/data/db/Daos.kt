@@ -118,6 +118,9 @@ interface SegmentDao {
 
     @Query("UPDATE segment SET speaker = :speaker WHERE id = :id")
     suspend fun setSpeaker(id: Long, speaker: Int?)
+
+    @Query("UPDATE segment SET speaker = :into WHERE recordingId = :recordingId AND speaker IN (:from)")
+    suspend fun moveSpeakers(recordingId: Long, from: List<Int>, into: Int)
 }
 
 @Dao
@@ -196,6 +199,9 @@ interface SpeakerDao {
 
     @Query("DELETE FROM speaker_name WHERE recordingId = :recordingId")
     suspend fun clearNames(recordingId: Long)
+
+    @Query("DELETE FROM speaker_name WHERE recordingId = :recordingId AND speaker IN (:speakers)")
+    suspend fun deleteNames(recordingId: Long, speakers: List<Int>)
 
     @Query("SELECT * FROM voice_profile ORDER BY name COLLATE NOCASE")
     fun observeProfiles(): Flow<List<VoiceProfile>>

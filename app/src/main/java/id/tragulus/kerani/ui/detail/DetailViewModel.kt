@@ -13,6 +13,7 @@ import id.tragulus.kerani.data.db.MeetingNote
 import id.tragulus.kerani.data.db.Recording
 import id.tragulus.kerani.data.db.Segment
 import id.tragulus.kerani.data.db.SpeakerName
+import id.tragulus.kerani.speakers.MergeUndo
 import id.tragulus.kerani.glossary.Glossary
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -102,6 +103,24 @@ class DetailViewModel(
 
     fun renameSpeaker(speaker: Int, name: String, saveProfile: Boolean) {
         viewModelScope.launch { notula.renameSpeaker(id, speaker, name, saveProfile) }
+    }
+
+    private val _mergeUndo = MutableStateFlow<MergeUndo?>(null)
+    val mergeUndo: StateFlow<MergeUndo?> = _mergeUndo.asStateFlow()
+
+    fun mergeSpeakers(picked: Set<Int>) {
+        viewModelScope.launch { _mergeUndo.value = notula.mergeSpeakers(id, picked) }
+    }
+
+    fun undoMerge() {
+        val undo = _mergeUndo.value ?: return
+        _mergeUndo.value = null
+        viewModelScope.launch { notula.undoMerge(id, undo) }
+    }
+
+    /** Label baru dari Kenali ulang tidak boleh ditimpa Urungkan yang lama. */
+    fun forgetMerge() {
+        _mergeUndo.value = null
     }
 
     /** Nama tampilan pembicara: dari tabel nama, atau "Pembicara N". */

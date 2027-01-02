@@ -364,7 +364,12 @@
     <string name="detail_search_close">Close search</string>
     <string name="speakers_title">Speakers</string>
     <string name="speakers_body">Find out who spoke when. Everything is processed on the phone.</string>
-    <string name="speakers_body_done">Tap a speaker name to change it. Names can be saved as voice profiles.</string>
+    <string name="speakers_body_done">Tick labels that are the same person, then merge them. Tap a name to change it. Recognizing again starts the labels over.</string>
+    <string name="speakers_merge">Merge %1$d labels</string>
+    <string name="speakers_merged">Merged into %1$s</string>
+    <string name="speakers_sample">Listen to %1$s</string>
+    <string name="speakers_sample_stop">Stop %1$s</string>
+    <string name="action_undo">Undo</string>
     <string name="speakers_run">Identify speakers</string>
     <string name="speakers_rerun">Identify again</string>
     <string name="speakers_download">Download the speaker model (±35 MB)</string>

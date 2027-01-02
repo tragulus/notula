@@ -5,6 +5,28 @@ Nousfercorp (rilis 1.3, lisensi Apache-2.0). Lisensi dan atribusi asli dipertaha
 lihat `LICENSE`, `NOTICE`, dan layar Tentang/kredit di dalam aplikasi. Berkas ini mencatat
 perubahan yang dibuat di fork ini, sesuai ketentuan Apache License 2.0.
 
+## 0.4.0 — Tampilan baru, pemisahan pembicara, dan impor lebih cepat (HP, 2 Januari 2027)
+
+Versi HP 0.4.0 (versionCode 34). Versi komputer tidak berubah. Dicoba di Huawei Pura 80 Pro, kecuali gabung pembicara
+yang baru lolos uji otomatis.
+
+- Tampilan baru: kartu putih membulat, tombol rekam merah, tema terang dan gelap, Pengaturan lebih ringkas.
+- Impor rekaman memakai TinyASR. Di Huawei Pura 80 Pro, 1 jam rekaman selesai dalam 6 sampai 11 menit, termasuk
+  memisahkan pembicara.
+- Pembicara dikenali sambil teks ditulis. Kalimat dipotong saat suaranya berganti, dan batas kemiripan suara mengikuti
+  rekamannya. Hasilnya belum sempurna.
+- Daftar pembicara: dengarkan contoh suara, centang label yang ternyata satu orang, lalu gabungkan. Bisa diurungkan.
+- Kata yang mesin kurang yakin diberi garis titik-titik dan bisa diketuk untuk dibetulkan.
+- Rekaman dari aplikasi lain bisa dibagikan langsung ke Kerani.
+- Cari kata di dalam satu rekaman.
+- Rapikan dengan Whisper sekarang pilihan, mati dari awal, dan dinyalakan di Pengaturan.
+- Rekaman tidak terpotong bila aplikasi mati mendadak, dan unduhan model yang terputus dilanjutkan.
+- Rekaman dan pengaturan dari versi sebelumnya ikut pindah otomatis.
+
+## 0.3.9 — TinyASR menjadi mesin transkrip langsung (HP, 31 Desember 2026)
+
+Versi HP 0.3.9 (versionCode 33). Versi komputer tidak berubah.
+
 ## 0.3.8 — Unduhan pembaruan tidak lagi terputus (HP, 24 Desember 2026)
 
 Versi HP 0.3.8 (versionCode 32). Versi komputer tidak berubah.

@@ -391,7 +391,12 @@
 
     <string name="speakers_title">Pembicara</string>
     <string name="speakers_body">Kenali siapa berbicara kapan. Semua diproses di ponsel.</string>
-    <string name="speakers_body_done">Ketuk nama pembicara untuk menggantinya. Nama bisa disimpan sebagai profil suara.</string>
+    <string name="speakers_body_done">Centang label yang ternyata satu orang, lalu gabungkan. Ketuk nama untuk menggantinya. Kenali ulang membuat label dari awal lagi.</string>
+    <string name="speakers_merge">Gabungkan %1$d label</string>
+    <string name="speakers_merged">Digabung ke %1$s</string>
+    <string name="speakers_sample">Dengarkan suara %1$s</string>
+    <string name="speakers_sample_stop">Hentikan suara %1$s</string>
+    <string name="action_undo">Urungkan</string>
     <string name="speakers_run">Kenali pembicara</string>
     <string name="speakers_rerun">Kenali ulang</string>
     <string name="speakers_download">Unduh model pembicara (±35 MB)</string>

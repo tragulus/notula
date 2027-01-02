@@ -4,6 +4,7 @@ import androidx.compose.ui.layout.onSizeChanged
 import id.tragulus.kerani.ui.process.ProcessModeActivity
 import android.os.SystemClock
 import androidx.compose.runtime.produceState
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.delay
 import id.tragulus.kerani.importer.Jobs
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -81,6 +82,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -115,6 +117,8 @@ import id.tragulus.kerani.data.db.FieldNote
 import id.tragulus.kerani.export.Exporter
 import id.tragulus.kerani.export.MeetingData
 import id.tragulus.kerani.export.Sharing
+import id.tragulus.kerani.speakers.SpeakerMerge
+import id.tragulus.kerani.speakers.SpeakerRow
 import id.tragulus.kerani.speakers.SpeakerService
 import id.tragulus.kerani.ui.field.rememberFieldActions
 import android.widget.Toast
@@ -309,6 +313,17 @@ fun DetailScreen(
                     else -> null
                 }
             }
+        }
+        // Cuplikan suara di daftar pembicara berhenti sendiri, kecuali pengguna sudah memutar bagian lain.
+        val mergeUndo by viewModel.mergeUndo.collectAsState()
+        val speakerRows = remember(segments) { SpeakerMerge.rows(segments) }
+        var sampling by remember { mutableStateOf<SpeakerRow?>(null) }
+        LaunchedEffect(sampling) {
+            val s = sampling ?: return@LaunchedEffect
+            snapshotFlow { player.positionMs to player.isPlaying }
+                .first { (at, on) -> !on || at >= s.sampleEndMs || at < s.sampleStartMs - 1_000 }
+            if (player.isPlaying && player.positionMs in s.sampleEndMs..s.sampleEndMs + 1_500) player.toggle()
+            sampling = null
         }
         val showTool = when (openTool) {
             DetailTool.SPEAKERS -> segments.isNotEmpty() && current.audioPath != null
@@ -614,7 +629,19 @@ fun DetailScreen(
                                 hasLabels = segments.any { it.speaker != null },
                                 canRun = idle,
                                 onDownload = onDownloadSpeakerModel,
-                                onRun = { openTool = null; onLabelSpeakers() },
+                                onRun = { openTool = null; viewModel.forgetMerge(); onLabelSpeakers() },
+                                rows = speakerRows,
+                                label = { speakerLabel(it).orEmpty() },
+                                playing = sampling?.speaker.takeIf { player.isPlaying },
+                                canListen = current.audioPath != null && !player.error,
+                                onListen = { row ->
+                                    if (player.isPlaying && sampling == row) player.toggle()
+                                    else { sampling = row; player.playFrom(row.sampleStartMs) }
+                                },
+                                onRename = { renaming = it },
+                                onMerge = { viewModel.mergeSpeakers(it) },
+                                merged = mergeUndo?.let { speakerLabel(it.target) },
+                                onUndo = { viewModel.undoMerge() },
                             )
                             // Notula 0.3.0: minta komputer yang dipasangkan memproses rekaman ini.
                             DetailTool.COMPUTER -> ComputerProcessCard(
