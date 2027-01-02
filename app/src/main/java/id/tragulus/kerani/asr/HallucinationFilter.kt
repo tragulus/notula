@@ -13,6 +13,8 @@ object HallucinationFilter {
         Regex("""\b(thank\s+you|thanks)(\s+(so|very)\s+much)?\s+for\s+watching\b[^.!?]*[.!?]?""", RegexOption.IGNORE_CASE),
         // Kredit subtitle selalu di akhir; buang sampai akhir teks (nama situs memuat titik).
         Regex("""\b(subtitle|subtitles)\s+(by|oleh)\b.*$""", RegexOption.IGNORE_CASE),
+        // Di tengah rekaman kredit ini diikuti ucapan sungguhan, jadi hanya satu kata sesudahnya yang dibuang.
+        Regex("""\bsari\s*kata\s+(oleh|by)\s+\S+""", RegexOption.IGNORE_CASE),
         Regex("""\bamara\.org\b""", RegexOption.IGNORE_CASE),
     )
     private val SPACES = Regex("""\s+""")

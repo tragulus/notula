@@ -41,6 +41,7 @@ import id.tragulus.kerani.importer.ImportController
 import id.tragulus.kerani.importer.JobKind
 import id.tragulus.kerani.importer.PendingJobs
 import id.tragulus.kerani.util.WorkPower
+import id.tragulus.kerani.speakers.SpeakerFollower
 import id.tragulus.kerani.util.ProcessLog
 import id.tragulus.kerani.importer.Checkpoints
 import id.tragulus.kerani.importer.JobEnd
@@ -487,6 +488,8 @@ class RefineService : Service() {
                 cancelled.remove(id)
                 engines.remove(id)
                 ImportController.clear(id)
+                // Segmen baru belum berlabel: tempelkan lagi pembicaranya bila rekaman ini pernah dikenali.
+                if (replaced && db.speakerDao().getNames(id).isNotEmpty()) SpeakerFollower.finishLabels(this@RefineService, id)
             }
         }
     }

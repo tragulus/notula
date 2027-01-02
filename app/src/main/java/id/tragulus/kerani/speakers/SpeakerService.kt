@@ -256,10 +256,14 @@ class SpeakerService : Service() {
             val renum = used.withIndex().associate { (i, old) -> old to i }
 
             val profiles = db.speakerDao().getProfiles().map { it.name to Embeddings.fromBytes(it.embedding) }
-            val taken = HashSet<String>()
+            // Transkrip yang dilabeli ulang (mis. sesudah Rapikan) mempertahankan nama yang sudah diberikan pengguna.
+            val given = db.speakerDao().getNames(id)
+                .mapNotNull { n -> n.embedding?.let { n.name to Embeddings.fromBytes(it) } }
+            val kept = SpeakerNames.keep(given, used.map { res.centroids[it] })
+            val taken = kept.filterNotNullTo(HashSet())
             val names = used.mapIndexed { i, old ->
                 val c = res.centroids[old]
-                val match = profiles
+                val match = kept[i] ?: profiles
                     .map { (name, emb) -> name to Embeddings.cosine(emb, c) }
                     .filter { it.second >= SpeakerLabeler.PROFILE_THRESHOLD && it.first !in taken }
                     .maxByOrNull { it.second }
@@ -291,10 +295,12 @@ class SpeakerService : Service() {
                 failed = error != null,
             )
             when {
+                // Hasil hitungannya disimpan, supaya transkrip yang diganti Rapikan bisa langsung dilabeli lagi.
+                end == JobEnd.SUCCESS -> PendingJobs.remove(this@SpeakerService, id, JobKind.SPEAKERS)
                 !end.keepCheckpoint -> PendingJobs.discard(this@SpeakerService, id, JobKind.SPEAKERS)
                 !end.autoResume -> PendingJobs.remove(this@SpeakerService, id, JobKind.SPEAKERS)
             }
-            ProcessLog.log("pembicara", "id=$id berakhir: $end, titik simpan ${if (end.keepCheckpoint) "disimpan" else "dihapus"}")
+            ProcessLog.log("pembicara", "id=$id berakhir: $end, titik simpan ${if (end.keepCheckpoint || end == JobEnd.SUCCESS) "disimpan" else "dihapus"}")
             withContext(NonCancellable + Dispatchers.IO) {
                 error?.let { msg ->
                     db.recordingDao().getById(id)?.let { r ->
