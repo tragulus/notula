@@ -8,6 +8,7 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.ServiceInfo
 import android.os.IBinder
 import android.os.PowerManager
@@ -192,10 +193,14 @@ class SpeakerService : Service() {
                         windowShiftRatio = shift,
                     )
                     lastProgressAt.set(SystemClock.uptimeMillis())
-                    labeler!!.run(
+                    var state = saved?.state
+                    val labels = labeler!!.run(
                         audio,
                         resume = saved?.state,
-                        onWindow = { st -> if (!abandoned.get()) SpeakerCheckpoint.save(this@SpeakerService, id, audio, shift, st) },
+                        onWindow = { st ->
+                            state = st
+                            if (!abandoned.get()) SpeakerCheckpoint.save(this@SpeakerService, id, audio, shift, st)
+                        },
                     ) { p ->
                         if (abandoned.get() || id in cancelled || ImportController.isCancelled(id)) return@run false
                         // Notula 0.3.5: beri jalan untuk rekaman yang sedang berjalan.
@@ -222,6 +227,19 @@ class SpeakerService : Service() {
                         }
                         true
                     }
+                    if (labels != null && applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0) {
+                        labeler?.release()
+                        labeler = null
+                        state?.let { report("$id asli", it) }
+                        // Dijalankan ulang atas rekaman yang sudah selesai: bandingkan dengan pemisahan yang lebih halus.
+                        if (saved != null && saved.fraction > 0.995f) runCatching {
+                            reportFine(id, audio) {
+                                lastProgressAt.set(SystemClock.uptimeMillis())
+                                check(!abandoned.get() && id !in cancelled && !ImportController.isCancelled(id)) { "dibatalkan" }
+                            }
+                        }.onFailure { ProcessLog.log("pembicara", "ukur $id halus gagal: ${it.message}") }
+                    }
+                    labels
                 }
                 labeler?.let { l -> runCatching { l.release() } }
                 outcome.complete(r)
@@ -330,6 +348,22 @@ class SpeakerService : Service() {
                 cancelled.remove(id)
                 ImportController.clear(id)
             }
+        }
+    }
+
+    private fun report(name: String, st: LabelerState) =
+        VoiceReport.lines(name, st).forEach { ProcessLog.log("pembicara", it) }
+
+    /** Hanya APK uji: 15 menit pertama dengan pemisahan suara yang jauh lebih teliti di dalam tiap jendela. */
+    private fun reportFine(id: Long, audio: File, tick: () -> Unit) {
+        val store = (application as KeraniApp).container.speakerModels
+        val l = SpeakerLabeler(store.segmentationFile, store.embeddingFile, WorkPower.heavyThreads, clusterThreshold = 0.5f)
+        try {
+            var st: LabelerState? = null
+            repeat(5) { if (SpeakerLabeler.windowReady(audio, st)) st = l.advance(audio, st, tick) }
+            st?.let { report("$id halus", it) }
+        } finally {
+            l.release()
         }
     }
 

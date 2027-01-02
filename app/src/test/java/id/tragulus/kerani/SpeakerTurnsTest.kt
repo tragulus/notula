@@ -5,9 +5,11 @@ import id.tragulus.kerani.asr.TinyWord
 import id.tragulus.kerani.asr.WordTimes
 import id.tragulus.kerani.data.db.Segment
 import id.tragulus.kerani.refine.TinySentenceMerger
+import id.tragulus.kerani.speakers.LabelerState
 import id.tragulus.kerani.speakers.SpeakerSpan
 import id.tragulus.kerani.speakers.SpeakerTurns
 import id.tragulus.kerani.speakers.VoiceLinker
+import id.tragulus.kerani.speakers.VoiceReport
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -82,5 +84,13 @@ class SpeakerTurnsTest {
         assertEquals(p.of[1], p.of[3])
         assertEquals(p.of[1], p.of[4])
         assertEquals(p.of.toSet(), p.centroids.keys)
+    }
+
+    @Test
+    fun voiceReportHoldsSimilarityAndTimesOnly() {
+        val st = LabelerState(0, listOf(SpeakerSpan(1_000, 3_500, 0), SpeakerSpan(4_000, 4_200, 2)), listOf(v(0.0), v(0.0), v(90.0)))
+        val one = VoiceReport.code(1f)
+        val zero = VoiceReport.code(0f)
+        assertEquals(listOf("ukur 7 asli mirip n=3 $one/$zero$zero", "ukur 7 asli kapan 0:10+25 2:40+2"), VoiceReport.lines("7 asli", st))
     }
 }

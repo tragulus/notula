@@ -35,6 +35,7 @@ class SpeakerLabeler(
     embeddingModel: File,
     threads: Int = 2,
     windowShiftRatio: Float = WINDOW_SHIFT_RATIO,
+    clusterThreshold: Float = CLUSTER_THRESHOLD,
 ) {
     init {
         // Notula 0.2.4: berkas model rusak/terpotong membuat native menghentikan seluruh aplikasi, jadi diperiksa dulu.
@@ -51,7 +52,7 @@ class SpeakerLabeler(
                 numThreads = threads,
             ),
             embedding = embConfig,
-            clustering = FastClusteringConfig(numClusters = -1, threshold = CLUSTER_THRESHOLD),
+            clustering = FastClusteringConfig(numClusters = -1, threshold = clusterThreshold),
             minDurationOn = 0.3f,
             minDurationOff = 0.5f,
         ),
@@ -206,7 +207,7 @@ class SpeakerLabeler(
          * sering menyatukan beberapa orang. Ganti model berarti menyetel ulang semuanya.
          */
         /** Ambang pengelompokan di dalam satu jendela. Makin besar makin sedikit pembicara. */
-        private const val CLUSTER_THRESHOLD = 0.8f
+        const val CLUSTER_THRESHOLD = 0.8f
         /** Kemiripan minimal untuk menamai pembicara dari profil suara. */
         const val PROFILE_THRESHOLD = 0.65f
 
