@@ -96,7 +96,8 @@ class AppContainer(private val app: Application) {
     }
 
     /** Jaringan berbayar menurut kuota (paket data atau tethering). */
-    fun onMeteredNetwork(): Boolean = app.getSystemService(ConnectivityManager::class.java)?.isActiveNetworkMetered ?: true
+    fun onMeteredNetwork(): Boolean =
+        runCatching { app.getSystemService(ConnectivityManager::class.java)?.isActiveNetworkMetered }.getOrNull() ?: true
 
     suspend fun openStarterModels() = starterModels.open(
         fresh = { listOf("models", "recordings").none { d -> File(app.filesDir, d).walkTopDown().any { it.isFile } } },

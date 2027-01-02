@@ -108,7 +108,7 @@ jobs:
           SHA=$(sha256sum "$APK" | cut -d' ' -f1)
           # Catatan rilis = bagian "## <versi>" di CHANGELOG_NOTULA.md.
           awk -v v="$VER" '$0 ~ "^## "v" " {f=1; next} /^## / {f=0} f' CHANGELOG_NOTULA.md > catatan.txt
-          { echo; echo "Versi HP (Android). Versi komputer punya rilis sendiri (tag desktop-v...)."; echo; echo "SHA-256 ${APK}: ${SHA}"; } >> catatan.txt
+          { echo; echo "Versi HP (Android). Versi komputer punya rilis sendiri (tag desktop-v...)."; echo; echo "SHA-256 kerani-${VER}.apk dan ${APK} (isinya sama): ${SHA}"; } >> catatan.txt
           gh release create "android-v${VER}" "$APK" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Kerani Android ${VER}" --notes-file catatan.txt --latest=false
           echo "terbit=1" >> "$GITHUB_OUTPUT"
@@ -149,7 +149,7 @@ jobs:
         run: |
           set -euo pipefail
           awk -v v="$VER" '$0 ~ "^## "v" " {f=1; next} /^## / {f=0} f' CHANGELOG_NOTULA.md > catatan.txt
-          { echo; echo "Versi komputer: Mac (Apple Silicon) notula-mac-${VER}.dmg, Windows (x64) notula-windows-${VER}.exe, Linux (x64) notula-linux-${VER}.AppImage dan .deb. Berkas menyusul setelah build tiap sistem selesai. Versi HP punya rilis sendiri (tag android-v...)."; } >> catatan.txt
+          { echo; echo "Versi komputer: Mac (Apple Silicon) kerani-mac-${VER}.dmg, Windows (x64) kerani-windows-${VER}.exe, Linux (x64) kerani-linux-${VER}.AppImage dan .deb. Berkas berawalan notula isinya sama, untuk pembaruan dari versi lama. Berkas menyusul setelah build tiap sistem selesai. Versi HP punya rilis sendiri (tag android-v...)."; } >> catatan.txt
           gh release create "desktop-v${VER}" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "Kerani Komputer ${VER}" --notes-file catatan.txt --latest=false
           echo "terbit=1" >> "$GITHUB_OUTPUT"
@@ -180,6 +180,31 @@ jobs:
     uses: ./.github/workflows/build-linux.yml
     with:
       release_tag: desktop-v${{ needs.desktop.outputs.ver }}
+
+  # Tiap berkas notula-* di rilis HP dan komputer terbaru mendapat salinan bernama kerani-*. Nama notula-* tetap ada
+  # karena Cek Pembaruan di versi lama (HP sampai 0.4.0, komputer sampai 0.3.7) mencari nama itu. Aman diulang.
+  nama-kerani:
+    needs: [android, desktop, mac, windows, linux]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Tambahkan berkas bernama kerani
+        run: |
+          set -euo pipefail
+          R="$GITHUB_REPOSITORY"
+          for T in "android-v${{ needs.android.outputs.ver }}" "desktop-v${{ needs.desktop.outputs.ver }}"; do
+            ADA=$(gh release view "$T" --repo "$R" --json assets -q '.assets[].name') || { echo "Rilis $T belum ada."; continue; }
+            for f in $(grep '^notula-' <<< "$ADA" || true); do
+              k="kerani-${f#notula-}"
+              if grep -qxF "$k" <<< "$ADA"; then continue; fi
+              gh release download "$T" --repo "$R" --pattern "$f"
+              mv "$f" "$k"
+              gh release upload "$T" "$k" --repo "$R"
+              rm "$k"
+            done
+          done
 
   # Notula 0.3.0: rilis jembatan v0.3.0 (sekali saja) untuk instalasi lama yang masih membaca rilis "Latest".
   # Berisi APK, DMG, EXE (wajib) dan paket Linux (bila ada) dari kedua rilis kanal 0.3.0. Bisa diulang lewat

@@ -27,8 +27,8 @@ android {
         applicationId = "id.tragulus.notula"
         minSdk = 29
         targetSdk = 36
-        versionCode = 34
-        versionName = "0.4.0"
+        versionCode = 35
+        versionName = "0.4.1"
 
         // Pustaka native sherpa-onnx hanya disediakan untuk arm64 (PRD: ABI arm64-v8a).
         ndk {
@@ -110,6 +110,8 @@ android {
     // Notula: APK rilis dibangun di GitHub Actions; pemeriksaan lint tidak boleh menggagalkan rilis.
     lint {
         checkReleaseBuilds = false
+        // 0.4.0 langsung tertutup di pemasangan baru karena satu izin tidak dicantumkan. Build APK menjalankan lintDebug.
+        checkOnly += "MissingPermission"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11

@@ -10,11 +10,11 @@ import java.net.URL
  *
  * Notula 0.3.0: versi komputer terpisah dari versi Android. Rilis komputer bertag desktop-v<versi> dan hanya dibaca
  * Notula komputer; rilis Android bertag android-v<versi>. Daftar tag dibaca dari umpan releases.atom (cadangan: API
- * GitHub). Rilis lama bertag v<versi> (sampai jembatan 0.3.0) tetap dikenali. Berkas: notula-mac-<versi>.dmg,
- * notula-windows-<versi>.exe, notula-linux-<versi>.AppImage atau notula-linux-<versi>.deb.
+ * GitHub). Rilis lama bertag v<versi> (sampai jembatan 0.3.0) tetap dikenali. Berkas: kerani-mac-<versi>.dmg,
+ * kerani-windows-<versi>.exe, kerani-linux-<versi>.AppImage atau kerani-linux-<versi>.deb; rilis lama berawalan notula-.
  */
 object Update {
-    private const val REPO = "https://github.com/tragulus/notula"
+    private const val REPO = "https://github.com/tragulus/kerani"
     const val CHANNEL = "desktop-v"
 
     sealed interface Result {
@@ -27,10 +27,10 @@ object Update {
     /** Linux: berjalan sebagai AppImage (berkasnya bisa diganti langsung) atau dari paket .deb. */
     val appImage: File? get() = System.getenv("APPIMAGE")?.let(::File)?.takeIf { it.isFile }
 
-    fun assetName(version: String): String = when {
-        Platform.isWindows -> "notula-windows-$version.exe"
-        Platform.isLinux -> if (appImage != null) "notula-linux-$version.AppImage" else "notula-linux-$version.deb"
-        else -> "notula-mac-$version.dmg"
+    fun assetName(version: String, prefix: String = "kerani"): String = when {
+        Platform.isWindows -> "$prefix-windows-$version.exe"
+        Platform.isLinux -> if (appImage != null) "$prefix-linux-$version.AppImage" else "$prefix-linux-$version.deb"
+        else -> "$prefix-mac-$version.dmg"
     }
 
     /** Tag milik kanal komputer: desktop-v<versi>, atau tag lama v<versi>. */
@@ -45,11 +45,13 @@ object Update {
         val tag = newestOwn(listTags()) ?: return Result.Failed("Belum ada rilis komputer")
         val version = versionOf(tag)
         if (compare(version, current) <= 0) return Result.UpToDate(version)
-        val name = assetName(version)
-        val url = "$REPO/releases/download/$tag/$name"
-        val (code, conn) = follow(url) { it.setRequestProperty("Range", "bytes=0-0") }
-        conn.disconnect()
-        if (code == 200 || code == 206) Result.Available(version, url, name) else Result.NoDmg(version)
+        for (name in listOf(assetName(version), assetName(version, "notula"))) {
+            val url = "$REPO/releases/download/$tag/$name"
+            val (code, conn) = follow(url) { it.setRequestProperty("Range", "bytes=0-0") }
+            conn.disconnect()
+            if (code == 200 || code == 206) return Result.Available(version, url, name)
+        }
+        Result.NoDmg(version)
     }.getOrElse { Result.Failed(it.message ?: it.javaClass.simpleName) }
 
     /** Tag rilis terbaru: umpan Atom (±10 rilis terakhir, tanpa batas API) lalu API bila kanal ini tidak ada di sana. */
@@ -58,7 +60,7 @@ object Update {
         val atom = runCatching { read("$REPO/releases.atom") }.getOrNull()
         val fromAtom = atom?.let { a -> tagRe.findAll(a).map { it.groupValues[1] }.distinct().toList() }.orEmpty()
         if (fromAtom.any { it.startsWith(CHANNEL) }) return fromAtom
-        val api = runCatching { read("https://api.github.com/repos/tragulus/notula/releases?per_page=100") }.getOrNull()
+        val api = runCatching { read("https://api.github.com/repos/tragulus/kerani/releases?per_page=100") }.getOrNull()
         val fromApi = api?.let { a -> Regex(""""tag_name"\s*:\s*"([^"]+)"""").findAll(a).map { it.groupValues[1] }.toList() }.orEmpty()
         return (fromAtom + fromApi).distinct().ifEmpty { error("Daftar rilis tidak bisa dibaca") }
     }

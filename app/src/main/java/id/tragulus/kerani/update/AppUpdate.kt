@@ -19,7 +19,7 @@ import java.net.URL
 
 /**
  * Pembaruan dari dalam aplikasi: memeriksa rilis terbaru repo publik
- * tragulus/notula di GitHub (API publik, tanpa token/key), mengunduh aset
+ * tragulus/kerani di GitHub (API publik, tanpa token/key), mengunduh aset
  * .apk-nya, lalu memicu installer Android.
  *
  * Sejak 0.3.0 rilis Android memakai tag "android-vX.Y.Z" dengan aset notula-X.Y.Z.apk;
@@ -27,7 +27,7 @@ import java.net.URL
  */
 object AppUpdate {
 
-    private const val REPO = "tragulus/notula"
+    private const val REPO = "tragulus/kerani"
 
     /** Notula 0.3.0: Android punya kanal rilis sendiri (tag android-vX.Y.Z), terpisah dari versi komputer. */
     private const val CHANNEL = "android-v"
@@ -66,7 +66,7 @@ object AppUpdate {
      * Notula 0.3.0: hanya tag kanal Android (android-vX.Y.Z) dan tag lama gabungan (vX.Y.Z) yang dihitung,
      * sehingga rilis khusus komputer (desktop-v...) tidak memicu pembaruan di HP. Daftar tag dibaca dari feed
      * Atom github.com (tanpa batas API); API GitHub hanya cadangan. Alamat APK disusun dari nama aset yang
-     * selalu dipakai rilis.yml: notula-<versi>.apk.
+     * selalu dipakai rilis.yml: kerani-<versi>.apk (rilis lama: notula-<versi>.apk).
      */
     suspend fun check(currentVersion: String): CheckResult = withContext(Dispatchers.IO) {
         val tags = runCatching { tagsFromFeed(currentVersion) }.getOrNull()?.takeIf { it.isNotEmpty() }
@@ -152,7 +152,11 @@ object AppUpdate {
     }
 
     private fun probeApk(tag: String, version: String, currentVersion: String): CheckResult {
-        val name = "notula-$version.apk"
+        val found = probeApk(tag, version, currentVersion, "kerani-$version.apk")
+        return if (found is CheckResult.NoApk) probeApk(tag, version, currentVersion, "notula-$version.apk") else found
+    }
+
+    private fun probeApk(tag: String, version: String, currentVersion: String, name: String): CheckResult {
         val url = "https://github.com/$REPO/releases/download/$tag/$name"
         // Ukuran dibaca dari Content-Range permintaan 1 byte; HEAD ke penyimpanan aset GitHub ditolak (401).
         val (code, apkConn) = resolve(url, "GET", currentVersion) { it.setRequestProperty("Range", "bytes=0-0") }
@@ -181,7 +185,7 @@ object AppUpdate {
         onProgress: (Float?) -> Unit,
     ): File = withContext(Dispatchers.IO) {
         val dir = File(context.cacheDir, "updates").apply { mkdirs() }
-        val safeName = release.apkName.substringAfterLast('/').ifBlank { "notula-${release.version}.apk" }
+        val safeName = release.apkName.substringAfterLast('/').ifBlank { "kerani-${release.version}.apk" }
         val target = File(dir, safeName)
         val part = File(dir, "$safeName.part")
         // Notula 0.2.3: selalu unduh dari awal (sisa .part lama bisa membuat APK rusak), lalu periksa

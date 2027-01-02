@@ -56,6 +56,9 @@ jobs:
       - name: Uji unit
         run: ./gradlew :app:testDebugUnitTest --stacktrace
 
+      - name: Periksa izin yang dipakai sudah dicantumkan
+        run: ./gradlew :app:lintDebug --stacktrace
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
