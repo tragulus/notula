@@ -19,6 +19,13 @@ object HallucinationFilter {
     )
     private val SPACES = Regex("""\s+""")
 
+    /**
+     * TinyASR: satu kalimat utuh yang isinya hanya frasa penutup video (sering muncul saat musik). Ucapan yang wajar di
+     * rapat seperti "terima kasih sudah mendengarkan" tidak dianggap karangan.
+     */
+    fun isVideoClosing(sentence: String): Boolean =
+        clean(sentence).isEmpty() && !sentence.contains("mendengarkan", true) && !sentence.contains("melihat", true)
+
     /** Mengembalikan teks tanpa frasa halusinasi yang dikenal; kosong bila tidak ada isi tersisa. */
     fun clean(text: String): String {
         var t = text

@@ -148,7 +148,7 @@ data class TinyWord(val text: String, val startMs: Long, val endMs: Long) {
             var cur = ArrayList<TinyWord>()
             fun flush() {
                 val text = cur.joinToString(" ") { it.text }.trim()
-                if (text.isNotEmpty()) out += AsrEvent.Final(text, cur.minOf { it.startMs }, cur.maxOf { it.endMs })
+                if (text.isNotEmpty() && !HallucinationFilter.isVideoClosing(text)) out += AsrEvent.Final(text, cur.minOf { it.startMs }, cur.maxOf { it.endMs })
                 cur = ArrayList()
             }
             for (w in words) {

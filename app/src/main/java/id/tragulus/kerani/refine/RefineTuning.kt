@@ -1,5 +1,7 @@
 package id.tragulus.kerani.refine
 
+import id.tragulus.kerani.asr.HallucinationFilter
+
 /**
  * Notula 0.2.14: jumlah utas Whisper dipilih dengan mengukur di HP itu sendiri, bukan ditebak.
  *
@@ -202,7 +204,7 @@ class TinySentenceMerger(
         if (piece.isEmpty()) return emptyList()
         val done = ArrayList<TinySentence>(2)
         if (pending && (pieceStartMs - endMs >= gapMs || pieceEndMs - startMs > maxMs)) {
-            done += flush()!!
+            flush()?.let { done += it }
         }
         if (!pending) {
             startMs = pieceStartMs
@@ -211,18 +213,19 @@ class TinySentenceMerger(
         }
         text.append(piece)
         endMs = maxOf(endMs, pieceEndMs)
-        if (endsSentence(piece)) done += flush()!!
+        if (endsSentence(piece)) flush()?.let { done += it }
         return done
     }
 
-    /** Keluarkan kalimat yang sedang digabung, atau null bila tidak ada. */
+    /** Keluarkan kalimat yang sedang digabung, atau null bila tidak ada atau hanya karangan mesin. */
     fun flush(): TinySentence? {
         if (!pending) return null
         val sentence = TinySentence(startMs, endMs, text.toString())
         text.setLength(0)
         startMs = 0
         endMs = 0
-        return sentence
+        // Potongannya per kata, jadi frasa karangan baru bisa dikenali sesudah kalimatnya utuh.
+        return sentence.takeUnless { HallucinationFilter.isVideoClosing(it.text) }
     }
 
     private fun endsSentence(piece: String): Boolean {
