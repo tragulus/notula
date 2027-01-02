@@ -87,6 +87,40 @@ class SpeakerTurnsTest {
         assertEquals(p.of.toSet(), p.centroids.keys)
     }
 
+    private fun said(id: Long, startMs: Long, text: String, edited: Boolean = false): Segment {
+        val n = text.split(" ").size
+        return Segment(id, 1, startMs, startMs + n * 300L, text, edited, wordTimes = WordTimes.encode(List(n) { it * 300L }, 0))
+    }
+
+    @Test
+    fun turnBoundaryMovesToTheNearestSentenceEnd() {
+        val a = said(1, 0, "di mana itu? Ngomongin opening-nya itu").copy(doubts = "0:Ngomongin")
+        val b = said(2, 1_800, "ada di sosmed juga Pak")
+        val p = SpeakerTurns.tidy(listOf(a to 2, b to 3))
+        assertEquals(listOf("di mana itu?", "Ngomongin opening-nya itu ada di sosmed juga Pak"), p.map { it.first.text })
+        assertEquals(listOf(0L to 900L, 900L to 3_300L), p.map { it.first.startMs to it.first.endMs })
+        assertEquals("Ngomongin(?) opening-nya itu ada di sosmed juga Pak", Doubts.annotate(p[1].first.text, p[1].first.doubts))
+        assertEquals(List(8) { it * 300L }, WordTimes.of(p[1].first.text, p[1].first.wordTimes))
+        assertEquals(listOf(1L, 2L), p.map { it.first.id })
+
+        val q = SpeakerTurns.tidy(listOf(said(1, 0, "untuk apa beda lagi itu") to 3, said(2, 1_800, "lagi ya? Beda lagi sih") to 2))
+        assertEquals(listOf("untuk apa beda lagi itu lagi ya?", "Beda lagi sih"), q.map { it.first.text })
+        // Suntingan pengguna, jeda panjang, dan orang yang sama tidak diubah.
+        for (x in listOf(listOf(a.copy(edited = true) to 2, b to 3), listOf(a to 2, b.copy(startMs = 9_000, endMs = 10_500) to 3), listOf(a to 2, b to 2)))
+            assertEquals(x, SpeakerTurns.tidy(x))
+    }
+
+    @Test
+    fun shortAsideInsideASentenceJoinsItButRealRepliesStay() {
+        fun labels(vararg t: String): List<Int?> {
+            var at = 0L
+            return SpeakerTurns.tidy(t.mapIndexed { i, x -> said(i + 1L, at, x).also { at = it.endMs } to if (i == 1) 2 else 3 }).map { it.second }
+        }
+        assertEquals(listOf(3, 3, 3), labels("Sistemnya kan kita misalnya kayak", "besok nih Nataru, kita butuh misalnya", "tujuh hari karena rame"))
+        assertEquals(listOf(3, 2, 3), labels("yang baru Pak ya, Tugu Selatan,", "oh jadi memang disebar,", "toko-tokonya kita pegang gitu"))
+        assertEquals(listOf(3, 2, 3), labels("jadi dari internal sih", "Termasuk plastik", "ya pasti kardus yang lain"))
+    }
+
     @Test
     fun roomThatMakesEveryVoiceAlikeStillKeepsPeopleApart() {
         // Komponen bersama (ruangan) membuat dua orang 0,7 mirip, di atas batas tetap 0,65.

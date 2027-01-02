@@ -396,6 +396,9 @@
     <string name="speakers_rerun">Kenali ulang</string>
     <string name="speakers_download">Unduh model pembicara (±35 MB)</string>
     <string name="speakers_progress">Mengenali pembicara… %1$d%%</string>
+    <plurals name="speakers_done">
+        <item quantity="other">Selesai: %1$d pembicara dikenali</item>
+    </plurals>
     <string name="speakers_notif_title">Mengenali pembicara</string>
     <string name="notif_title_percent">%1$s · %2$d%%</string>
     <string name="status_speakers">Mengenali pembicara</string>
