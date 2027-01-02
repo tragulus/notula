@@ -13,12 +13,12 @@ import java.io.DataOutputStream
  */
 object Checkpoints {
     const val REFINE_MAGIC = 0x4E525031 // "NRP1"
-    const val SPEAKERS_MAGIC = 0x4E535032 // "NSP2": sidik suara CAM++; titik simpan model lama tidak bisa dilanjutkan
+    const val SPEAKERS_MAGIC = 0x4E535033 // "NSP3": satu sidik suara per orang per jendela; titik simpan lama tidak bisa dilanjutkan
     private const val MAX_UTF_CHARS = 10_000
     private const val WAV_HEADER = 44L
 
     /** Segmen hasil Rapikan yang sudah jadi (tanpa id rekaman). */
-    data class RefineSeg(val startMs: Long, val endMs: Long, val text: String, val doubts: String = "")
+    data class RefineSeg(val startMs: Long, val endMs: Long, val text: String, val doubts: String = "", val wordTimes: String = "")
 
     /** [next] = indeks potongan berikutnya yang belum diproses. */
     data class Refine(val chunkCount: Int, val next: Int, val segments: List<RefineSeg>) {
@@ -39,6 +39,7 @@ object Checkpoints {
             }
             // Di ujung supaya titik simpan dari versi lama tetap terbaca.
             for (s in c.segments) o.writeUTF(s.doubts.take(MAX_UTF_CHARS))
+            for (s in c.segments) o.writeUTF(s.wordTimes.take(MAX_UTF_CHARS))
         }
         return bos.toByteArray()
     }
@@ -51,7 +52,8 @@ object Checkpoints {
             val next = i.readInt().coerceIn(0, count)
             val n = i.readInt()
             val segs = List(n) { RefineSeg(i.readLong(), i.readLong(), i.readUTF()) }
-            Refine(count, next, if (i.available() > 0) segs.map { it.copy(doubts = i.readUTF()) } else segs)
+            val marked = if (i.available() > 0) segs.map { it.copy(doubts = i.readUTF()) } else segs
+            Refine(count, next, if (i.available() > 0) marked.map { it.copy(wordTimes = i.readUTF()) } else marked)
         }
     }.getOrNull()
 
@@ -88,9 +90,8 @@ object Checkpoints {
                 o.writeLong(sp.endMs)
                 o.writeInt(sp.speaker)
             }
-            o.writeInt(c.state.centroids.size)
-            for ((i, v) in c.state.centroids.withIndex()) {
-                o.writeInt(c.state.weights.getOrElse(i) { 1 })
+            o.writeInt(c.state.voices.size)
+            for (v in c.state.voices) {
                 o.writeInt(v.size)
                 for (x in v) o.writeFloat(x)
             }
@@ -105,12 +106,8 @@ object Checkpoints {
             val shift = i.readFloat()
             val offset = i.readLong()
             val spans = List(i.readInt()) { SpeakerSpan(i.readLong(), i.readLong(), i.readInt()) }
-            val weights = ArrayList<Int>()
-            val centroids = List(i.readInt()) {
-                weights += i.readInt()
-                FloatArray(i.readInt()) { i.readFloat() }
-            }
-            Speakers(len, shift, LabelerState(offset, spans, centroids, weights))
+            val voices = List(i.readInt()) { FloatArray(i.readInt()) { i.readFloat() } }
+            Speakers(len, shift, LabelerState(offset, spans, voices))
         }
     }.getOrNull()
 

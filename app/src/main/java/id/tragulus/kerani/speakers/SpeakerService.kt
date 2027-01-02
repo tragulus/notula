@@ -250,8 +250,12 @@ class SpeakerService : Service() {
 
             // Notula 0.2.10: hanya pembicara yang benar-benar mendapat baris transkrip yang disimpan, dinomori 1..N
             // menurut urutan pertama kali bicara, agar daftar peserta tidak memuat label kosong.
-            val segs = db.segmentDao().getAll(id)
-            val raw = segs.map { s -> s.id to SpeakerLabeler.speakerFor(res.spans, s.startMs, s.endMs) }
+            val stored = db.segmentDao().getAll(id)
+            val turns = stored.map { SpeakerTurns.split(it, res.spans) }
+            val cut = stored.zip(turns).filter { it.second.size > 1 }
+            val segs = turns.flatten().map { it.first }
+            val raw = turns.flatten().map { it.first.id to it.second }
+            ProcessLog.log("pembicara", "id=$id ${res.summary}; ${cut.size} dari ${stored.size} segmen dipotong di pergantian suara")
             val used = segs.zip(raw).filter { (s, r) -> r.second != null && s.text.isNotBlank() }
                 .sortedBy { it.first.startMs }.map { it.second.second!! }.distinct()
             val renum = used.withIndex().associate { (i, old) -> old to i }
@@ -282,7 +286,15 @@ class SpeakerService : Service() {
             db.withTransaction {
                 val dao = db.segmentDao()
                 invented.chunked(500).forEach { dao.deleteIds(it) }
-                for ((segId, sp) in raw) dao.setSpeaker(segId, sp?.let { renum[it] })
+                // Potongan pertama memakai id segmen asalnya, sisanya baru.
+                for (t in turns) for ((i, p) in t.withIndex()) {
+                    val sp = p.second?.let { renum[it] }
+                    when {
+                        t.size == 1 -> dao.setSpeaker(p.first.id, sp)
+                        i == 0 -> dao.update(p.first.copy(speaker = sp))
+                        else -> dao.insert(p.first.copy(speaker = sp))
+                    }
+                }
                 db.speakerDao().clearNames(id)
                 names.forEach { db.speakerDao().upsertName(it) }
             }

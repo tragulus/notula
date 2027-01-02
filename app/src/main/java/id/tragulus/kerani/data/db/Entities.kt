@@ -78,6 +78,8 @@ data class Segment(
     val speaker: Int? = null,
     /** Kata yang mesin kurang yakin; lihat Doubts. Tidak ikut sinkron. */
     @ColumnInfo(defaultValue = "") val doubts: String = "",
+    /** Saat mulai tiap kata; lihat WordTimes. Kosong bila mesinnya tidak memberi waktu per kata. Tidak ikut sinkron. */
+    @ColumnInfo(defaultValue = "") val wordTimes: String = "",
 )
 
 /** Indeks pencarian teks penuh untuk [Segment.text]. */

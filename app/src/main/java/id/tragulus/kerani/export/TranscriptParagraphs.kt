@@ -13,6 +13,7 @@ class TranscriptParagraph(val parts: List<Segment>) {
         text = texts.joinToString(" "),
         edited = parts.any { it.edited },
         doubts = "",
+        wordTimes = "",
     )
 
     /** Posisi huruf awal tiap bagian di [merged].text. */
